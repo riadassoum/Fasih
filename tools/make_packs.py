@@ -79,7 +79,8 @@ for name in sorted(os.listdir(os.path.join(REPO, "voices"))):
     ar, gender, desc = INFO.get(name, (name, "male", ""))
     voices.append({"id": name.lower(), "name": name, "name_ar": ar, "gender": gender, "description": desc, "quality": "compact",
                    "version": rec["version"], "dataUrl": BASE + os.path.basename(zpath),
-                   "dataMd5": base64.b64encode(hashlib.md5(data).digest()).decode(), "size": len(data)})
+                   "dataMd5": base64.b64encode(hashlib.md5(data).digest()).decode(),
+                   "dataSha256": hashlib.sha256(data).hexdigest(), "size": len(data)})
     # voices newer than the add-on's bundled samples get an online one, uploaded next to the packs
     smp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples_online", name + ".wav")
     if os.path.isfile(smp):
@@ -160,7 +161,8 @@ for src in [x for x in os.environ.get("FASIH_PREMIUM", "").split(os.pathsep) if 
     voices.append({"id": slug, "name": name, "name_ar": about.get("name_ar", name), "gender": info.get("gender", "male"),
                    "description": about.get("description", "Premium concatenative voice."), "quality": "premium",
                    "version": rec["version"], "dataUrl": BASE + os.path.basename(zpath),
-                   "dataMd5": base64.b64encode(hashlib.md5(data).digest()).decode(), "size": len(data)})
+                   "dataMd5": base64.b64encode(hashlib.md5(data).digest()).decode(),
+                   "dataSha256": hashlib.sha256(data).hexdigest(), "size": len(data)})
     smp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples_online", name + ".wav")
     if os.path.isfile(smp):
         shutil.copy(smp, os.path.join(OUT, "Fasih-sample-%s.wav" % name.replace(" ", "-")))

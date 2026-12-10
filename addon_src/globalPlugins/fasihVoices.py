@@ -266,12 +266,32 @@ def _untranspose_units(src, dst):
 	os.replace(dst + ".tmp", dst)
 
 
+class _Damaged(Exception):
+	pass
+
+
+def _plain_download_error(e):
+	"""2.2: a download failure in a sentence the user can act on; the technical detail stays in the log."""
+	import errno
+	if isinstance(e, _Damaged):
+		return _("The file arrived damaged. Try again.")
+	if isinstance(e, OSError) and getattr(e, "errno", None) in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)):
+		return _("There is not enough free space on the disk.")
+	if isinstance(e, (requests.ConnectionError, requests.Timeout)):
+		return _("Fasih could not reach the internet. Check your connection and try again.")
+	if isinstance(e, requests.HTTPError):
+		return _("The server did not send the file. Try again later.")
+	if isinstance(e, OSError):
+		return _("Fasih could not write the file to its settings folder.")
+	return _("Something went wrong. Try again; if it happens again, use Tools > Fasih > Report a problem.")
+
+
 class _Downloader(threading.Thread):
 	"""Downloads every file of a voice in turn, checking each one; the dialog reads its state."""
 
 	def __init__(self, items, folder):
 		super().__init__(daemon=True)
-		self.items, self.folder = items, folder      # items: (key, url, md5 base64)
+		self.items, self.folder = items, folder      # items: (key, url, md5 base64, sha256 hex or None)
 		self.cancel = threading.Event()
 		self.total = None
 		self.done = 0
@@ -286,7 +306,7 @@ class _Downloader(threading.Thread):
 		try:
 			self.start_time = time.monotonic()
 			sizes = []
-			for _key, url, _md5 in self.items:
+			for _key, url, *_sums in self.items:
 				if self.cancel.is_set():
 					return
 				try:
@@ -295,11 +315,13 @@ class _Downloader(threading.Thread):
 				except Exception:
 					sizes.append(None)
 			self.total = sum(sizes) if all(sizes) else None
-			for key, url, md5 in self.items:
+			for key, url, md5, *rest in self.items:
+				sha = rest[0] if rest else None
 				if self.cancel.is_set():
 					return
 				path = Path(self.folder, "%s.zip" % key)
 				digest = hashlib.md5()
+				digest256 = hashlib.sha256()
 				with requests.get(url, stream=True, timeout=TIMEOUT) as resp:
 					resp.raise_for_status()
 					with open(path, "wb") as f:
@@ -309,14 +331,16 @@ class _Downloader(threading.Thread):
 							if chunk:
 								f.write(chunk)
 								digest.update(chunk)
+								digest256.update(chunk)
 								self._progress(len(chunk))
-				if md5 and digest.digest() != base64.b64decode(md5):
-					raise ValueError(_("The downloaded file is damaged (checksum mismatch)."))
+				# 2.2: Fasih's own voices carry a SHA-256 in voices.json; RHVoice's catalogue still gives an MD5
+				if (sha and digest256.hexdigest() != sha.lower()) or (md5 and digest.digest() != base64.b64decode(md5)):
+					raise _Damaged()
 				self.paths[key] = str(path)
 		except Exception as e:
 			if not self.cancel.is_set():
 				log.error("Fasih: voice download failed", exc_info=True)
-				self.error = str(e) or e.__class__.__name__
+				self.error = _plain_download_error(e)
 		finally:
 			self.finished = True
 
@@ -673,9 +697,15 @@ class VoicesDialog(wx.Dialog):
 	def _download(self, bundle, n=1, total=1):
 		"""Downloads a voice's files into a new folder: (folder, ok); ok is None when cancelled."""
 		base = Path(globalVars.appArgs.configPath, "Fasih-config", "downloads")
-		base.mkdir(parents=True, exist_ok=True)
-		folder = Path(tempfile.mkdtemp(dir=str(base)))     # one folder per download
-		items = [(key, asset["dataUrl"], asset.get("dataMd5")) for key, asset in bundle.assets]
+		try:          # 2.2: a read-only or full settings folder is said, not a silent Install button
+			base.mkdir(parents=True, exist_ok=True)
+			folder = Path(tempfile.mkdtemp(dir=str(base)))     # one folder per download
+		except OSError:
+			log.error("Fasih: no folder for a download", exc_info=True)
+			messageBox(_("Fasih could not write to its settings folder. Check that the disk is not full, then try again."),
+				_("Error"), style=wx.OK | wx.ICON_ERROR, parent=self)
+			return None, False
+		items = [(key, asset["dataUrl"], asset.get("dataMd5"), asset.get("dataSha256")) for key, asset in bundle.assets]
 		title = _("Downloading {voice}").format(voice=bundle._voice["name"])
 		if total > 1:
 			title += " (%d/%d)" % (n, total)
@@ -693,7 +723,7 @@ class VoicesDialog(wx.Dialog):
 			return folder, None
 		if result != wx.ID_OK:
 			shutil.rmtree(folder, ignore_errors=True)
-			messageBox(_("{voice} could not be downloaded: {error}\nCheck your internet connection and try again.").format(
+			messageBox(_("{voice} could not be downloaded. {error}").format(
 				voice=bundle._voice["name"], error=error), _("Error"), style=wx.OK | wx.ICON_ERROR, parent=self)
 			return folder, False
 		return folder, True

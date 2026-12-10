@@ -32,6 +32,7 @@ rm -f "$B"/trainer/code/scripts/fetch_*.py
 # 2.1: Tools > Fasih > Fasih voices in other programs: the SAPI5 voice (fasih_sapi_x64/x86.dll, built by sapi/src/build.sh),
 # the speech host it starts, and the setup
 mkdir -p "$B/sapi"; cp "$HERE"/sapi/fasih_sapi_x64.dll "$HERE"/sapi/fasih_sapi_x86.dll "$HERE"/sapi/fasih_sapi_host.py "$HERE"/sapi/fasih_sapi_setup.py "$B/sapi/"
+cp "$HERE/install.py" "$B/"     # 2.2: on removal, the voice packs, settings and SAPI registration (asked once)
 mkdir -p "$B/samples"; cp "$HERE"/samples/*.wav "$B/samples/"   # Listen, in Tools > Fasih > Download voices
 mkdir -p "$B/doc/en" "$B/doc/ar"         # help pages generated from the READMEs, so they never fall behind
 python3 "$REPO/tools/md2html.py" "$REPO/README.md" "$B/doc/en/readme.html" en
