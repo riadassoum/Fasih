@@ -231,8 +231,40 @@ def _step(fn, text):
         return text
 
 
+# 2.2 (C-01): where the text of the last process() call came from, for the stages after it and for callers: the words
+# the user's dictionary produced, the words the writer vowelled, and the Latin islands left to another voice
+_provenance = threading.local()
+
+
+def provenance():
+    """{"user": [...], "authored": set(...), "islands": [...]} of the last process() call on this thread."""
+    return getattr(_provenance, "rec", {"user": [], "authored": set(), "islands": []})
+
+
+def process_spans(text, diacritize=True, is_cancelled=None):
+    """2.2: process() with what it produced split by origin: [(kind, text)], kind "arabic" or "latin" (an island kept as
+    written for another voice). process() itself stays str -> str for its callers."""
+    out = process(text, diacritize, is_cancelled)
+    islands = provenance()["islands"]
+    if not islands:
+        return [("arabic", out)] if _AR.search(out or "") else [("latin", out)]
+    spans, pos = [], 0
+    for isl in islands:
+        i = out.find(isl, pos)
+        if i < 0:
+            continue
+        if i > pos:
+            spans.append(("arabic", out[pos:i]))
+        spans.append(("latin", isl))
+        pos = i + len(isl)
+    if pos < len(out):
+        spans.append(("arabic", out[pos:]))
+    return spans
+
+
 def process(text, diacritize=True, is_cancelled=None):
     """is_cancelled, if given, is polled by the diacritizer between sentences."""
+    _provenance.rec = {"user": [], "authored": set(), "islands": []}
     if not text or not text.strip():
         return text
     from .pbt import dictionary_manager as dm
@@ -257,6 +289,7 @@ def process(text, diacritize=True, is_cancelled=None):
     # 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is not
     # rewritten by another entry or by a default rule (it still goes through the diacritizer and the rest)
     frozen = []
+    _provenance.rec["user"] = frozen          # what the user's entries produced (filled by the call below)
     try:
         out = dm.apply_user_dictionary(text, frozen)
         out = dm.thaw(dm.apply_default_rules(out, frozen), frozen)
@@ -302,6 +335,7 @@ def process(text, diacritize=True, is_cancelled=None):
     if options.get("mixed_priority", "auto") == "auto":
         out = _arabic_attached(out)
     out, keep = _protect(out, options.get("mixed_priority", "auto"))
+    _provenance.rec["islands"] = keep
     # 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before the
     # Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone", Arabic
     # digit names, "Pro"
@@ -606,6 +640,11 @@ _UTH_MAP = str.maketrans({"\u06E1": "\u0652", "\u0657": "\u064B", "\u065E": "\u0
 def _uthmani(text):
     if not _UTH_CHARS.search(text):
         return text
+    if options.get("proofing"):
+        # 2.2, proofreading: every pause sign of the mushaf (صلى قلى ج م لا ∴) is a pause, and an end-of-verse sign
+        # with its number is read as the number, set apart
+        text = re.sub("\u06DD\\s*([0-9\u0660-\u0669\u06F0-\u06F9]+)", lambda m: "\u060c " + m.group(1) + "\u060c", text)
+        text = re.sub("[\u06D6\u06D9\u06DB\u06DC]", "\u060c", text)
     t = re.sub("[\u06D7\u06DA\u06D8]", "\u060c", text)                  # قلى، ج، م: a pause
     t = re.sub("([\u064E\u064F\u0650])\u06E2", lambda m: {"\u064E": "\u064B", "\u064F": "\u064C", "\u0650": "\u064D"}[m.group(1)], t)  # تَوَّابَۢا: tanween
     t = re.sub("[\u0621-\u064A]\u06DF", "", t)                           # a letter never pronounced
@@ -639,6 +678,10 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
         return _step(ar_prep.mark_wasl, _alif_marks(_alif_fatha(out)))
     out = _step(_tanween_pre, out)
     authored = _authored(out)
+    try:
+        _provenance.rec["authored"] = authored
+    except AttributeError:
+        pass
     # 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote
     letters = len(re.findall("[\u0621-\u064A]", out))
     vowelled = letters > 3 and len(_MARKS_RE.findall(out)) >= 0.6 * letters
@@ -656,12 +699,13 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
         out = _step(pt.fix_bare_hamza_vowel, out)
         out = _step(pt.swap_tanween_fatha_alif, out)
     out = _step(_tanween_post, out)
-    if diacritize and not vowelled:
+    proofing = options.get("proofing", False)     # 2.2: the writer's harakat exactly as written
+    if diacritize and not vowelled and not proofing:
         out = _step(lambda t: _fixed_words(t, authored), out)
         out = _step(_phrase_breaks, out)
-    if not options.get("full_case", False) and not vowelled:
+    if not options.get("full_case", False) and not vowelled and not proofing:
         out = _step(ar_prep.light_case, out)     # everyday reading: no case endings mid-phrase
-    if options.get("pausal_ending", True) and not options.get("full_case", False):
+    if options.get("pausal_ending", True) and not options.get("full_case", False) and not proofing:
         # our own waqf (PBT's dropped teh marbuta). 2.2: not with Full case endings, which is chosen to hear every final
         # vowel, the last word's included
         out = _step(ar_prep.pausal_ending, out)

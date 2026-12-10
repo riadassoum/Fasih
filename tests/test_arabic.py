@@ -348,7 +348,7 @@ for _t, _w in [("01:05 م", "الساعة الواحدة وخمس دقائق م�
 
 # 2.1: Uthmani marks, fixed words, ordinals
 _ap3 = open(os.path.join(REPO, "addon_src", "arabic_pipeline.py"), encoding="utf-8").read()
-_u = {"re": re, "os": os, "_log_error": print, "_MARKS_RE": re.compile("[\u064b-\u0652]")}
+_u = {"re": re, "os": os, "_log_error": print, "options": {}, "_MARKS_RE": re.compile("[\u064b-\u0652]")}
 exec(_ap3[_ap3.index("# ---------------------------------------------------------------- fixed words"):_ap3.index("def _arabic_core")], _u)
 _u["__file__"] = os.path.join(REPO, "addon_src", "arabic_pipeline.py")
 exec("import os\n_FIXED=None", _u)
@@ -356,6 +356,10 @@ _u["_fixed_table"].__globals__["__file__"] = _u["__file__"]
 for _t, _w in [("مَٰلِكِ يَوۡمِ ٱلدِّينِ", "مَالِكِ يَوْمِ ٱلدِّينِ"), ("ذَٰلِكَ ٱلۡكِتَٰبُ", "ذَالِكَ ٱلْكِتَابُ"), ("إِنَّهُۥ", "إِنَّهُو"),
                ("ٱلصَّلَوٰةَ", "ٱلصَّلَاةَ"), ("عَلَىٰ هُدٗى", "عَلَى هُدًى"), ("أُو۟لَٰٓئِكَ", "أُلَآئِكَ"), ("رَبِّهِمۡۖ وَ", "رَبِّهِمْ وَ")]:
     check("Uthmani: " + _t, _u["_uthmani"](_t), _w)
+_u["options"]["proofing"] = True
+check("proofreading: a verse number is set apart", "، ٣،" in _u["_uthmani"]("ٱلدِّينِ ۝٣ إِيَّاكَ"), True)
+check("proofreading: صلى is a pause", "،" in _u["_uthmani"]("رَبِّهِمۡۖ وَ"), True)
+_u["options"]["proofing"] = False
 for _t, _w in [("رياض", "رِيَاض"), ("وبيروت", "وبَيْرُوت"), ("شو", "شُو"), ("ٱلقاهرةِ", "ٱلْقَاهِرَةِ"), ("مُحَمَّدٌ", "مُحَمَّدٌ")]:
     check("fixed word: " + _t, _u["_fixed_words"](_t), _w)
 for _t, _w in [("الفصل 3", "الفصل الثالث"), ("الصفحة 12", "الصفحة الثانية عشرة"), ("الحرب العالمية 2", "الحرب العالمية الثانية"),

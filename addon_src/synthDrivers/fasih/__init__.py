@@ -1226,6 +1226,8 @@ class SynthDriver(SynthDriver):
         BooleanDriverSetting("readEmojis", _("Read emojis and symbols by name"), defaultVal=True),
         BooleanDriverSetting("pausalEnding", _("Pausal ending (waqf) at end of sentences"), defaultVal=True),
         BooleanDriverSetting("fullCaseEndings", _("Full case endings (classical reading)"), defaultVal=False, availableInSettingsRing=True),
+        # 2.2: for checking a vowelled text (a lesson, a poem, the Qur'an in Uthmani script): the harakat as written
+        BooleanDriverSetting("proofreading", _("Proofreading: read the harakat exactly as written"), defaultVal=False, availableInSettingsRing=True),
         DriverSetting("mixedPriority", _("Mixed Arabic and Latin text"), defaultVal="auto", availableInSettingsRing=True),
         DriverSetting("diacritizer", _("Diacritizer"), defaultVal="rawi_barq", availableInSettingsRing=True),
         BooleanDriverSetting("trimSilence", _("Start speaking without leading silence"), defaultVal=True),
@@ -1458,6 +1460,12 @@ class SynthDriver(SynthDriver):
 
     def _set_fullCaseEndings(self, v):
         arabic_pipeline.options["full_case"] = bool(v)
+
+    def _get_proofreading(self):
+        return arabic_pipeline.options.get("proofing", False)
+
+    def _set_proofreading(self, v):
+        arabic_pipeline.options["proofing"] = bool(v)
 
     def _get_pausalEnding(self):
         return arabic_pipeline.options["pausal_ending"]
