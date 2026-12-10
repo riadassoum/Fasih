@@ -107,7 +107,9 @@ def _clean_invisible(text):
         return _INV_NAMES.get(s, "رَمْزٌ خَفِيّ")
     text = _INVISIBLE.sub("", text)
     if _TATWEEL in text:
-        rest = text.replace(_TATWEEL, "")
+        # 2.2: a tatweel that carries a hamza (سُـِٔلَ, ٱلۡـَٔاخِرَة, in Qur'anic script) is kept for _uthmani, which reads
+        # it as a hamza; it used to be deleted first, and سُـِٔلَ came out سِءَل
+        rest = re.sub("\u0640(?![\u064B-\u0652]*\u0654)", "", text)
         # inside or next to words the tatweel is only stretching: dropped (Rawi never sees it);
         # tatweels on their own are named
         text = rest if rest.strip() else _INV_NAMES[_TATWEEL]
@@ -615,8 +617,10 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
         out = _step(_phrase_breaks, out)
     if not options.get("full_case", False) and not vowelled:
         out = _step(ar_prep.light_case, out)     # everyday reading: no case endings mid-phrase
-    if options.get("pausal_ending", True):
-        out = _step(ar_prep.pausal_ending, out)  # our own waqf (PBT's dropped teh marbuta)
+    if options.get("pausal_ending", True) and not options.get("full_case", False):
+        # our own waqf (PBT's dropped teh marbuta). 2.2: not with Full case endings, which is chosen to hear every final
+        # vowel, the last word's included
+        out = _step(ar_prep.pausal_ending, out)
         out = _step(_tanween_post, out)
     return _step(ar_prep.mark_wasl, out)
 

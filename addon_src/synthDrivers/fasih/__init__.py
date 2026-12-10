@@ -1628,9 +1628,10 @@ class SynthDriver(SynthDriver):
                     if cancel.is_set():
                         return
                     if char_mode and new != item:
-                        # a letter/symbol name: read it as a word, then return to character mode
+                        # a letter/symbol name: read it as a word, then return to character mode. 2.2: with a space after
+                        # it, so two names in one sequence are not joined into one word (أَلِفبَاء)
                         emit(primary, CharacterModeCommand(False))
-                        emit(primary, new)
+                        emit(primary, new + " ")
                         emit(primary, CharacterModeCommand(True))
                         continue
                     for is_ar, chunk in _split_by_script(new):

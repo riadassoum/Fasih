@@ -813,6 +813,9 @@ def _load(name):
     return False
 
 
+_fallback_said = set()
+
+
 def _get(name):
     if name in _cache:
         return _cache[name]
@@ -998,6 +1001,16 @@ def _diacritize_strict_raw(text, backend=None, is_cancelled=None):
     if name == "off":
         return text
     fn = _get(name)
+    if not fn and name != "rawi":
+        # 2.2: the chosen diacritizer (Barq, or Rawi + Barq) cannot load: Rawi alone, rather than no harakat at all
+        if name not in _fallback_said:
+            _fallback_said.add(name)
+            try:
+                from logHandler import log
+                log.warning("Fasih: the diacritizer %s cannot load; using Rawi" % name)
+            except Exception:
+                pass
+        fn = _get("rawi")
     if not fn:
         return text
 
