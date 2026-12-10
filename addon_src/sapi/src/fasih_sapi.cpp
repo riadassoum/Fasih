@@ -62,6 +62,11 @@ static const wchar_t* VOICES_CATEGORY = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsof
 static const wchar_t* TOKEN_PREFIX = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices\\TokenEnums\\Fasih\\";
 
 static const int RATE = 24000;
+// 2.2: the host says which protocol it speaks in its first frame; a DLL and a host of different versions refuse each other
+// instead of misreading frames (an add-on updated without the machine-wide DLLs, say)
+static const char* PROTOCOL = "\"protocol\":2";
+static const DWORD START_MS = 90000;    // loading the voices and the diacritizer the first time
+static const DWORD QUIET_MS = 60000;    // longest silence from the host in the middle of a request
 static LONG g_objects = 0, g_locks = 0;
 static HMODULE g_module = nullptr;
 
@@ -72,7 +77,12 @@ static std::wstring reg_value(const wchar_t* name) {
 	for (HKEY root : roots) {
 		wchar_t buf[2048];
 		DWORD size = sizeof(buf);
-		if (RegGetValueW(root, L"Software\\Fasih\\SAPI", name, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr, buf, &size) == ERROR_SUCCESS)
+		// 2.2: the 64-bit view opened explicitly (a 32-bit program reads the same settings), so no Windows 8 SDK flag is needed
+		HKEY key;
+		if (RegOpenKeyExW(root, L"Software\\Fasih\\SAPI", 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS) continue;
+		LONG r = RegGetValueW(key, nullptr, name, RRF_RT_REG_SZ, nullptr, buf, &size);
+		RegCloseKey(key);
+		if (r == ERROR_SUCCESS)
 			return buf;
 	}
 	return L"";
@@ -123,34 +133,64 @@ public:
 		stop();
 		std::wstring python = reg_value(L"Python"), host = reg_value(L"Host"), config = reg_value(L"Config");
 		if (python.empty() || host.empty()) { log_line("not set up: run Tools > Fasih > Fasih in other programs in NVDA"); return false; }
+		// 2.2: only the three handles the host needs are passed to it (not every inheritable handle of the program), and its
+		// environment is a copy of the program's with FASIH_NVDA_CONFIG added: the program's own environment is not changed
 		SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
 		HANDLE in_r, in_w, out_r, out_w;
 		if (!CreatePipe(&in_r, &in_w, &sa, 0)) return false;
 		if (!CreatePipe(&out_r, &out_w, &sa, 1 << 16)) { CloseHandle(in_r); CloseHandle(in_w); return false; }
 		SetHandleInformation(in_w, HANDLE_FLAG_INHERIT, 0);
 		SetHandleInformation(out_r, HANDLE_FLAG_INHERIT, 0);
-		STARTUPINFOW si = {};
-		si.cb = sizeof(si);
-		si.dwFlags = STARTF_USESTDHANDLES;
-		si.hStdInput = in_r;
-		si.hStdOutput = out_w;
-		si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+		HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+		HANDLE inherit[3] = {in_r, out_w, nul};
+		DWORD n_inherit = nul == INVALID_HANDLE_VALUE ? 2 : 3;
+		SIZE_T attr_size = 0;
+		InitializeProcThreadAttributeList(nullptr, 1, 0, &attr_size);
+		std::vector<char> attr_buf(attr_size);
+		LPPROC_THREAD_ATTRIBUTE_LIST attrs = (LPPROC_THREAD_ATTRIBUTE_LIST)attr_buf.data();
+		bool have_attrs = InitializeProcThreadAttributeList(attrs, 1, 0, &attr_size) &&
+			UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, n_inherit * sizeof(HANDLE), nullptr, nullptr);
+		STARTUPINFOEXW si = {};
+		si.StartupInfo.cb = sizeof(si);
+		si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+		si.StartupInfo.hStdInput = in_r;
+		si.StartupInfo.hStdOutput = out_w;
+		si.StartupInfo.hStdError = nul == INVALID_HANDLE_VALUE ? nullptr : nul;
+		if (have_attrs) si.lpAttributeList = attrs;
+		std::vector<wchar_t> env;
+		LPWCH cur = GetEnvironmentStringsW();
+		if (cur) {
+			for (LPWCH e = cur; *e; e += wcslen(e) + 1)
+				if (_wcsnicmp(e, L"FASIH_NVDA_CONFIG=", 18) != 0) env.insert(env.end(), e, e + wcslen(e) + 1);
+			FreeEnvironmentStringsW(cur);
+		}
+		if (!config.empty()) {
+			std::wstring v = L"FASIH_NVDA_CONFIG=" + config;
+			env.insert(env.end(), v.c_str(), v.c_str() + v.size() + 1);
+		}
+		env.push_back(0);
 		std::wstring cmd = L"\"" + python + L"\" -X utf8 -s -E \"" + host + L"\"";
-		// the environment: the program's own, with where NVDA's configuration is
-		if (!config.empty()) SetEnvironmentVariableW(L"FASIH_NVDA_CONFIG", config.c_str());
 		PROCESS_INFORMATION pi = {};
 		std::vector<wchar_t> line(cmd.begin(), cmd.end());
 		line.push_back(0);
-		BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-			nullptr, nullptr, &si, &pi);
+		BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
+			CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | (have_attrs ? EXTENDED_STARTUPINFO_PRESENT : 0),
+			env.data(), nullptr, &si.StartupInfo, &pi);
+		if (have_attrs) DeleteProcThreadAttributeList(attrs);
 		CloseHandle(in_r);
 		CloseHandle(out_w);
+		if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
 		if (!ok) { CloseHandle(in_w); CloseHandle(out_r); log_line("python.exe could not be started"); return false; }
 		CloseHandle(pi.hThread);
 		proc_ = pi.hProcess; in_ = in_w; out_ = out_r;
 		char kind; std::string payload;
-		if (!read(kind, payload) || kind != 'J') {
+		if (!read(kind, payload, START_MS) || kind != 'J') {
 			log_line(("the host did not start: " + payload).c_str());
+			stop();
+			return false;
+		}
+		if (payload.find(PROTOCOL) == std::string::npos) {
+			log_line("the host is from another version of Fasih: restart NVDA, then turn Fasih in other programs off and on again");
 			stop();
 			return false;
 		}
@@ -168,34 +208,50 @@ public:
 	}
 
 	bool write(const std::string& s) {
+		if (!in_ || WaitForSingleObject(proc_, 0) != WAIT_TIMEOUT) return false;
 		DWORD done = 0;
-		return in_ && WriteFile(in_, s.data(), (DWORD)s.size(), &done, nullptr) && done == s.size();
+		return WriteFile(in_, s.data(), (DWORD)s.size(), &done, nullptr) && done == s.size();
 	}
 
-	bool read_exact(void* buf, DWORD n) {
+	// 2.2: reads never wait forever: they end when the host exits, when it has said nothing for `quiet` ms, or when
+	// `stop_now` (the program's Stop) says so; the caller then knows which of the three happened
+	bool read_exact(void* buf, DWORD n, DWORD quiet, bool (*stop_now)(void*) = nullptr, void* ctx = nullptr) {
 		char* p = (char*)buf;
+		ULONGLONG last = GetTickCount64();
 		while (n) {
+			DWORD avail = 0;
+			if (!out_ || !PeekNamedPipe(out_, nullptr, 0, nullptr, &avail, nullptr)) return false;
+			if (!avail) {
+				if (WaitForSingleObject(proc_, 0) != WAIT_TIMEOUT) {
+					// the host exited: whatever it wrote before is still in the pipe
+					if (!PeekNamedPipe(out_, nullptr, 0, nullptr, &avail, nullptr) || !avail) { exited_ = true; return false; }
+				} else {
+					if (stop_now && stop_now(ctx)) { interrupted_ = true; return false; }
+					if (GetTickCount64() - last > quiet) { timed_out_ = true; return false; }
+					Sleep(5);
+					continue;
+				}
+			}
 			DWORD got = 0;
-			if (!out_ || !ReadFile(out_, p, n, &got, nullptr) || !got) return false;
+			if (!ReadFile(out_, p, avail < n ? avail : n, &got, nullptr) || !got) return false;
 			p += got; n -= got;
+			last = GetTickCount64();
 		}
 		return true;
 	}
 
-	bool read(char& kind, std::string& payload) {
+	bool read(char& kind, std::string& payload, DWORD quiet, bool (*stop_now)(void*) = nullptr, void* ctx = nullptr) {
+		exited_ = timed_out_ = interrupted_ = false;
 		unsigned char head[5];
-		if (!read_exact(head, 5)) return false;
+		if (!read_exact(head, 5, quiet, stop_now, ctx)) return false;
 		kind = (char)head[0];
 		DWORD n = head[1] | (head[2] << 8) | (head[3] << 16) | ((DWORD)head[4] << 24);
+		if (n > (64u << 20)) { log_line("the host sent a frame too large to be real"); return false; }
 		payload.resize(n);
-		return n == 0 || read_exact(&payload[0], n);
+		return n == 0 || read_exact(&payload[0], n, quiet);
 	}
 
-	// bytes available without blocking (to notice a stop between two pieces of sound)
-	bool waiting() {
-		DWORD avail = 0;
-		return out_ && PeekNamedPipe(out_, nullptr, 0, nullptr, &avail, nullptr) && avail > 0;
-	}
+	bool exited_ = false, timed_out_ = false, interrupted_ = false;
 
 private:
 	HANDLE proc_ = nullptr, in_ = nullptr, out_ = nullptr;
@@ -281,9 +337,11 @@ public:
 		HRESULT hr = S_OK;
 		for (Piece& p : pieces) {
 			if (site->GetActions() & FSPVES_ABORT) break;
-			if (p.silence_ms) { silence(site, p.silence_ms); continue; }
+			if (p.silence_ms) { if (!silence(site, p.silence_ms)) break; continue; }
 			if (p.json_items.size() <= 2) continue;
-			if (!say(p, site)) { hr = S_OK; break; }   // the host failed: say nothing rather than break the program
+			Said r = say(p, site);
+			if (r == Said::Stopped) break;                 // the program's Stop: not a failure
+			if (r == Said::Failed) { hr = E_FAIL; break; }  // 2.2: the program is told speech failed (it was S_OK)
 		}
 		LeaveCriticalSection(&g_host.lock_);
 		return hr;
@@ -293,8 +351,28 @@ private:
 	LONG refs_ = 1;
 	ISpObjectToken* token_ = nullptr;
 	std::string voice_;
-	ULONGLONG offset_ = 0;     // bytes of sound written in this Speak
+	ULONGLONG offset_ = 0;     // bytes of sound the program accepted in this Speak
 	static LONG next_id_;
+	enum class Said { Done, Stopped, Failed };
+
+	static bool should_stop(void* site) {
+		return (((ISpTTSEngineSite*)site)->GetActions() & (FSPVES_ABORT | FSPVES_SKIP)) != 0;
+	}
+
+	// 2.2: the offset moves by what the program accepted; a refused or stalled write ends the piece
+	bool write_audio(ISpTTSEngineSite* site, const char* data, ULONG size) {
+		int stalls = 0;
+		while (size) {
+			if (site->GetActions() & FSPVES_ABORT) return false;
+			ULONG written = 0;
+			if (FAILED(site->Write(data, size, &written))) return false;
+			if (written > size) written = size;
+			if (!written) { if (++stalls > 3) return false; continue; }
+			stalls = 0;
+			offset_ += written; data += written; size -= written;
+		}
+		return true;
+	}
 
 	static bool sentence_end(const wchar_t* s, ULONG i, ULONG n) {
 		wchar_t c = s[i];
@@ -361,11 +439,9 @@ private:
 		return out;
 	}
 
-	void silence(ISpTTSEngineSite* site, ULONG ms) {
+	bool silence(ISpTTSEngineSite* site, ULONG ms) {
 		std::vector<char> zero((size_t)RATE * 2 / 1000 * (ms > 10000 ? 10000 : ms), 0);
-		ULONG written = 0;
-		if (!zero.empty()) site->Write(zero.data(), (ULONG)zero.size(), &written);
-		offset_ += zero.size();
+		return zero.empty() || write_audio(site, zero.data(), (ULONG)zero.size());
 	}
 
 	std::string request(const Piece& p, ISpTTSEngineSite* site, LONG id) {
@@ -392,9 +468,7 @@ private:
 			ev.elParamType = SPET_LPARAM_IS_UNDEFINED;
 			ev.lParam = p.sentences[n].first;
 			ev.wParam = p.sentences[n].second;
-			site->AddEvents(&ev, 1);
-			ev.eEventId = SPEI_WORD_BOUNDARY;      // the sentence's first word: enough for a program to follow along
-			site->AddEvents(&ev, 1);
+			site->AddEvents(&ev, 1);      // 2.2: no longer also sent as a word event spanning the whole sentence
 		} else if (mark >= 0 && (size_t)mark < p.marks.size()) {
 			ev.eEventId = SPEI_TTS_BOOKMARK;
 			ev.elParamType = SPET_LPARAM_IS_STRING;
@@ -404,21 +478,34 @@ private:
 		}
 	}
 
-	bool say(const Piece& p, ISpTTSEngineSite* site) {
+	Said say(const Piece& p, ISpTTSEngineSite* site) {
 		for (int attempt = 0; attempt < 2; attempt++) {
-			if (!g_host.ensure()) return false;
+			if (!g_host.ensure()) return Said::Failed;
 			LONG id = InterlockedIncrement(&next_id_);
 			if (!g_host.write(request(p, site, id))) { g_host.stop(); continue; }   // the host had left (idle): start it again
 			bool aborted = false, any = false;
 			for (;;) {
 				char kind; std::string data;
-				if (!g_host.read(kind, data)) { g_host.stop(); break; }
+				if (!g_host.read(kind, data, QUIET_MS, aborted ? nullptr : should_stop, site)) {
+					if (g_host.interrupted_) {          // the program said stop while the host was preparing
+						if (site->GetActions() & FSPVES_SKIP) site->CompleteSkip(0);
+						g_host.write("{\"op\":\"cancel\"}\n");
+						aborted = true;
+						continue;
+					}
+					log_line(g_host.exited_ ? "the host exited in the middle of a request" :
+						g_host.timed_out_ ? "the host stopped answering" : "the host's pipe broke");
+					g_host.stop();
+					break;
+				}
 				if (kind == 'D') {
 					LONG done = data.size() >= 4 ? *(const LONG*)data.data() : 0;
-					if (done == id) return true;
-					continue;                       // the end of an earlier request
+					if (done != id) continue;           // the end of an earlier request
+					unsigned char status = data.size() >= 5 ? (unsigned char)data[4] : 0;
+					if (aborted || status == 1) return Said::Stopped;
+					return status == 2 ? Said::Failed : Said::Done;
 				}
-				if (!aborted && (site->GetActions() & (FSPVES_ABORT | FSPVES_SKIP))) {
+				if (!aborted && should_stop(site)) {
 					if (site->GetActions() & FSPVES_SKIP) site->CompleteSkip(0);
 					g_host.write("{\"op\":\"cancel\"}\n");
 					aborted = true;
@@ -426,21 +513,20 @@ private:
 				if (aborted) continue;
 				if (kind == 'A' && !data.empty()) {
 					any = true;
-					ULONG written = 0;
-					if (FAILED(site->Write(data.data(), (ULONG)data.size(), &written))) {
+					if (!write_audio(site, data.data(), (ULONG)data.size())) {
 						g_host.write("{\"op\":\"cancel\"}\n");
 						aborted = true;
 					}
-					offset_ += data.size();
 				} else if (kind == 'M' && data.size() >= 4) {
 					event_mark(p, *(const int*)data.data(), site);
 				} else if (kind == 'E') {
 					log_line(("host: " + data).c_str());
 				}
 			}
-			if (aborted || any) return false;      // the host died in the middle: do not say it twice
+			if (aborted) return Said::Stopped;
+			if (any) return Said::Failed;           // the host died in the middle: do not say it twice
 		}
-		return false;
+		return Said::Failed;
 	}
 };
 

@@ -13,7 +13,8 @@
 #   {"op": "quit"}
 # Replies (stdout): one byte of type, 4 bytes of length (little endian), then the payload:
 #   A  audio: 16-bit mono PCM at 24 kHz       M  a mark was reached (4 bytes, its number)
-#   D  the request is over (4 bytes, its id)  J  JSON (the voices)       E  an error (text)
+#   D  the request is over (4 bytes, its id, then 1 byte: 0 spoken, 1 cancelled, 2 failed, 3 nothing to hear)
+#   J  JSON (the voices; the first one also {"ready": true, "protocol": 2})    E  an error (text)
 #
 # Copyright Riad Assoum, GPL 2 like the rest of Fasih.
 
@@ -26,6 +27,9 @@ import time
 import types
 
 RATE_OUT = 24000
+PROTOCOL = 2          # 2.2: fasih_sapi.dll refuses a host whose first frame does not carry the same number
+DONE_OK, DONE_CANCELLED, DONE_FAILED, DONE_SILENT = 0, 1, 2, 3
+LOG_MAX = 512 * 1024
 # settings that rewrite the voice files: NVDA's Fasih applies them, the host only reads the files
 QUALITY = ("clarity", "breathiness", "sharpening", "consonantRepair", "modulationPostfilter")
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +49,13 @@ def send(kind, payload=b""):
 
 def _log(*a):
 	try:
-		with open(os.path.join(os.environ.get("LOCALAPPDATA") or CONFIG, "Fasih", "sapi", "host.log"), "a", encoding="utf-8") as f:
+		path = os.path.join(os.environ.get("LOCALAPPDATA") or CONFIG, "Fasih", "sapi", "host.log")
+		try:
+			if os.path.getsize(path) > LOG_MAX:      # 2.2: the log never grows without end
+				os.replace(path, path + ".old")
+		except OSError:
+			pass
+		with open(path, "a", encoding="utf-8") as f:
 			f.write(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
 	except Exception:
 		pass
@@ -308,9 +318,14 @@ class Host:
 					self.current = None
 					req = self.request or {}
 					text = "".join(x for x in req.get("items", []) if isinstance(x, str))
-					if not self.audio and text.strip() and not req.get("cancelled"):
-						_log("no sound: voice %r, %d characters: %r" % (req.get("voice"), len(text), text[:200]))
-					send(b"D", struct.pack("<i", rid))
+					status = DONE_OK
+					if req.get("cancelled"):
+						status = DONE_CANCELLED
+					elif not self.audio and text.strip():
+						status = DONE_SILENT
+						# 2.2: what the program was reading never goes to the log, only how much of it there was
+						_log("no sound: request %d, voice %r, %d characters" % (rid, req.get("voice"), len(text)))
+					send(b"D", struct.pack("<iB", rid, status))
 		return done
 
 	def speak(self, req):
@@ -373,7 +388,7 @@ def main():
 		_log("start failed", traceback.format_exc())
 		send(b"E", ("Fasih could not start: %s" % e).encode("utf-8"))
 		return 2
-	send(b"J", json.dumps({"ready": True, "voices": _host.voices()}).encode("utf-8"))
+	send(b"J", json.dumps({"ready": True, "protocol": PROTOCOL, "voices": _host.voices()}).encode("utf-8"))
 	threading.Thread(target=_watch, daemon=True).start()
 	for line in sys.stdin.buffer:
 		_host.last = time.time()
@@ -397,8 +412,8 @@ def main():
 			if op == "speak":
 				with _host.lock:
 					rid, _host.current = _host.current, None
-				send(b"E", str(e).encode("utf-8"))
-				send(b"D", struct.pack("<i", rid or 0))
+				send(b"E", type(e).__name__.encode("utf-8"))
+				send(b"D", struct.pack("<iB", rid or int(req.get("id", 0)), DONE_FAILED))
 	os._exit(0)      # the driver's threads are daemons; RHVoice is left to the OS
 
 
