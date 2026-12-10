@@ -728,7 +728,13 @@ def latin_to_arabic(text):
 
 
 def set_diacritizer(name):
-    """Switch the diacritizer; falls back to Rawi if the other one cannot load."""
+    """Switch the diacritizer; falls back to Rawi if the other one cannot load. 2.2: the loading is done on a thread of
+    its own (the setting is changed on NVDA's main thread, which loading a model used to block); the previous
+    diacritizer keeps working until the new one is ready."""
+    threading.Thread(target=_set_diacritizer_now, args=(name,), name="FasihDiacritizer", daemon=True).start()
+
+
+def _set_diacritizer_now(name):
     options["diacritizer"] = name
     if _ready:
         try:

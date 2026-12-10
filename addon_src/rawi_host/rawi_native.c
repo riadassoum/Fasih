@@ -39,6 +39,12 @@ static void rows_portable(const float *W, int rows, int n, const float *x, float
 }
 #if (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__)
 #include <immintrin.h>
+/* clang 18 (zig 0.13) needs evex512 named for 512-bit vectors; gcc does not know it */
+#if defined(__clang__) && __clang_major__ >= 18
+#define AVX512_TARGET "avx512f,evex512"
+#else
+#define AVX512_TARGET "avx512f"
+#endif
 __attribute__((target("avx2,fma")))
 static void rows_avx2(const float *W, int rows, int n, const float *x, float *out) {
     int r = 0;
@@ -118,7 +124,7 @@ static void cell_avx2(const float *z, float *c, float *h) {
     }
 }
 
-__attribute__((target("avx512f")))
+__attribute__((target(AVX512_TARGET)))
 static void rows_avx512(const float *W, int rows, int n, const float *x, float *out) {
     int r = 0;
     for (; r + 4 <= rows; r += 4) {
@@ -136,7 +142,7 @@ static void rows_avx512(const float *W, int rows, int n, const float *x, float *
     }
     for (; r < rows; r++) out[r] = dot(x, W + (size_t)r * n, n);
 }
-__attribute__((target("avx512f")))
+__attribute__((target(AVX512_TARGET)))
 static void proj_avx512(const float *W, int rows, int in, const float *X, int n, float *out) {
     int t = 0;
     for (; t + 2 <= n; t += 2) {
@@ -160,7 +166,7 @@ static void proj_avx512(const float *W, int rows, int in, const float *X, int n,
 }
 
 /* recurrent weights stored as fp16 (half the memory traffic, the recurrence is cache-bandwidth bound); math stays fp32 */
-__attribute__((target("avx512f")))
+__attribute__((target(AVX512_TARGET)))
 static void rows_h512(const uint16_t *W, int rows, int n, const float *x, float *out) {
     for (int r = 0; r + 4 <= rows; r += 4) {
         const uint16_t *w0 = W + (size_t)r * n, *w1 = w0 + n, *w2 = w1 + n, *w3 = w2 + n;
@@ -190,7 +196,7 @@ static void pack_u(const float *U, float *dst, int cw) {
     for (int rb = 0; rb < G / 8; rb++) for (int kc = 0; kc < H / cw; kc++) for (int j = 0; j < 8; j++)
         memcpy(dst + (((size_t)rb * (H / cw) + kc) * 8 + j) * cw, U + (size_t)(rb * 8 + j) * H + kc * cw, cw * sizeof(float));
 }
-__attribute__((target("avx512f")))
+__attribute__((target(AVX512_TARGET)))
 static void rec_p512(const float *P, const float *x, float *out) {
     _mm_prefetch((const char *)P, _MM_HINT_T0);
     for (int rb = 0; rb < G / 8; rb++) {
@@ -242,12 +248,37 @@ static void proj_fn(const float *W, int rows, int in, const float *X, int n, flo
     for (int r0 = 0; r0 < rows; r0 += 16) proj_k(W + (size_t)r0 * in, 16, in, X, n, out + r0);
 }
 static void (*rows_fn)(const float *, int, int, const float *, float *) = rows_portable;
+#ifdef HAVE_AVX2_KERNEL
+#include <cpuid.h>
+/* 2.2: the processor's features read with CPUID, with the OS's own support for the wide registers (XGETBV): the same
+ * answer as __builtin_cpu_supports, which needs a runtime the zig Windows build does not have */
+static unsigned long long xcr0(void) { unsigned int a, d; __asm__ volatile ("xgetbv" : "=a"(a), "=d"(d) : "c"(0)); return ((unsigned long long)d << 32) | a; }
+static int cpu_has(const char *what) {
+    unsigned int a, b, c, d, b7 = 0, c1 = 0;
+    if (!__get_cpuid(1, &a, &b, &c1, &d)) return 0;
+    if (!(c1 & (1u << 27))) return 0;                               /* OSXSAVE */
+    unsigned long long x = xcr0();
+    if ((x & 6) != 6) return 0;                                     /* XMM and YMM saved */
+    if (__get_cpuid_count(7, 0, &a, &b7, &c, &d) == 0) b7 = 0;
+    if (!strcmp(what, "fma")) return (c1 >> 12) & 1;
+    if (!strcmp(what, "avx2")) return (b7 >> 5) & 1;
+    if (!strcmp(what, "avx512f")) return ((b7 >> 16) & 1) && (x & 0xE0) == 0xE0;   /* and opmask/ZMM saved */
+    return 0;
+}
+#endif
 static void pick_kernel(void) {
 #ifdef HAVE_AVX2_KERNEL
-    __builtin_cpu_init();
-    if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) { rows_fn = rows_avx2; proj_k = proj_avx2; use_avx2 = 1; upk_w = getenv("RAWI_NO_PACK") ? 0 : 8;
-        if (__builtin_cpu_supports("avx512f") && !getenv("RAWI_NO_AVX512")) { rows_fn = rows_avx512; proj_k = proj_avx512; if (upk_w) upk_w = 16; if (getenv("RAWI_FP16")) use_h = 1; } }
+    if (cpu_has("avx2") && cpu_has("fma")) { rows_fn = rows_avx2; proj_k = proj_avx2; use_avx2 = 1; upk_w = getenv("RAWI_NO_PACK") ? 0 : 8;
+        if (cpu_has("avx512f") && !getenv("RAWI_NO_AVX512")) { rows_fn = rows_avx512; proj_k = proj_avx512; if (upk_w) upk_w = 16;
+            /* 2.2: the half-precision weights need F16C to be made (to_half): every AVX-512 processor has it (asking for it
+             * by name needs a runtime zig's Windows build does not have), and the AVX2 path never uses them */
+            if (getenv("RAWI_FP16")) use_h = 1; } }
 #endif
+}
+/* 2.2: the vector kernels read their rows 16 (AVX2) or 32 (AVX-512) floats at a time: a model whose embedding width
+ * is not a multiple of 32 is run with the portable kernels instead of reading past its rows */
+static void fit_kernel(void) {
+    if (E % 32) { rows_fn = rows_portable; proj_k = proj_portable; use_h = 0; upk_w = 0; }
 }
 static float sigm(float x) { return 1.0f / (1.0f + expf(-x)); }
 
@@ -262,35 +293,45 @@ static float h2f(uint16_t h) {
     float f; memcpy(&f, &u, 4); return f;
 }
 static float *rd_f(FILE *f, size_t n) {
+    if (n == 0 || n > ((size_t)1 << 28)) return NULL;         /* 2.2: never an allocation a file asks for blindly */
     float *p = malloc(n * sizeof *p);
     if (!p) return NULL;
-    if (wver == 1) { if (fread(p, sizeof *p, n, f) != n) return NULL; return p; }
-    uint16_t *b = malloc(n * 2);
-    if (!b || fread(b, 2, n, f) != n) return NULL;
-    for (size_t i = 0; i < n; i++) p[i] = h2f(b[i]);
-    free(b); return p;
+    if (wver == 1) { if (fread(p, sizeof *p, n, f) != n) { free(p); return NULL; } }
+    else {
+        uint16_t *b = malloc(n * 2);
+        if (!b || fread(b, 2, n, f) != n) { free(b); free(p); return NULL; }
+        for (size_t i = 0; i < n; i++) p[i] = h2f(b[i]);
+        free(b);
+    }
+    for (size_t i = 0; i < n; i++) if (!isfinite(p[i])) { free(p); return NULL; }    /* finite weights only */
+    return p;
 }
 static int load(const pchar *path) {
     FILE *f = FOPEN(path); if (!f) return 0;
     char m[4]; uint32_t h[6];
-    if (fread(m, 1, 4, f) != 4 || memcmp(m, "RAWN", 4) || fread(h, 4, 6, f) != 6 || (h[0] != 1 && h[0] != 2) || h[3] != H || h[4] != 2) return 0;
+    /* 2.2: one exit for every failure (the file was left open), and sizes checked before anything is allocated */
+    int ok = 0;
+    if (fread(m, 1, 4, f) != 4 || memcmp(m, "RAWN", 4) || fread(h, 4, 6, f) != 6 || (h[0] != 1 && h[0] != 2) || h[3] != H || h[4] != 2) goto done;
     wver = (int)h[0]; V = h[1]; E = h[2]; D = h[5];
-    if (E % 8 || E > 512) return 0;
-    emb = rd_f(f, (size_t)V * E); if (!emb) return 0;
+    if (E == 0 || E % 8 || E > 512 || V == 0 || V > 65536 || D == 0 || D > 1024) goto done;
+    emb = rd_f(f, (size_t)V * E); if (!emb) goto done;
     for (int l = 0; l < 2; l++) for (int d = 0; d < 2; d++) {
         size_t in = l == 0 ? E : 2 * H;
         wih[l][d] = rd_f(f, (size_t)G * in); whh[l][d] = rd_f(f, (size_t)G * H); bb[l][d] = rd_f(f, G);
-        if (!wih[l][d] || !whh[l][d] || !bb[l][d]) return 0;
+        if (!wih[l][d] || !whh[l][d] || !bb[l][d]) goto done;
     }
+    fit_kernel();
 #ifdef HAVE_AVX2_KERNEL
-    if (use_h) for (int l = 0; l < 2; l++) for (int d = 0; d < 2; d++) { uhh[l][d] = malloc((size_t)G * H * 2); to_half(whh[l][d], uhh[l][d], (size_t)G * H); }
+    if (use_h) for (int l = 0; l < 2; l++) for (int d = 0; d < 2; d++) { uhh[l][d] = malloc((size_t)G * H * 2); if (!uhh[l][d]) goto done; to_half(whh[l][d], uhh[l][d], (size_t)G * H); }
 #endif
 #ifdef HAVE_AVX2_KERNEL
-    if (upk_w) for (int l = 0; l < 2; l++) for (int d = 0; d < 2; d++) { upk[l][d] = malloc((size_t)G * H * sizeof(float)); pack_u(whh[l][d], upk[l][d], upk_w); }
+    if (upk_w) for (int l = 0; l < 2; l++) for (int d = 0; d < 2; d++) { upk[l][d] = malloc((size_t)G * H * sizeof(float)); if (!upk[l][d]) goto done; pack_u(whh[l][d], upk[l][d], upk_w); }
 #endif
     pw = rd_f(f, 2 * H); pb = rd_f(f, 1); vw = rd_f(f, (size_t)D * 2 * H); vb = rd_f(f, D);
+    ok = pw && pb && vw && vb;
+done:
     fclose(f);
-    return pw && pb && vw && vb;
+    return ok;     /* on failure the process exits at once, which frees what was read */
 }
 
 /* one layer, both directions. x: n x in (row-major); y: n x 2H */
@@ -371,7 +412,8 @@ static void layer(int l, const float *x, int in, int n, float *y, const int64_t 
 }
 
 static int rd(void *b, size_t n) { return fread(b, 1, n, stdin) == n; }
-static void wr(const void *b, size_t n) { fwrite(b, 1, n, stdout); }
+/* 2.2: a reply that cannot be written (Fasih closed the pipe) ends the process instead of computing for nobody */
+static void wr(const void *b, size_t n) { if (n && fwrite(b, 1, n, stdout) != n) exit(6); }
 
 static int run(const pchar *wpath, int want_conf) {
     pick_kernel();
@@ -411,7 +453,8 @@ static int run(const pchar *wpath, int want_conf) {
                 float sm = 1.0f / sum; res[i] = arg; cf[i] = pr < sm ? pr : sm;
             } else { res[i] = 0; cf[i] = 1.0f - pr; }
         }
-        wr(&n, 4); wr(res, n * sizeof *res); if (want_conf) wr(cf, n * sizeof *cf); fflush(stdout);
+        wr(&n, 4); wr(res, n * sizeof *res); if (want_conf) wr(cf, n * sizeof *cf);
+        if (fflush(stdout) != 0) exit(6);
     }
     return 0;
 }

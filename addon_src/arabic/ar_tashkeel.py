@@ -380,16 +380,19 @@ class _Rawi(object):
             stderr=subprocess.DEVNULL, creationflags=flags, bufsize=0)
 
     def _kill(self):
+        # 2.2: the process is killed, its pipes closed and it is reaped (it was left a zombie with open pipes)
         self._warm = False
         p, self._proc = self._proc, None
         if p is not None:
-            try:
-                p.kill()
-            except Exception:
-                pass
+            for step in (p.kill, lambda: p.wait(timeout=2), p.stdin.close, p.stdout.close):
+                try:
+                    step()
+                except Exception:
+                    pass
 
-    def _exchange(self, payload, n):
-        """Send one request and read the reply on a helper thread, with a time limit."""
+    def _exchange(self, payload, n, is_cancelled=None):
+        """Send one request and read the reply on a helper thread, with a time limit. 2.2: a stop is noticed while
+        waiting (the process is then dropped, so its late reply can never be read as the next one's)."""
         import threading
         import struct
         box = {}
@@ -413,7 +416,17 @@ class _Rawi(object):
                 box["err"] = True
         t = threading.Thread(target=io, daemon=True)
         t.start()
-        t.join(self.TIMEOUT if not getattr(self, "_warm", False) else 1.0 + n / 500.0)
+        limit = self.TIMEOUT if not getattr(self, "_warm", False) else 1.0 + n / 500.0
+        t0 = time.monotonic()
+        while t.is_alive() and time.monotonic() - t0 < limit:
+            t.join(0.05)
+            if is_cancelled is not None and t.is_alive() and time.monotonic() - t0 > 0.2:
+                try:
+                    stop = is_cancelled()
+                except Exception:
+                    stop = False
+                if stop:
+                    break
         if t.is_alive() or "res" not in box:
             self._kill()                  # hung or broken: drop it, the io thread ends with the pipe
             return None
@@ -429,7 +442,7 @@ class _Rawi(object):
             buf += chunk
         return buf
 
-    def _classes(self, ids):
+    def _classes(self, ids, is_cancelled=None):
         import struct
         with self._lock:
             if self._proc is None or self._proc.poll() is not None:
@@ -444,7 +457,7 @@ class _Rawi(object):
                     self._fails += 1
                     self._failed_at = time.monotonic()
                     return None
-            res = self._exchange(struct.pack("<I%dq" % len(ids), len(ids), *ids), len(ids))
+            res = self._exchange(struct.pack("<I%dq" % len(ids), len(ids), *ids), len(ids), is_cancelled)
             if res is None:
                 self._fails += 1
                 self._failed_at = time.monotonic()
@@ -539,7 +552,7 @@ class _Rawi(object):
         ids = self._encode(stripped)
         if not ids:
             return text
-        got = self._classes(ids)
+        got = self._classes(ids, getattr(_cancel, "cb", None))
         if got is None:
             return text
         cls, conf = got
@@ -578,15 +591,34 @@ class _Shams(object):
         L.tashkeel_diacritize.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
         L.tashkeel_free_str.argtypes = [ctypes.c_void_p]
         L.tashkeel_set_restore_spelling.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        # 2.2: the engine is destroyed when Fasih lets go of it, under the same lock as diacritization
+        self._destroy = getattr(L, "tashkeel_destroy", None)
+        if self._destroy is not None:
+            self._destroy.argtypes = [ctypes.c_void_p]
+            self._destroy.restype = None
         h = L.tashkeel_create(os.path.join(self.DIR, self.MODEL).encode("utf-8"))
         if not h:
             raise RuntimeError("tashkeel engine: model did not load")
         L.tashkeel_set_restore_spelling(h, 0)     # never change letters, only add marks
         self._L, self._h, self._lock = L, h, threading.Lock()
 
+    def close(self):
+        with self._lock:
+            h, self._h = self._h, None
+            if h and self._destroy is not None:
+                self._destroy(h)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
     def __call__(self, text):
         b = text.encode("utf-8"); n = self._ct.c_size_t()
         with self._lock:
+            if not self._h:
+                return text
             p = self._L.tashkeel_diacritize(self._h, b, len(b), self._ct.byref(n))
             if not p:
                 return text
@@ -814,6 +846,7 @@ def _load(name):
 
 
 _fallback_said = set()
+_cancel = threading.local()
 
 
 def _get(name):
@@ -963,7 +996,11 @@ def diacritize_strict(text, backend=None, is_cancelled=None):
             text = _g2p.apply_pre_diacritization_fixes(text)
         except Exception:
             pass
-    out = _diacritize_strict_raw(text, backend, is_cancelled)
+    _cancel.cb = is_cancelled           # 2.2: the stop reaches Rawi's wait too, on this thread
+    try:
+        out = _diacritize_strict_raw(text, backend, is_cancelled)
+    finally:
+        _cancel.cb = None
     if _g2p is not None and hasattr(_g2p, "apply_post_diacritization_fixes"):
         try:
             fixed = _g2p.apply_post_diacritization_fixes(out)
@@ -1129,7 +1166,21 @@ def reset_sessions():
     """Drop cached diacritizer backends so the next call rebuilds them with
     the current thread settings (used after speed recalibration)."""
     global _cache
+    old = dict(_cache) if isinstance(_cache, dict) else {}
     try:
         _cache.clear()
     except Exception:
         _cache = {}
+    # 2.2: what is dropped is closed (Barq's engine destroyed under its lock, Rawi's process reaped)
+    seen = set()
+    for fn in old.values():
+        for obj in (fn, getattr(fn, "__self__", None), getattr(fn, "_engine", None)):
+            if obj is None or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            for m in ("close", "_kill"):
+                if callable(getattr(obj, m, None)):
+                    try:
+                        getattr(obj, m)()
+                    except Exception:
+                        pass
