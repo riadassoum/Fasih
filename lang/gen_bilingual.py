@@ -74,7 +74,9 @@ wr("syl.foma", ar + f"""
 define EV [{ev}] ;
 define EC [{" | ".join(pc(c) for c in EN_C)}] ;
 define EOnset [0 | {" | ".join(pc(c) for c in ons1)} | {" | ".join("[" + " ".join(pc(c) for c in o) + "]" for o in sorted(onsets) if all(c in EN_C for c in o))}] ;
-define EnglishSyl [EV | EC]* EV [EV | EC]* .o. [[EV EC*] @> ... "." || _ [EOnset EV]] ;
+define EnglishSyl [[EV | EC]* EV [EV | EC]* .o. [[EV EC*] @> ... "." || _ [EOnset EV]]] | EC+ ;
+# 2.2: | EC+ : a word the dictionary gives no vowel ("hmm", "shh", "pst") is one syllable; it used to match nothing,
+# and the whole utterance it was in was lost
 regex ArabicSyl | EnglishSyl ;
 """)
 

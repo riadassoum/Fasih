@@ -1675,10 +1675,18 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.betaItem = self.menu.AppendCheckItem(wx.ID_ANY, _("Include &beta versions"), _("Also offer test versions of Fasih"))
 		self.betaItem.Check(bool(_setting("updateBetas", False)))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, lambda e: _set_setting("updateBetas", self.betaItem.IsChecked()), self.betaItem)
+		self.menu.AppendSeparator()
+		item = self.menu.Append(wx.ID_ANY, _("&Help"), _("Getting started with Fasih, and what to do when something goes wrong"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onHelp, item)
+		item = self.menu.Append(wx.ID_ANY, _("&Report a problem..."), _("Copy a short description of your setup and open the page where problems are reported"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onReport, item)
 		self.menuItem = tools.AppendSubMenu(self.menu, _("&Fasih"))
 		self.updater = _UpdateChecker(self)
-		wx.CallLater(6000, self._movedVoiceNotice)
-		wx.CallLater(20000, self.updater.maybe_auto)
+		# 2.2: one start-up coordinator: at most one dialog per NVDA start, the most important first (Fasih could not load,
+		# a saved voice is missing, the first start, then the daily update check), instead of four separate timers
+		self._shownAtStart = False
+		wx.CallLater(6000, self._startupNotice)
+		wx.CallLater(20000, lambda: None if self._shownAtStart else self.updater.maybe_auto())
 		wx.CallLater(15000, self._trainerMonitor)
 		wx.CallLater(10000, lambda: threading.Thread(target=self._sapiRefresh, daemon=True).start())
 
@@ -1699,7 +1707,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				_("Fasih's voices will be listed among Windows' voices (SAPI5), for JAWS, book readers and other programs. They speak "
 				  "through this add-on, with your Fasih settings and dictionary, and follow its updates.\n\n"
 				  "Windows will ask once for administrator permission, to register them. Continue?"),
-				_("Fasih in other programs"), wx.YES_NO | wx.ICON_QUESTION) != wx.YES:
+				_("Fasih in other programs"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) != wx.YES:
 			return
 		progress = wx.ProgressDialog(_("Fasih in other programs"), _("Setting up..."), maximum=100, parent=gui.mainFrame,
 			style=wx.PD_APP_MODAL | wx.PD_AUTO_HIDE | wx.PD_CAN_ABORT)
@@ -1790,21 +1798,135 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		finally:
 			gui.mainFrame.postPopup()
 
+	def onHelp(self, evt=None):
+		"""The add-on's own help page, in NVDA's language when there is one."""
+		try:
+			addon = next(a for a in addonHandler.getRunningAddons() if a.name == "fasih")
+			path = addon.getDocFilePath()
+		except Exception:
+			path = None
+		if path:
+			os.startfile(path)
+		else:
+			import webbrowser
+			webbrowser.open("https://github.com/riadassoum/Fasih#readme")
+
+	def onReport(self, evt=None):
+		"""2.2: what a problem report needs, copied for the user (no text that was read), then the issues page."""
+		import platform, webbrowser
+		import buildVersion
+		lines = ["Fasih: %s" % next((a.version for a in addonHandler.getRunningAddons() if a.name == "fasih"), "?"),
+		         "NVDA: %s" % buildVersion.version, "Windows: %s" % platform.platform()]
+		try:
+			import synthDriverHandler
+			synth = synthDriverHandler.getSynth()
+			lines.append("Synthesizer: %s" % synth.name)
+			if synth.name == "fasih":
+				lines.append("Voice: %s, other languages: %s" % (synth._get_voice(), synth._get_secondaryVoice()))
+		except Exception:
+			pass
+		packs = sorted(a.name[len("RHVoice-voice-fasih-"):] for a in addonHandler.getRunningAddons() if a.name.startswith("RHVoice-voice-fasih-"))
+		lines.append("Voice packs: %s" % (", ".join(packs) or "none"))
+		text = "\n".join(lines)
+		try:
+			import api
+			api.copyToClip(text)
+		except Exception:
+			log.error("Fasih: copy for a report", exc_info=True)
+		messageBox(_("A short description of your setup was copied:\n\n{text}\n\nThe page where problems are reported opens now. "
+		             "Paste it there, say what you did and what happened, and attach NVDA's log if you can (NVDA menu > Tools > "
+		             "View log).").format(text=text), _("Report a problem"), wx.OK | wx.ICON_INFORMATION)
+		webbrowser.open("https://github.com/riadassoum/Fasih/issues/new")
+
+	def _startupNotice(self):
+		for step in (self._loadFailedNotice, self._movedVoiceNotice, self._firstRunNotice):
+			try:
+				if step():
+					self._shownAtStart = True
+					return
+			except Exception:
+				log.error("Fasih: start-up notice", exc_info=True)
+
+	def _loadFailedNotice(self):
+		"""Fasih could not start at the last attempt: NVDA fell back to another synthesizer and said nothing about why."""
+		path = os.path.join(globalVars.appArgs.configPath, "Fasih-config", "load_failed.txt")
+		if not os.path.isfile(path):
+			return False
+		try:
+			reason = open(path, encoding="utf-8").read().strip()
+			os.remove(path)
+		except OSError:
+			return False
+		try:
+			import synthDriverHandler
+			if synthDriverHandler.getSynth().name == "fasih":
+				return False            # it loaded after all
+			using = synthDriverHandler.getSynth().description
+		except Exception:
+			using = _("another synthesizer")
+		log.warning("Fasih could not start: %s" % reason)
+		msg = _("Fasih could not start, so NVDA is speaking with {using}. Restarting NVDA often fixes this; if it does not, "
+		        "reinstall Fasih, or use Tools > Fasih > Report a problem. The details are in NVDA's log.").format(using=using)
+		gui.mainFrame.prePopup()
+		try:
+			messageBox(msg, _("Fasih"), wx.OK | wx.ICON_WARNING)
+		finally:
+			gui.mainFrame.postPopup()
+		return True
+
+	def _firstRunNotice(self):
+		"""Once, after Fasih is first installed: offer to make it NVDA's voice now (No is the default)."""
+		flag = os.path.join(globalVars.appArgs.configPath, "Fasih-config", "welcomed")
+		if os.path.exists(flag):
+			return False
+		try:
+			os.makedirs(os.path.dirname(flag), exist_ok=True)
+			open(flag, "w").close()
+		except OSError:
+			return False
+		import synthDriverHandler
+		try:
+			if synthDriverHandler.getSynth().name == "fasih":
+				return False            # already speaking with Fasih (an update, say): nothing to offer
+		except Exception:
+			pass
+		gui.mainFrame.prePopup()
+		try:
+			answer = messageBox(_("Fasih is installed. Use it as NVDA's voice now? You can change this at any time in NVDA's "
+			                      "Speech settings (NVDA+Control+S), where Fasih is in the list of synthesizers."),
+			                    _("Fasih"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION)
+		finally:
+			gui.mainFrame.postPopup()
+		if answer == wx.YES:
+			if not synthDriverHandler.setSynth("fasih"):
+				messageBox(_("Fasih could not be selected. See NVDA's log for details."), _("Fasih"), wx.OK | wx.ICON_ERROR)
+		return True
+
 	def _movedVoiceNotice(self):
 		"""Once after updating from 1.2: the chosen voice is now a download."""
 		import os
 		path = os.path.join(globalVars.appArgs.configPath, "Fasih-config", "missing_voice.txt")
 		try:
 			with open(path, encoding="utf-8") as f:
-				voice = f.read().strip()
+				lines = [l.strip() for l in f.read().splitlines()] + ["", "", ""]
 			os.remove(path)
 		except Exception:
 			return
+		voice, fallback, kind = lines[0], lines[1], lines[2] or "moved"
 		if not voice:
-			return
-		msg = _("{voice} is no longer part of the Fasih add-on, so Fasih is speaking with Aseel for now. "
-		        "{voice} and the other Arabic voices can be downloaded from Tools > Fasih > Download voices. "
-		        "Open it now?").format(voice=voice)
+			return False
+		# 2.2: the voice really in use is named (it was always "Aseel"), and any missing voice is reported, not only 1.2's
+		using = fallback or _("the default voice")
+		if kind == "moved":
+			msg = _("{voice} is no longer part of the Fasih add-on, so Fasih is speaking with {using} for now. "
+			        "{voice} and the other Arabic voices can be downloaded from Tools > Fasih > Download voices. "
+			        "Open it now?").format(voice=voice, using=using)
+		elif kind == "secondary":
+			msg = _("The voice chosen for other languages, {voice}, is not installed, so Fasih is using {using} for them. "
+			        "Open Tools > Fasih > Download voices now?").format(voice=voice, using=using)
+		else:
+			msg = _("The voice {voice} is not installed or could not be loaded, so Fasih is speaking with {using}. "
+			        "Open Tools > Fasih > Download voices now?").format(voice=voice, using=using)
 		gui.mainFrame.prePopup()
 		try:
 			answer = messageBox(msg, _("Fasih"), style=wx.YES_NO | wx.ICON_INFORMATION)
@@ -1812,6 +1934,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			gui.mainFrame.postPopup()
 		if answer == wx.YES:
 			self.onVoices()
+		return True
 
 	def onDiacritize(self, evt=None):
 		gui.mainFrame.prePopup()

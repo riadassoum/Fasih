@@ -74,6 +74,17 @@ import buildVersion
 module_dir = os.path.dirname(__file__)
 config_path = os.path.join(globalVars.appArgs.configPath, "Fasih-config")
 _MOVED_TO_PACKS = ("Jamal", "Nour", "Sami", "Faris", "Huda", "Karim", "Rima", "Lamees", "Zayd", "Reem")
+
+
+def _note_missing_voice(voice, fallback, kind):
+    """missing_voice.txt: a saved voice that is not installed, the voice used instead and which setting it was; the
+    Fasih menu reads it once at start and tells the user."""
+    try:
+        os.makedirs(config_path, exist_ok=True)
+        with open(os.path.join(config_path, "missing_voice.txt"), "w", encoding="utf-8") as f:
+            f.write("%s\n%s\n%s\n" % (voice, fallback or "", kind))
+    except Exception:
+        pass
 data_dir = os.path.join(module_dir, "data")
 from . import arabic_pipeline
 try:
@@ -1145,7 +1156,14 @@ class SynthDriver(SynthDriver):
 
     @classmethod
     def check(cls):
-        return os.path.isdir(os.path.join(data_dir, "voices"))
+        # 2.2: offered in NVDA's list only where it can speak: the engine library is there and at least one voice is
+        # (it used to check the voices folder only, so a broken install was offered and then failed)
+        voices = os.path.join(data_dir, "voices")
+        try:
+            have_voice = any(os.path.isfile(os.path.join(voices, v, "voice.info")) for v in os.listdir(voices))
+        except OSError:
+            have_voice = False
+        return bool(getLibraryPaths()) and have_voice
 
     def __languages_match(self, code1, code2, full=True):
         lang1 = code1.split("_")
@@ -1168,6 +1186,24 @@ class SynthDriver(SynthDriver):
             if os.path.isdir(os.path.join(addon.path, name))]
 
     def __init__(self):
+        try:
+            self.__init()
+            try:
+                os.remove(os.path.join(config_path, "load_failed.txt"))     # it loads now: an older note is stale
+            except OSError:
+                pass
+        except Exception as e:
+            # 2.2: NVDA falls back to another synthesizer by itself; the reason used to reach only the log. The Fasih menu
+            # reads this note at the next start-up check and says it in plain words.
+            try:
+                os.makedirs(config_path, exist_ok=True)
+                with open(os.path.join(config_path, "load_failed.txt"), "w", encoding="utf-8") as f:
+                    f.write("%s: %s" % (type(e).__name__, e))
+            except Exception:
+                pass
+            raise
+
+    def __init(self):
         self.__lib = load_tts_library()
         self.__cancel_flag = threading.Event()
         self.outputDeviceSection = config.conf["speech"] if buildVersion.version_year < 2025 else config.conf["audio"]
@@ -1630,6 +1666,8 @@ class SynthDriver(SynthDriver):
         return sv if sv in self._get_availableSecondaryvoices() else "auto"
 
     def _set_secondaryVoice(self, v):
+        if v and v != "auto" and v not in self._get_availableSecondaryvoices():
+            _note_missing_voice(v, self._secondary_profile() or "", "secondary")      # 2.2: said once, not silent
         self._secondary = v if v in self._get_availableSecondaryvoices() else "auto"
         sv = self._secondary_profile()
         if sv:
@@ -1687,15 +1725,10 @@ class SynthDriver(SynthDriver):
             self.__profile = voice
             if changed:
                 self._warm(voice)
-        elif voice in _MOVED_TO_PACKS:
-            # a voice from 1.2 that is now a download: speak with the default
-            # voice and let the Fasih menu tell the user once where it went
-            try:
-                os.makedirs(config_path, exist_ok=True)
-                with open(os.path.join(config_path, "missing_voice.txt"), "w", encoding="utf-8") as f:
-                    f.write(voice)
-            except Exception:
-                pass
+        elif voice:
+            # 2.2: any saved voice that is not installed (removed, a failed install, a disabled pack; or a 1.2 voice that
+            # is now a download): speak with the voice in use and let the Fasih menu say once which one that is
+            _note_missing_voice(voice, self.__profile, "moved" if voice in _MOVED_TO_PACKS else "primary")
 
     def _get_rateBoost(self):
         return self.__rate_boost
