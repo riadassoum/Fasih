@@ -8,19 +8,24 @@ OUT=${1:-$HERE/French}
 # the pronunciation lexicon: ipa-dict (MIT) corrected and extended from Wiktionary and eSpeak NG by
 # tools/lexicons/build_fr_lexicon.py (2.1); the sources are fetched once if they are not there
 LEX=${LEX:-$HERE/fr_lexicon.txt}
-if [ ! -s "$LEX" ]; then
-  T=$(mktemp -d)
-  curl -sSL -o "$T/fr_FR.txt" https://raw.githubusercontent.com/open-dict-data/ipa-dict/master/data/fr_FR.txt
-  curl -sSL -o "$T/fra.tsv" https://raw.githubusercontent.com/CUNY-CL/wikipron/master/data/scrape/tsv/fra_latn_broad.tsv
-  python3 "$HERE/../tools/lexicons/build_fr_lexicon.py" "$T/fr_FR.txt" "$T/fra.tsv" "$HERE/../tools/lexicons/fr_extra.tsv" "$LEX"
+# 2.2: the lexicon is built again whenever its corrections (fr_extra.tsv) or its builder are newer than it, not only when
+# it is missing; the downloaded sources are kept in build/fr_lexsrc so that needs no network the second time
+EXTRA=$HERE/../tools/lexicons/fr_extra.tsv; BUILDER=$HERE/../tools/lexicons/build_fr_lexicon.py
+if [ ! -s "$LEX" ] || [ "$EXTRA" -nt "$LEX" ] || [ "$BUILDER" -nt "$LEX" ]; then
+  SRC=${LEXSRC:-$HERE/../build/fr_lexsrc}; mkdir -p "$SRC"
+  [ -s "$SRC/fr_FR.txt" ] || curl -fsSL -o "$SRC/fr_FR.txt" https://raw.githubusercontent.com/open-dict-data/ipa-dict/master/data/fr_FR.txt
+  [ -s "$SRC/fra.tsv" ] || curl -fsSL -o "$SRC/fra.tsv" https://raw.githubusercontent.com/CUNY-CL/wikipron/master/data/scrape/tsv/fra_latn_broad.tsv
+  python3 "$BUILDER" "$SRC/fr_FR.txt" "$SRC/fra.tsv" "$EXTRA" "$LEX.new"
+  mv "$LEX.new" "$LEX"
 fi
 GEN=$HERE/src
 python3 "$HERE/gen_fr.py" "$LEX" "$GEN"
 mkdir -p "$OUT"
 cd "$GEN"
 for f in g2p syl tok downcase gpos spell numbers key msg lseq; do
-  foma -e "source $f.foma" -e "write att $f.att" -s > $f.log 2>&1 || true
-  [ -s $f.att ] || { echo "foma failed: $f"; tail -5 $f.log; exit 1; }
+  rm -f $f.att        # 2.2: never keep an .att from an earlier run, and a failing foma stops the build
+  foma -e "source $f.foma" -e "write att $f.att" -s > $f.log 2>&1 || { echo "foma failed: $f"; tail -5 $f.log; exit 1; }
+  [ -s $f.att ] || { echo "foma wrote nothing: $f"; tail -5 $f.log; exit 1; }
   python3 "$RH/src/scripts/general/att2bin" $f.att "$OUT/$f.fst"
 done
 python3 "$RH/src/scripts/general/dtree2bin" phrasing.tree "$OUT/phrasing.dt"

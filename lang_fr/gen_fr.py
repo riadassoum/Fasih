@@ -255,7 +255,7 @@ def fq(s):
     return "[" + " ".join(q(x) for x in s.split()) + "]" if s else "0"
 def key(n, width=0):
     t = f"{n:0{width}d}" if width else str(n)
-    return "{" + t + "}" if len(t) > 1 else t
+    return "{" + t + "}" if len(t) > 1 else "%" + t     # 2.2: a bare 0 is the empty string in foma
 def alts(rng, width=0, plural=True):
     return " |\n".join(f"{key(n, width)}:{fq(below1000(n, plural))}" for n in rng)
 w("numbers.foma", f"""define N3 {alts(range(1000))} ;
@@ -286,11 +286,11 @@ PUN = {",": "virgule", ".": "point", "?": "point d'interrogation", "!": "point d
 def fsym(c):
     return q(c) if c.isalnum() or ord(c) > 127 else "%" + c
 w("spell.foma", "define Letter " + " |\n".join(f"{q(k)}:{fq(v)}" for k, v in LETTER.items()) + " ;\n"
-  "define Digit " + " | ".join(f"{d}:{fq(n)}" for d, n in zip("0123456789", DIG)) + " ;\n"
+  "define Digit " + " | ".join(f"%{d}:{fq(n)}" for d, n in zip("0123456789", DIG)) + " ;\n"
   'define Whitespace tab:"tabulation" | sp:"espace" ;\n'
   "define Punctuation " + " |\n".join(f"{fsym(k)}:{fq(v)}" for k, v in PUN.items()) + " ;\n"
   "regex Letter | Digit | Whitespace | Punctuation ;\n")
-w("key.foma", "define D " + " | ".join(f"{d}:{fq(n)}" for d, n in zip("0123456789", DIG)) + " ;\n"
+w("key.foma", "define D " + " | ".join(f"%{d}:{fq(n)}" for d, n in zip("0123456789", DIG)) + " ;\n"
   'define K {enter}:"entrée" | {escape}:"échap" | {space}:"espace" | {tab}:"tabulation" | {backspace}:["retour" "arrière"] | '
   '{delete}:"supprimer" | {shift}:"majuscule" | {control}:"contrôle" | {alt}:"alt" ;\nregex D | K ;\n')
 w("msg.foma", 'regex character:"caractère" %%d | capital:"majuscule" %%c ;\n')

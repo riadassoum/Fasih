@@ -1,0 +1,24 @@
+Opening file 'g2p.foma'.
+Opening file 'alphabet.foma'.
+defined Mark: 590 bytes. 2 states, 9 arcs, 9 paths.
+defined ShortV: 332 bytes. 2 states, 3 arcs, 3 paths.
+defined Cons: 1.7 kB. 2 states, 36 arcs, 36 paths.
+defined SunCons: 805 bytes. 2 states, 14 arcs, 14 paths.
+defined PrefixC: 375 bytes. 2 states, 4 arcs, 4 paths.
+defined Letter: 1.9 kB. 2 states, 41 arcs, 41 paths.
+defined Grapheme: 2.3 kB. 2 states, 51 arcs, 51 paths.
+defined Tidy: 997 bytes. 4 states, 30 arcs, Cyclic.
+defined DedupShadda: 1.1 kB. 4 states, 40 arcs, Cyclic.
+defined P: 504 bytes. 3 states, 7 arcs, 12 paths.
+defined Lex: 30.0 kB. 90 states, 1854 arcs, Cyclic.
+defined Wasl: 4.3 kB. 14 states, 227 arcs, Cyclic.
+defined SunLam: 7.3 kB. 10 states, 382 arcs, Cyclic.
+defined Allah: 1.8 kB. 7 states, 76 arcs, Cyclic.
+defined LongV: 5.0 kB. 19 states, 269 arcs, Cyclic.
+defined TaaMarbuta: 1.0 kB. 3 states, 28 arcs, Cyclic.
+defined Consonants: 5.9 kB. 34 states, 243 arcs, Cyclic.
+defined Singles: 3.1 kB. 1 state, 69 arcs, Cyclic.
+defined Vowels: 818 bytes. 2 states, 14 arcs, Cyclic.
+defined G2P: 257.3 kB. 330 states, 16305 arcs, Cyclic.
+257.3 kB. 330 states, 16305 arcs, Cyclic.
+Writing AT&T file: g2p.att

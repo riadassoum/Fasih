@@ -1,0 +1,14 @@
+Opening file 'syl.foma'.
+defined V: 458 bytes. 2 states, 6 arcs, 6 paths.
+defined LV: 332 bytes. 2 states, 3 arcs, 3 paths.
+defined C: 1.5 kB. 2 states, 32 arcs, 32 paths.
+defined MarkSyl: 3.7 kB. 5 states, 154 arcs, Cyclic.
+defined Sx: 2.3 kB. 2 states, 76 arcs, Cyclic.
+defined Light: 2.4 kB. 4 states, 76 arcs, 6336 paths.
+defined Heavy: 3.4 kB. 6 states, 140 arcs, 205920 paths.
+defined Super: 3.8 kB. 6 states, 172 arcs, Cyclic.
+defined NonSuper: 2.9 kB. 5 states, 108 arcs, 209088 paths.
+defined B: 289 bytes. 2 states, 2 arcs, 2 paths.
+defined Stress: 21.5 kB. 41 states, 1295 arcs, Cyclic.
+14.1 kB. 33 states, 819 arcs, Cyclic.
+Writing AT&T file: syl.att

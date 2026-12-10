@@ -1,0 +1,68 @@
+# Arabic grapheme-to-phoneme rules for fully diacritized text.
+source alphabet.foma
+
+# 0. tidy: drop tatweel, put shadda before its vowel mark
+define Tidy ["ـ" -> 0] .o.
+  [[["َ" | "ُ" | "ِ" | "ً" | "ٌ" | "ٍ" | "ٰ"] "ّ"] @-> "ّ" ... || _ ] ;
+# the second rule above inserts a shadda before the vowel; remove the original trailing one
+define DedupShadda ["ّ" -> 0 || "ّ" Mark _ ] ;
+
+# 0b. hidden long vowels written without dagger alif (lexical), silent waw
+define P [PrefixC ShortV] ;
+define Lex   [ [..] -> "ِ" || "إ" _ [\Mark | .#.] ] .o.
+  [ [..] -> "َ" || "أ" _ [\Mark | .#.] ] .o.
+  [ [..] -> "ٰ" || .#. (P) "ه" "َ" _ ["ذ" \"ّ" | "ؤ"] ] .o.
+  [ [..] -> "ٰ" || .#. (P) "ه" "َ" _ "ك" "َ" "ذ" ] .o.
+  [ [..] -> "ٰ" || .#. (P) "ذ" "َ" _ "ل" "ِ" "ك" ] .o.
+  [ [..] -> "ٰ" || .#. (P) "ك" "َ" "ذ" "َ" _ "ل" "ِ" "ك" ] .o.
+  [ [..] -> "ٰ" || .#. (P) "ل" "َ" _ "ك" "ِ" "ن" ] .o.
+  [ [..] -> "ٰ" || "ر" "ّ" "َ" "ح" "ْ" "م" "َ" _ "ن" ] .o.
+  [ [..] -> "ٰ" || .#. (P) "إ" ("ِ") "ل" "َ" _ "ه" ] .o.
+  [ [..] -> "ٰ" || "س" ("ّ") "َ" "م" "َ" _ "و" "َ" "ا" "ت" ] .o.
+  [ [..] -> "ٰ" || .#. (P) "أ" "ُ" "و" "ل" "َ" _ "ئ" ] .o.
+  [ [..] -> "و" || "د" "َ" "ا" "و" "ُ" _ "د" .#. ] .o.
+  [ "و" -> 0 || .#. (P) "أ" "ُ" _ "ل" ShortV ("ٰ") ["و" | "ي" | "ئ"] ] .o.
+  [ "َ" -> "aa" || "ل" "ّ" _ "ه" "ُ" "م" "ّ" "َ" .#. ] ;
+
+# 1. hamzat al-wasl / definite article
+define Wasl   [["ا" ShortV] -> 0 || .#. PrefixC ShortV _ "ل" ] .o.
+  ["ٱ" -> 0 || .#. _ ] .o.
+  ["ٱ" -> 0 || .#. PrefixC ShortV _ ] .o.
+  ["ا" -> 0 || .#. PrefixC ShortV _ "ل" ] .o.
+  ["ا" -> "Q" || .#. _ Mark ] .o.
+  ["ا" -> ["Q" "a"] || .#. _ "ل" ] .o.
+  ["ا" -> ["Q" "i"] || .#. _ ] ;
+
+# 2. sun letters: unmarked lam of the article before a doubled consonant is silent
+define SunLam   ["ل" -> 0 || [.#. "Q" "a" | .#. "Q" ShortV | .#. | .#. PrefixC ShortV | .#. "ل" "ِ"] _ Cons "ّ" ] ;
+
+# 3. the name of God: (al)lah / lillah -> l l aa h
+define Allah ["َ" -> "aa" || "ل" "ّ" _ "ه" Mark* .#. ] ;
+
+# 4. long vowels and silent letters
+define LongV   ["ا" -> 0 || "ً" _ ] .o.
+  ["ا" -> 0 || "ً" "ى" _ ] .o.
+  ["ى" -> 0 || "ً" _ ] .o.
+  ["ا" -> 0 || ["ُ" "و" | "و" "ْ"] _ .#. ] .o.
+  [["َ" "ا"] -> "aa" ] .o.
+  [["َ" "ى"] -> "aa" ] .o.
+  [[("َ") "ٰ"] @-> "aa" ] .o.
+  [["ُ" "و"] -> "uu" || _ [\[Mark] | .#.] ] .o.
+  [["ِ" "ي"] -> "ii" || _ [\[Mark] | .#.] ] .o.
+  ["آ" -> ["Q" "aa"] ] .o.
+  ["ا" -> "aa" ] .o.
+  ["ى" -> "aa" ] ;
+
+# 5. teh marbuta: t before a vowel, h at a pause
+define TaaMarbuta ["ة" -> "t" || _ Mark ] .o. ["ة" -> "h"] ;
+
+# 6. consonants (shadda doubles), then vowel marks
+define Consonants [ ["ب" "ّ"]:["b" "b"] | ["ت" "ّ"]:["t" "t"] | ["ث" "ّ"]:["th" "th"] | ["ج" "ّ"]:["j" "j"] | ["ح" "ّ"]:["H" "H"] | ["خ" "ّ"]:["x" "x"] | ["د" "ّ"]:["d" "d"] | ["ذ" "ّ"]:["dh" "dh"] | ["ر" "ّ"]:["r" "r"] | ["ز" "ّ"]:["z" "z"] | ["س" "ّ"]:["s" "s"] | ["ش" "ّ"]:["sh" "sh"] | ["ص" "ّ"]:["S" "S"] | ["ض" "ّ"]:["D" "D"] | ["ط" "ّ"]:["T" "T"] | ["ظ" "ّ"]:["Z" "Z"] | ["ع" "ّ"]:["E" "E"] | ["غ" "ّ"]:["g" "g"] | ["ف" "ّ"]:["f" "f"] | ["ق" "ّ"]:["q" "q"] | ["ك" "ّ"]:["k" "k"] | ["ل" "ّ"]:["l" "l"] | ["م" "ّ"]:["m" "m"] | ["ن" "ّ"]:["n" "n"] | ["ه" "ّ"]:["h" "h"] | ["و" "ّ"]:["w" "w"] | ["ي" "ّ"]:["y" "y"] | ["ء" "ّ"]:["Q" "Q"] | ["أ" "ّ"]:["Q" "Q"] | ["ؤ" "ّ"]:["Q" "Q"] | ["إ" "ّ"]:["Q" "Q"] | ["ئ" "ّ"]:["Q" "Q"] | ["ڤ" "ّ"]:["v" "v"] | ["پ" "ّ"]:["p" "p"] | ["گ" "ّ"]:["G" "G"] | ["چ" "ّ"]:["ch" "ch"] ] @-> || _ ;
+define Singles [ "ب":"b" | "ت":"t" | "ث":"th" | "ج":"j" | "ح":"H" | "خ":"x" | "د":"d" | "ذ":"dh" | "ر":"r" | "ز":"z" | "س":"s" | "ش":"sh" | "ص":"S" | "ض":"D" | "ط":"T" | "ظ":"Z" | "ع":"E" | "غ":"g" | "ف":"f" | "ق":"q" | "ك":"k" | "ل":"l" | "م":"m" | "ن":"n" | "ه":"h" | "و":"w" | "ي":"y" | "ء":"Q" | "أ":"Q" | "ؤ":"Q" | "إ":"Q" | "ئ":"Q" | "ڤ":"v" | "پ":"p" | "گ":"G" | "چ":"ch" ] @-> || _ ;
+define Vowels   ["َ" -> "a"] .o. ["ُ" -> "u"] .o. ["ِ" -> "i"] .o.
+  ["ً" -> ["a" "n"]] .o. ["ٌ" -> ["u" "n"]] .o. ["ٍ" -> ["i" "n"]] .o.
+  [["ْ" | "ّ"] -> 0] ;
+
+define G2P Tidy .o. DedupShadda .o. Lex .o. Wasl .o. SunLam .o. Allah .o. LongV .o. TaaMarbuta
+  .o. Consonants .o. Singles .o. Vowels ;
+regex G2P ;

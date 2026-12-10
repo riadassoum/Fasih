@@ -1,0 +1,11 @@
+Opening file 'downcase.foma'.
+Opening file 'alphabet.foma'.
+defined Mark: 590 bytes. 2 states, 9 arcs, 9 paths.
+defined ShortV: 332 bytes. 2 states, 3 arcs, 3 paths.
+defined Cons: 1.7 kB. 2 states, 36 arcs, 36 paths.
+defined SunCons: 805 bytes. 2 states, 14 arcs, 14 paths.
+defined PrefixC: 375 bytes. 2 states, 4 arcs, 4 paths.
+defined Letter: 1.9 kB. 2 states, 41 arcs, 41 paths.
+defined Grapheme: 2.3 kB. 2 states, 51 arcs, 51 paths.
+2.3 kB. 1 state, 51 arcs, Cyclic.
+Writing AT&T file: downcase.att

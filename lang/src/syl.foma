@@ -1,0 +1,17 @@
+# Syllabification (single-consonant onsets) and Classical Arabic stress.
+define V ["a" | "u" | "i" | "aa" | "uu" | "ii"] ;
+define LV ["aa" | "uu" | "ii"] ;
+define C ["D" | "E" | "G" | "H" | "Q" | "S" | "T" | "Z" | "b" | "ch" | "d" | "dh" | "f" | "g" | "h" | "j" | "k" | "l" | "m" | "n" | "p" | "q" | "r" | "s" | "sh" | "t" | "th" | "v" | "w" | "x" | "y" | "z"] ;
+define MarkSyl [V C*] @> ... "." || _ C V ;
+define Sx [C | V]+ ;
+define Light (C) C V ;
+define Heavy (C) C [LV | V C] ;
+define Super (C) C [LV C+ | V C C+] ;
+define NonSuper Light | Heavy ;
+define B [.#. | "."] ;
+define Stress   [ [..] -> "_stress" || B Super _ .#. ] .o.
+  [ [..] -> "_stress" || B Heavy _ "." NonSuper .#. ] .o.
+  [ [..] -> "_stress" || B Sx _ "." Light "." NonSuper .#. ] .o.
+  [ [..] -> "_stress" || .#. Light _ "." NonSuper .#. ] .o.
+  [ [..] -> "_stress" || .#. NonSuper _ .#. ] ;
+regex [C | V]+ .o. MarkSyl .o. Stress ;

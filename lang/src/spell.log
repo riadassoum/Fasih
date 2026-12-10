@@ -1,0 +1,7 @@
+Opening file 'spell.foma'.
+defined Letter: 3.8 kB. 11 states, 56 arcs, 47 paths.
+defined Digit: 1.4 kB. 2 states, 20 arcs, 20 paths.
+defined Whitespace: 372 bytes. 2 states, 2 arcs, 2 paths.
+defined Punctuation: 1.9 kB. 7 states, 27 arcs, 22 paths.
+6.9 kB. 16 states, 105 arcs, 91 paths.
+Writing AT&T file: spell.att

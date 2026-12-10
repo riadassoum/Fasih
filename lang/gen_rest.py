@@ -104,7 +104,11 @@ def fsym(c):
     return "%" + c if not c.isalnum() else ('"' + c + '"')
 
 spell_letters = " |\n".join(f'{q(k)}:{fq(v)}' for k, v in LETTER_NAMES.items())
-spell_dig = " | ".join(f'{d}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES)) + " | " + \
+# 2.2: in foma a bare 0 is the empty string, so "0:صفر" read nothing and looped; every digit is escaped (%0)
+def dig(d):
+    return "%" + d
+
+spell_dig = " | ".join(f'{dig(d)}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES)) + " | " + \
             " | ".join(f'{q(d)}:{fq(n)}' for d, n in zip(AR_DIG, DIGIT_NAMES))
 spell_p = " |\n".join(f'{fsym(k) if k not in chr(0x60C)+chr(0x61F)+chr(0x61B) else q(k)}:{fq(v)}' for k, v in PUNCT.items())
 w("spell.foma", f"""define Letter {spell_letters} ;
@@ -115,10 +119,10 @@ regex Letter | Digit | Whitespace | Punctuation ;
 """)
 
 # numbers: read digit by digit (the NVDA add-on expands real numbers to words before RHVoice)
-w("numbers.foma", f"""define D {" | ".join(f'{d}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES))} ;
+w("numbers.foma", f"""define D {" | ".join(f'{dig(d)}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES))} ;
 regex D+ ;
 """)
-w("key.foma", f"""define D {" | ".join(f'{d}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES))} ;
+w("key.foma", f"""define D {" | ".join(f'{dig(d)}:{fq(n)}' for d, n in zip("0123456789", DIGIT_NAMES))} ;
 define K {{enter}}:"إِدْخَال" | {{escape}}:"هُرُوب" | {{space}}:"مَسَافَة" | {{tab}}:"تَبْوِيب" | {{backspace}}:["حَذْف" "خَلْفِي"] | {{delete}}:"حَذْف" | {{shift}}:"شِفْت" | {{control}}:"كُنْتْرُول" | {{alt}}:"أَلْت" ;
 regex D | K ;
 """)

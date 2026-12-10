@@ -1,0 +1,8 @@
+Opening file 'gpos.foma'.
+defined Prep: 5.8 kB. 2 states, 115 arcs, 115 paths.
+defined Conj: 2.6 kB. 2 states, 50 arcs, 50 paths.
+defined Part: 2.6 kB. 2 states, 49 arcs, 49 paths.
+defined Pron: 5.6 kB. 2 states, 102 arcs, 102 paths.
+defined FunctionWord: 15.9 kB. 2 states, 316 arcs, 316 paths.
+16.2 kB. 1 state, 322 arcs, Cyclic.
+Writing AT&T file: gpos.att

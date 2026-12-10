@@ -1,0 +1,5 @@
+Opening file 'key.foma'.
+defined D: 1019 bytes. 2 states, 10 arcs, 10 paths.
+defined K: 1.6 kB. 35 states, 42 arcs, 9 paths.
+2.4 kB. 35 states, 52 arcs, 19 paths.
+Writing AT&T file: key.att

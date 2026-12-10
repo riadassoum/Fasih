@@ -10,8 +10,9 @@ python3 "$HERE/gen_foma.py" "$GEN" >/dev/null
 mkdir -p "$OUT"
 cd "$GEN"
 for f in g2p syl tok downcase gpos spell numbers key msg lseq; do
-  foma -e "source $f.foma" -e "write att $f.att" -s >/dev/null 2>&1
-  [ -s $f.att ] || { echo "foma failed: $f"; exit 1; }
+  rm -f $f.att        # 2.2: never an .att from an earlier run; a failing foma stops the build
+  foma -e "source $f.foma" -e "write att $f.att" -s > $f.log 2>&1 || { echo "foma failed: $f"; tail -5 $f.log; exit 1; }
+  [ -s $f.att ] || { echo "foma wrote nothing: $f"; exit 1; }
   python3 "$RH/src/scripts/general/att2bin" $f.att "$OUT/$f.fst"
 done
 python3 "$RH/src/scripts/general/dtree2bin" phrasing.tree "$OUT/phrasing.dt"
