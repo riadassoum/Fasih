@@ -292,7 +292,7 @@ _BAD_ZH = re.compile("(?<=[\u0627\u0671])[\u0698\u06A8]|[\u0698\u06A8](?=\u0651)
 _WASL_AFTER_PAUSE = re.compile("(^|[.!?\u061F:\u061B\u060C,;\n\"'\u00AB\u00BB()\\[\\]{}\u2013\u2014\u2026-])(\\s*)\u0671")
 
 
-# 2.1.1: digits written in other forms (fullwidth ０, superscript ⁰, subscript ₀, mathematical 𝟎, circled ⓪) were not
+# 2.2: digits written in other forms (fullwidth ０, superscript ⁰, subscript ₀, mathematical 𝟎, circled ⓪) were not
 # read as numbers and reached the engine as they were; the Arabic language has no rules for digits, and a 0 could
 # freeze RHVoice (found by Abdulmajeed Almarzoqi in the Apple version). They become ordinary digits first, and any
 # digit or number sign still left when the text goes to the engine is spoken as a word, never passed on.

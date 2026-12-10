@@ -755,7 +755,7 @@ def _x_numbers(t, opts):
         if (bare in _COUNT_STOP or len(bare) < 2 or re.match("^[وفبلك]?ال", bare)
                 or (prev_word.startswith("ال") and prev_word not in _GEN_BEFORE)):
             return m.group(0)            # not a counted noun, or the number labels the noun before it (المرتبة 1)
-        # 2.1.1: the noun is already a dual, as WhatsApp writes it (2 رسالتان, 2 ساعتين, 2 كتابان): the number
+        # 2.2: the noun is already a dual, as WhatsApp writes it (2 رسالتان, 2 ساعتين, 2 كتابان): the number
         # is dropped and the dual kept as written, instead of being made dual again (رسالتانان)
         if n == 2 and _is_dual(bare):
             return (m.group(1) or "") + noun
