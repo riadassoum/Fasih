@@ -38,4 +38,8 @@ def main(addon_dir):
 
 
 if __name__ == "__main__":
-    sys.exit(1 if main(sys.argv[1]) else 0)
+    if len(sys.argv) < 2:
+    # 2.2: said, not an IndexError (CI passes the unpacked add-on's driver folder)
+    print("usage: test_engine_safe.py BUILT_DRIVER_DIR (synthDrivers/fasih of an unpacked add-on); skipped")
+    sys.exit(0)
+sys.exit(1 if main(sys.argv[1]) else 0)
