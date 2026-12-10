@@ -530,10 +530,28 @@ _busy = [None, None, b"", 0.0]
 
 
 def _report_if_stuck(token):
-    """A second after a stop: if the same piece of speech is still running, say what it is in the log."""
+    """A second after a stop: if the same piece of speech is still running, say what it is in the log (2.2: its length,
+    never the text being read)."""
     if _busy[0] is not None and _busy[3] == token:
-        log.warning("Fasih: a stop was not honoured after 1 s: %s, voice %s, %.1f s in, text %r" % (
-            _busy[0], _busy[1], time.time() - token, _busy[2][:300].decode("utf-8", "replace")))
+        log.warning("Fasih: a stop was not honoured after 1 s: %s, voice %s, %.1f s in, %d bytes of text" % (
+            _busy[0], _busy[1], time.time() - token, len(_busy[2])))
+
+
+_KEEP_IN_FALLBACK = re.compile("[^\\w\\s.,!?\u060c\u061f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]")
+
+
+def _fallback_ssml(ssml):
+    """2.2: what is tried once when the engine refuses a message: the same SSML with every character other than letters,
+    digits, harakat, spaces and plain sentence punctuation left out of the text (the marks and settings stay)."""
+    return re.sub(r">([^<]*)<", lambda m: ">" + _KEEP_IN_FALLBACK.sub(" ", m.group(1)) + "<", ssml)
+
+
+def _refusal_cue():
+    try:
+        import tones
+        tones.beep(330, 40)          # a short low tone: something was not read (no text goes to the log)
+    except Exception:
+        pass
 
 
 # English letter names, as words the bilingual voices' English dictionary knows
@@ -580,33 +598,42 @@ class SpeakText:
         self.__synth_params.relative_rate = 2.5
         self.__synth_params.flags |= RHVoice_synth_flag.dont_clip_rate
 
+    def _new_message(self, text):
+        return self.__lib.RHVoice_new_message(self.__tts_engine, text, len(text), RHVoice_message_type.ssml,
+                                              byref(self.__synth_params), None)
+
     def __call__(self):
         if self.__cancel_flag.is_set():
             return
-        msg = self.__lib.RHVoice_new_message(
-            self.__tts_engine,
-            self.__text,
-            len(self.__text),
-            RHVoice_message_type.ssml,
-            byref(self.__synth_params),
-            None
-        )
-        if msg:
-            self.__player.final = getattr(self, "final", True)
-            self.__player.on_new_message()
-            vp = self.__synth_params.voice_profile
-            _busy[:] = ["engine", vp.decode("utf-8", "replace") if vp else None, self.__text, time.time()]
-            try:
-                self.__lib.RHVoice_speak(msg)
-                if getattr(self, "final", True):
-                    _busy[0] = "playing out"
-                    self.__player.idle()
-            finally:
-                _busy[0] = None
-            self.__lib.RHVoice_delete_message(msg)
-        else:
-            log.error("Fasih: the engine refused a message")
-            self.__player.skip_message(self.__text, getattr(self, "final", True))
+        final = getattr(self, "final", True)
+        msg = self._new_message(self.__text)
+        if not msg:
+            # 2.2: one retry with only letters, digits and plain punctuation; then a short tone, the marks and (at the end)
+            # done, so say all goes on, and the log says how long the refused text was, not what it said
+            retry = _fallback_ssml(self.__text.decode("utf-8", "replace")).encode("utf-8")
+            if retry != self.__text:
+                msg = self._new_message(retry)
+            if not msg:
+                log.error("Fasih: the engine refused a message of %d bytes" % len(self.__text))
+                _refusal_cue()
+                self.__player.skip_message(self.__text, final)
+                return
+            log.warning("Fasih: the engine refused a message; read without its symbols")
+        self.__player.final = final
+        self.__player.on_new_message()
+        vp = self.__synth_params.voice_profile
+        _busy[:] = ["engine", vp.decode("utf-8", "replace") if vp else None, self.__text, _busy[3] or time.time()]
+        try:
+            ok = self.__lib.RHVoice_speak(msg)
+            if not ok and not self.__cancel_flag.is_set():
+                log.error("Fasih: the engine could not speak a message of %d bytes" % len(self.__text))
+            if final:
+                _busy[0] = "playing out"
+                self.__player.idle()
+        finally:
+            _busy[0] = None
+            _busy[3] = 0.0
+            self.__lib.RHVoice_delete_message(msg)      # 2.2: also when speaking raised
 
 
 
@@ -1425,6 +1452,19 @@ class SynthDriver(SynthDriver):
         langs = self.__voice_languages
 
         def job():
+            # 2.2: whatever goes wrong while preparing, say all gets its one "done" and is not left waiting
+            _busy[:] = ["preparing", primary, b"", time.time()]
+            try:
+                run()
+            except Exception:
+                log.error("Fasih: speech failed", exc_info=True)
+                if not self.__cancel_flag.is_set():
+                    synthDoneSpeaking.notify(synth=self)
+            finally:
+                if _busy[0] == "preparing":
+                    _busy[0] = None
+
+        def run():
             # Streaming: each finished segment (one voice) is spoken at once, while the next
             # is still being prepared, and a cancel is noticed between every step.
             if _post_filter is not None:
@@ -1553,7 +1593,8 @@ class SynthDriver(SynthDriver):
                     continue
                 if isinstance(item, str):
                     try:
-                        new = arabic_pipeline.process(item, diacritize=not char_mode)
+                        # 2.2: a stop reaches the diacritizer for short text too, not only for long text
+                        new = arabic_pipeline.process(item, diacritize=not char_mode, is_cancelled=cancel.is_set)
                     except Exception:
                         log.error("Fasih: text pipeline failed", exc_info=True)
                         new = item
