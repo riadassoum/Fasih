@@ -230,8 +230,14 @@ def process(text, diacritize=True, is_cancelled=None):
         if new in _INV_NAMES.values():
             return _engine_safe(_step(ar_prep.mark_wasl, new))
         text = new
-    out = _step(dm.apply_user_dictionary, text)
-    out = _step(dm.apply_default_rules, out)
+    # 2.2: the user's entries first, then the default rules, each on the text as written: what an entry produced is not
+    # rewritten by another entry or by a default rule (it still goes through the diacritizer and the rest)
+    frozen = []
+    try:
+        out = dm.apply_user_dictionary(text, frozen)
+        out = dm.thaw(dm.apply_default_rules(out, frozen), frozen)
+    except Exception:
+        out = text
     # single characters (cursor movement, spelling): name them
     if (char_request or len(out.strip()) == 1) and not re.fullmatch(r"\s*[A-Za-z0-9]\s*", out):
         # Arabic letters, harakat and symbols get spoken names; Latin letters stay for the English voice

@@ -398,22 +398,63 @@ def replace_emojis(text):
         return text
     return _emoji_trie.replace_all(text)
 
-def apply_default_rules(text):
+_AR_LETTER_RE = re.compile("[\u0621-\u064A\u0671-\u06D3]")
+_LATIN_RE = re.compile("[A-Za-z\u00C0-\u024F]")
+_FROZEN = 0xF000          # placeholders for text a rule already produced (restored before the text leaves here)
+
+
+def _latin_to_arabic(rule):
+    """A rule written in Latin letters whose reading is Arabic (la -> لَا): 2.2, applied only where the text around it is
+    Arabic, so an English or French "la" (LA, à la livraison) is no longer read as the Arabic negation."""
+    return bool(_LATIN_RE.search(rule.original)) and not _AR_LETTER_RE.search(rule.original) and bool(_AR_LETTER_RE.search(rule.replacement))
+
+
+def _arabic_around(text, start, end):
+    before = re.sub(r"[\s\W\d_]+$", "", text[:start])
+    after = re.sub(r"^[\s\W\d_]+", "", text[end:])
+    return bool((before and _AR_LETTER_RE.match(before[-1])) or (after and _AR_LETTER_RE.match(after[0])))
+
+
+def _apply(rules, text, frozen, scope=False):
+    """Each rule once, on the text as written: what one rule produced is frozen (a placeholder), so another rule never
+    rewrites it (2.2: foo -> bar and bar -> baz said baz). With scope (the default rules), a Latin rule read in Arabic
+    applies only next to Arabic; the user's own entries apply wherever they match, as the user wrote them."""
+    res = text
+    for rule in rules:
+        scoped = scope and _latin_to_arabic(rule)
+        pre = "pre" in rule.pattern.groupindex
+
+        def sub(m, r=rule.replacement, scoped=scoped, pre=pre, src=None):
+            if scoped and not _arabic_around(m.string, m.start(), m.end()):
+                return m.group(0)
+            frozen.append(r)
+            return ((m.group("pre") or "") if pre else "") + chr(_FROZEN + len(frozen) - 1)
+        res = rule.pattern.sub(sub, res)
+    return res
+
+
+def thaw(text, frozen):
+    if not frozen:
+        return text
+    return re.sub("[\uF000-\uF8FF]", lambda m: frozen[ord(m.group(0)) - _FROZEN] if ord(m.group(0)) - _FROZEN < len(frozen) else "", text)
+
+
+def apply_default_rules(text, frozen=None):
     load_default()
     if not text or not text.strip():
         return text
-    res = text
-    for rule in _default_compiled_rules:
-        res = rule.pattern.sub(rule.replacement, res)
-    return res
+    own = frozen is None
+    frozen = [] if own else frozen
+    res = _apply(_default_compiled_rules, text, frozen, scope=True)
+    return thaw(res, frozen) if own else res
 
-def apply_user_dictionary(text):
+
+def apply_user_dictionary(text, frozen=None):
+    """The user's entries (longest first), each on the text as written. With `frozen`, what they produced stays as
+    placeholders, so the default rules that follow do not rewrite it either; thaw() restores it."""
     if not text or not text.strip() or not _user_compiled_rules:
         return text
-    res = text
-    for rule in _user_compiled_rules:
-        if "pre" in rule.pattern.groupindex:
-            res = rule.pattern.sub(lambda m, r=rule.replacement: (m.group("pre") or "") + r, res)
-        else:
-            res = rule.pattern.sub(lambda m, r=rule.replacement: r, res)
-    return res
+    own = frozen is None
+    frozen = [] if own else frozen
+    res = _apply(_user_compiled_rules, text, frozen)
+    return thaw(res, frozen) if own else res

@@ -1037,11 +1037,17 @@ class DictionaryDialog(wx.Dialog):
 	def __init__(self, parent):
 		super().__init__(parent, title=_("Fasih pronunciation dictionary"))
 		self.folder, self.path = _dic_path()
+		self.damaged = False
 		try:
 			with open(self.path, "r", encoding="utf-8") as f:
 				self.entries = [e for e in json.load(f) if e.get("original") and e.get("replacement")]
-		except Exception:
+		except FileNotFoundError:
 			self.entries = []
+		except Exception:
+			# 2.2: a dictionary file that cannot be read is kept aside and said, never replaced by an empty list on OK
+			log.error("Fasih: the dictionary file cannot be read", exc_info=True)
+			self.entries = []
+			self.damaged = True
 		sizer = wx.BoxSizer(wx.VERTICAL)
 		sizer.Add(wx.StaticText(self, label=_("&Entries:")), flag=wx.ALL, border=5)
 		self.list = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(460, 260))
@@ -1061,6 +1067,10 @@ class DictionaryDialog(wx.Dialog):
 		self.SetSizerAndFit(sizer)
 		self.refresh()
 		self.list.SetFocus()
+		if self.damaged:
+			wx.CallAfter(messageBox, _("Your dictionary file could not be read, so the list is empty. If you save, the damaged file "
+			                           "is kept beside it as user-dic.json.damaged."), _("Fasih pronunciation dictionary"),
+			             wx.OK | wx.ICON_WARNING, self)
 
 	def refresh(self, select=0):
 		self.list.DeleteAllItems()
@@ -1077,6 +1087,9 @@ class DictionaryDialog(wx.Dialog):
 			if d.ShowModal() != wx.ID_OK:
 				return None
 			o, r = d.original.GetValue().strip(), d.replacement.GetValue().strip()
+			if o and not r:
+				# 2.2: said, not silently dropped
+				messageBox(_("The entry was not saved: \"Said as\" is empty."), title, wx.OK | wx.ICON_WARNING, self)
 			return {"original": o, "replacement": r} if o and r else None
 		finally:
 			d.Destroy()
@@ -1098,7 +1111,8 @@ class DictionaryDialog(wx.Dialog):
 
 	def onRemove(self, evt):
 		i = self.list.GetFirstSelected()
-		if i >= 0:
+		if i >= 0 and messageBox(_("Remove {word} from the dictionary?").format(word=self.entries[i]["original"]),
+		                         _("Remove entry"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) == wx.YES:
 			del self.entries[i]
 			self.refresh(i)
 
@@ -1109,6 +1123,10 @@ class DictionaryDialog(wx.Dialog):
 
 	def onOk(self, evt):
 		try:
+			import os
+			if self.damaged and os.path.exists(self.path):
+				os.replace(self.path, self.path + ".damaged")
+				self.damaged = False
 			tmp = self.path + ".tmp"
 			with open(tmp, "w", encoding="utf-8") as f:
 				json.dump(self.entries, f, ensure_ascii=False, indent=1)
