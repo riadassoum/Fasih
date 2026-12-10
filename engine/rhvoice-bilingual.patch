@@ -1,8 +1,16 @@
 diff --git a/src/core/data_only_language.cpp b/src/core/data_only_language.cpp
-index f1d5aaa..57f3d35 100644
+index f1d5aaa..f68bc4c 100644
 --- a/src/core/data_only_language.cpp
 +++ b/src/core/data_only_language.cpp
-@@ -118,6 +118,43 @@ namespace RHVoice
+@@ -23,6 +23,7 @@
+ #include "core/item.hpp"
+ #include "core/io.hpp"
+ #include "core/data_only_language.hpp"
++#include <cstring>
+ 
+ namespace RHVoice
+ {
+@@ -118,6 +119,83 @@ namespace RHVoice
      catch(const io::open_error& e)
        {
        }
@@ -19,22 +27,62 @@ index f1d5aaa..57f3d35 100644
 +      }
 +  }
 +
++  namespace
++  {
++    // Fasih: letters are read as Unicode code points: Latin with its accents (café, naïve) is Latin, any other letter is
++    // not; typographic apostrophes are apostrophes
++    bool fasih_latin_letter(utf8::uint32_t c)
++    {
++      return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>=0xC0&&c<=0x24F&&c!=0xD7&&c!=0xF7);
++    }
++
++    bool fasih_apostrophe(utf8::uint32_t c)
++    {
++      return c=='\''||c==0x2019||c==0x2018||c==0x02BC;
++    }
++
++    // the English dictionary has plain letters: an accented letter is looked up as its base letter (é as e)
++    utf8::uint32_t fasih_fold(utf8::uint32_t c)
++    {
++      static const char* base="aaaaaa/ceeeeiiii/nooooo//uuuuy/y"; // U+00E0..U+00FF
++      if(c>='A'&&c<='Z') return c-'A'+'a';
++      if(c>=0xC0&&c<=0xDE&&c!=0xD7) c+=0x20;
++      if(c>=0xE0&&c<=0xFF&&c!=0xF7) { char b=base[c-0xE0]; return b=='/'?c:utf8::uint32_t(b); }
++      if(c>=0x100&&c<=0x17F)
++        {
++          static const char* ext="aaaaaaccccccccdd//eeeeeeeeeegggggggghh//iiiiiiiii///jjkk/llllll////nnnnnn///oooooo//rrrrrrsssssssstttt//uuuuuuuuuuuuwwyyyzzzzzz/";
++          size_t k=c-0x100; if(k<std::strlen(ext)&&ext[k]!='/') return utf8::uint32_t(ext[k]);
++        }
++      return c;
++    }
++
++    std::vector<utf8::uint32_t> fasih_codepoints(const std::string& s)
++    {
++      std::vector<utf8::uint32_t> out;
++      try { utf8::utf8to32(s.begin(),s.end(),std::back_inserter(out)); }
++      catch(const std::exception&) { out.clear(); }
++      return out;
++    }
++  }
++
 +  bool data_only_language::is_latin_word(const std::string& name) const
 +  {
 +    bool latin=false;
-+    for(unsigned char c: name)
++    for(utf8::uint32_t c: fasih_codepoints(name))
 +      {
-+        if(c>=0x80) return false;
-+        if((c>='a'&&c<='z')||(c>='A'&&c<='Z')) latin=true;
++        if(fasih_latin_letter(c)) latin=true;
++        else if(c>=0x80&&!fasih_apostrophe(c)) return false;
 +      }
 +    return latin;
 +  }
 +
 +  std::vector<std::string> data_only_language::get_english_transcription(const item& word,const std::string& name) const
 +  {
++    // Fasih: the apostrophe stays in the query (the dictionary knows don't, it's), typographic apostrophes are ASCII,
++    // accents are folded to their base letter
 +    std::vector<utf8::uint32_t> chars;
-+    for(unsigned char c: name)
-+      if(c!='\'' ) chars.push_back((c>='A'&&c<='Z')?utf8::uint32_t(c-'A'+'a'):utf8::uint32_t(c));
++    for(utf8::uint32_t c: fasih_codepoints(name))
++      chars.push_back(fasih_apostrophe(c)?utf8::uint32_t('\''):fasih_fold(c));
 +    std::vector<std::string> ph;
 +    if(word.has_feature("lseq") && en_lseq_fst)
 +      en_lseq_fst->translate(chars.begin(),chars.end(),std::back_inserter(ph));
@@ -46,12 +94,17 @@ index f1d5aaa..57f3d35 100644
    }
  
    bool data_only_language::try_compound(const std::vector<std::string>& input, std::vector<std::string>& output) const
-@@ -137,6 +174,8 @@ namespace RHVoice
+@@ -137,6 +215,13 @@ namespace RHVoice
    {
      std::vector<std::string> transcription;
      std::string name=word.get("name").as<std::string>();
 +    if(en_lex_fst && is_latin_word(name))
-+      return get_english_transcription(word,name);
++      {
++        std::vector<std::string> en=get_english_transcription(word,name);
++        if(!en.empty())
++          return en;
++        // Fasih: nothing from the English dictionary: the language's own rules are tried, rather than no word at all
++      }
          if(word.has_feature("lseq"))
        {
          lseq_fst.translate(str::utf8_string_begin(name),str::utf8_string_end(name),std::back_inserter(transcription));

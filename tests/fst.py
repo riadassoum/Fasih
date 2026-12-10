@@ -53,9 +53,8 @@ class Fst:
                 out.add(o)
             want = self.code.get(symbols[pos]) if pos < len(symbols) else None
             for dst, i, osym in self.arcs[s]:
-                emit = o + ((self.sym[osym],) if osym > 1 else (symbols[pos],) if osym == 1 and i == 1 else ())
                 if i == 0:
-                    todo.append((dst, pos, emit))
+                    todo.append((dst, pos, o + ((self.sym[osym],) if osym > 1 else ())))
                 elif pos < len(symbols) and (i == want or (i == 1 and want is None)):
-                    todo.append((dst, pos + 1, emit))
+                    todo.append((dst, pos + 1, o + ((self.sym[osym],) if osym > 1 else (symbols[pos],) if osym == 1 else ())))
         return out

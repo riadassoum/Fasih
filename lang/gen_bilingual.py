@@ -36,14 +36,17 @@ EN_C = [r[0] for r in EN if r[1] == "-"]
 
 # ---------------------------------------------------------------- alphabet and tokens
 LOW, UP = "abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-wr("alphabet.foma", rd("alphabet.foma") + f"""define Latin [{" | ".join(q(c) for c in LOW + UP)}] ;
+# 2.2: Latin letters with accents belong to Latin words (café, naïve, Zoë), not to a separate symbol cutting the word in
+# two; the engine reads them with their base letter in the English dictionary (rhvoice-bilingual.patch)
+ACC_LOW, ACC_UP = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿœæ", "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝŸŒÆ"
+wr("alphabet.foma", rd("alphabet.foma") + f"""define Latin [{" | ".join(q(c) for c in LOW + UP + ACC_LOW + ACC_UP)}] ;
 define CapLatin [{" | ".join(q(c) for c in UP)}] ;
 """)
 wr("tok.foma", """source alphabet.foma
 define NZDigit 1|2|3|4|5|6|7|8|9 ;
 define Digit %0|NZDigit ;
 define Number %0 | [NZDigit Digit*] ;
-define Apos %' | "’" ;
+define Apos %' | "’" | "‘" | "ʼ" ;
 define ArWord Grapheme+ ;
 define LatWord Latin+ [Apos Latin+]* ;
 define Acronym CapLatin CapLatin+ ;
