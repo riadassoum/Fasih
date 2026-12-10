@@ -226,11 +226,28 @@ def _symbols(text):
     return text
 
 
+_H_ASPIRE = None
+
+
+def _h_aspire():
+    """2.2: every word with an aspirated h in the lexicon (les haras, les héros, les hiboux), not only a short list."""
+    global _H_ASPIRE
+    if _H_ASPIRE is None:
+        _H_ASPIRE = set()
+        try:
+            import os
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fr_h_aspire.txt"), encoding="utf-8") as f:
+                _H_ASPIRE = {l.strip() for l in f if l.strip() and not l.startswith("#")}
+        except OSError:
+            pass
+    return _H_ASPIRE
+
+
 def _no_liaison(word):
     """Aspirated h and other words refusing liaison, plural and feminine forms included
     (handicaps, hautes, hiboux)."""
     w = word.split("'")[0]
-    if w in NO_LIAISON_NEXT:
+    if w in NO_LIAISON_NEXT or w in _h_aspire():
         return True
     for cut in ("s", "x", "es", "e"):
         if w.endswith(cut) and w[:-len(cut)] in NO_LIAISON_NEXT:
@@ -253,11 +270,13 @@ _PRON = {"il", "ils", "elle", "elles", "on", "en", "y", "je", "nous", "vous"}
 # decide, and the word is replaced by a key of the French lexicon with the right reading (tools/lexicons/fr_extra.tsv
 # and build_fr_lexicon.py): présidentvb (the verb, ent silent), portionsvb (t, not s), sixc (si), touspron (tous with
 # its s), plusfin (plus with its s), estpoint (the east).
+# 2.2: only words the lexicon has a verb key for (convergentvb, mentionsvb, intentionsvb, exceptionsvb, éditionsvb do not
+# exist: "nous mentions" was read with an invented "v b"); tests/test_french.py checks every key against the lexicon
 ENT_VERBS = set("""président content différent excellent précédent violent parent couvent résident ferment influent excédent
- émergent affluent divergent convergent adhérent référent confluent négligent expédient somnolent""".split())
-TIONS_VERBS = set("""relations actions formations stations options notions directions éditions infections promotions portions
+ émergent affluent divergent adhérent référent confluent négligent expédient somnolent""".split())
+TIONS_VERBS = set("""relations actions formations stations options notions directions infections promotions portions
  exécutions auditions inventions injections affections objections contractions rations interceptions potions sécrétions exemptions
- assertions adoptions acceptions prospections translations détections désertions mentions intentions exceptions""".split())
+ assertions adoptions acceptions prospections translations détections désertions""".split())
 SUBJ_PL = {"ils", "elles", "qui", "ne", "n'", "se", "s'", "y"}
 OBJ_PRON = {"le", "la", "les", "l'", "leur", "lui", "me", "m'", "te", "t'", "nous", "vous", "en"}
 DETERMINERS = set("le la les l' un une des du de d' ce cet cette ces mon ton son ma ta sa mes tes ses notre votre nos vos leur leurs "
@@ -334,7 +353,8 @@ def prepare(text):
         if hyphen:
             # inversion: dit-il, vont-ils, a-t-elle (already written), allons-y, prends-en
             if low in _PRON and low not in ("je", "nous", "vous"):
-                c = "t" if w[-1:] in "td" else ("z" if w[-1:] in "sxz" else None)
+                # 2.2: a-t-elle: the t is already written, it is not doubled (a-t-‿telle)
+                c = None if w == "t" else ("t" if w[-1:] in "td" else ("z" if w[-1:] in "sxz" else None))
             elif w == "vingt" and low == "et":
                 c = "t"
             elif low.startswith(("et", "un", "huit", "onze")) and w in ("vingt", "trente", "quarante", "cinquante", "soixante"):

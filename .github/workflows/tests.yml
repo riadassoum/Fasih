@@ -19,6 +19,8 @@ jobs:
         run: python tests/test_arabic.py
       - name: Shipped language data (numbers, spelling, keys; no loops that read nothing)
         run: python tests/test_language_data.py
+      - name: French front end against the lexicon
+        run: python tests/test_french.py
       - name: Audio path (index marks never cut the wave)
         run: python tests/test_audio_marks.py
       - name: SAPI bridge tests

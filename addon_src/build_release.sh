@@ -14,7 +14,7 @@ mkdir -p "$D/lib/x64" "$D/data/languages" "$D/data/voices" "$D/data/variants" "$
 
 # driver: RHVoice's official NVDA driver, patched for Fasih
 cp "$HERE/synthDrivers/fasih/__init__.py" "$D/__init__.py"
-cp "$HERE/arabic_pipeline.py" "$HERE/loudness.py" "$REPO/scripts/fr_prep.py" "$REPO/scripts/en_prep.py" "$REPO/scripts/en_homographs.py" "$REPO/tools/lexicons/en_homographs.tsv" "$D/"
+cp "$HERE/arabic_pipeline.py" "$HERE/loudness.py" "$REPO/scripts/fr_prep.py" "$REPO/scripts/fr_h_aspire.txt" "$REPO/scripts/en_prep.py" "$REPO/scripts/en_homographs.py" "$REPO/tools/lexicons/en_homographs.tsv" "$D/"
 cp -r "$HERE/locale" "$B/"
 # Tools > Fasih > Download voices (catalogue of RHVoice Voice Manager, by Alexander Linkov)
 mkdir -p "$B/globalPlugins"; cp "$HERE/globalPlugins/fasihVoices.py" "$B/globalPlugins/"
@@ -24,7 +24,7 @@ mkdir -p "$B/trainer/bin" "$B/trainer/code/scripts" "$B/trainer/code/tools" "$B/
 cp "$HERE"/trainer/fasih_trainer.py "$HERE"/trainer/corpus_scan.py "$HERE"/trainer/job.py "$HERE"/trainer/pipeline_py.py "$HERE"/trainer/pack_members.py "$HERE"/trainer/runtime.json "$B/trainer/"
 cp "$HERE"/trainer/pack_members.py "$B/trainer/code/tools/"
 cp "$T"/trainer-win-x64/*.exe "$B/trainer/bin/"
-cp "$REPO"/scripts/*.py "$REPO/tools/lexicons/en_homographs.tsv" "$B/trainer/code/scripts/"
+cp "$REPO"/scripts/*.py "$REPO/scripts/fr_h_aspire.txt" "$REPO/tools/lexicons/en_homographs.tsv" "$B/trainer/code/scripts/"
 cp "$REPO"/tools/eval_voice.py "$REPO"/tools/ms_estimate.py "$REPO"/tools/make_packs.py "$B/trainer/code/tools/"
 cp "$REPO"/unit/build_units.py "$REPO"/unit/build_models.py "$REPO"/unit/compact_voice.py "$REPO"/unit/prune_voice.py "$REPO"/unit/prune_audio.py "$REPO"/unit/vq_units.py "$B/trainer/code/unit/"
 cp "$REPO/engine/bpf.txt" "$B/trainer/code/engine/"; cp "$HERE/mkpatch.py" "$B/trainer/code/addon_src/"
