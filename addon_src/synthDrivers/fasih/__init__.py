@@ -893,6 +893,9 @@ def _en_bilingual_breaks(t, longest=11):
     return "".join(out)
 
 
+_AR_SCRIPT = re.compile("[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
 def _split_by_script(text):
     # (is_arabic, chunk) runs, after ClaritySynth. Spaces and punctuation ride with the current
     # run; marks (tashkeel) always belong to Arabic. A number placed between Arabic and Latin text
@@ -1529,6 +1532,7 @@ class SynthDriver(SynthDriver):
                 cur[1].append(item)
 
             latin = [secondary]
+            explicit = [None]        # the voice an explicit language tag picked, if any
             # a bilingual voice (language ArabicEnglish, shown as ar_EN) reads English itself, in the same breath
             bilingual = langs.get(primary, "").upper().endswith("_EN")
             # a long Arabic stretch without punctuation gets a forced breath only with a bilingual voice, whose
@@ -1537,7 +1541,9 @@ class SynthDriver(SynthDriver):
 
             def emit_latin(chunk):
                 v = latin[0]
-                fr = bool(v) and not bilingual and self.__voice_languages.get(v, "").lower().startswith("fr")
+                tagged = explicit[0] is not None and v == explicit[0]
+                bi = bilingual and not tagged          # an explicit tag wins over the bilingual voice's own English
+                fr = bool(v) and not bi and self.__voice_languages.get(v, "").lower().startswith("fr")
                 if char_mode:
                     # 2.1: the French language has no letter names (it said « caractère soixante-cinq »):
                     # the letter is named here and read as a word
@@ -1549,7 +1555,7 @@ class SynthDriver(SynthDriver):
                             emit(v, name)
                             emit(v, CharacterModeCommand(True))
                             return
-                    if bilingual and chunk.strip():
+                    if bi and chunk.strip():
                         # 2.1: spelling a Latin letter with a bilingual voice sent the engine into seconds of work (and
                         # on Windows, gigabytes of memory) and said nothing: its language has no Latin letter names.
                         # Each letter is named in English and read as a word, then character mode resumes.
@@ -1557,8 +1563,8 @@ class SynthDriver(SynthDriver):
                         emit(primary, " ".join(_EN_LETTERS.get(c.lower(), c) for c in chunk if not c.isspace()))
                         emit(primary, CharacterModeCommand(True))
                         return
-                    emit(primary if bilingual or not v else v, chunk)
-                elif bilingual:
+                    emit(primary if bi or not v else v, chunk)
+                elif bi:
                     emit(primary, _en_bilingual(chunk))  # its own English lexicon (no homograph keys); numbers spelled in English
                 elif not v:
                     emit(primary, arabic_pipeline.latin_to_arabic(chunk))
@@ -1576,8 +1582,16 @@ class SynthDriver(SynthDriver):
                 if isinstance(item, LangChangeCommand):
                     # an explicit language (a web page's lang, NVDA's automatic language switching)
                     # picks the voice for Latin text when one of that language is installed;
-                    # otherwise, and for Arabic, the script decides as before
-                    latin[0] = self._voice_for_language(item.lang) or secondary
+                    # otherwise, and for Arabic, the script decides as before. 2.2: it wins with a bilingual
+                    # voice too (a French passage tagged fr reaches Elise); untagged Latin stays with the bilingual voice
+                    tagged = self._voice_for_language(item.lang)
+                    explicit[0] = tagged
+                    latin[0] = tagged or secondary
+                    continue
+                if isinstance(item, str) and explicit[0] and not char_mode and not _AR_SCRIPT.search(item):
+                    # 2.2: text with no Arabic letters inside a passage tagged with another language (a price, a date)
+                    # goes to that language's voice as written, not to the Arabic number reader
+                    emit_latin(item)
                     continue
                 if isinstance(item, str) and not char_mode and cur[1] and isinstance(cur[1][-1], str) \
                         and cur[1][-1][-1:].strip() and item[:1].strip():
@@ -1696,15 +1710,21 @@ class SynthDriver(SynthDriver):
         return cache[p]
 
     def _voice_for_language(self, lang):
-        """An installed non-Arabic voice of this language (a LangChangeCommand), else None."""
-        code = (lang or "").lower().replace("-", "_").split("_")[0]
+        """An installed non-Arabic voice of this language (a LangChangeCommand), else None. 2.2: a region is matched
+        first (en-GB finds a British voice before an American one), then the language alone."""
+        full = (lang or "").lower().replace("-", "_")
+        code = full.split("_")[0]
         if not code or code == "ar":
             return None
         sec = self._secondary_profile()
-        if sec and self.__voice_languages.get(sec, "").lower()[:2] == code:
-            return sec                    # the chosen secondary voice first, when it fits
-        for p in self.__profiles:
-            if p not in self._arabic_voices() and self.__voice_languages.get(p, "").lower()[:2] == code:
+        others = [p for p in self.__profiles if p not in self._arabic_voices()]
+        others.sort(key=lambda p: p != sec)       # the chosen secondary voice first, when it fits
+        if "_" in full:
+            for p in others:
+                if self.__voice_languages.get(p, "").lower() == full:
+                    return p
+        for p in others:
+            if self.__voice_languages.get(p, "").lower()[:2] == code:
                 return p
         return None
 

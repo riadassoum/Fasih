@@ -215,6 +215,8 @@ def _symbols(text):
     def date(m):
         d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
         if not (1 <= mo <= 12 and 1 <= d <= 31): return m.group(0)
+        import calendar
+        if d > calendar.monthrange(int(y), mo)[1]: return m.group(0)     # 2.2: 31/02/2026 n'est pas une date
         return ("1er" if d == 1 else str(d)) + " " + mois[mo - 1] + " " + y
     text = re.sub(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", date, text)
     text = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", lambda m: date(type("M", (), {"group": lambda self, i: [m.group(0), m.group(3), m.group(2), m.group(1)][i]})()), text)

@@ -168,7 +168,10 @@ def _restore_tanween(text, had):
 # normalizer and diacritizer, so the secondary voice gets it exactly as written
 # (before, "I like playing" became "أول like playing": I was taken for a Roman numeral).
 _LAT_WORD = r"[A-Za-z][A-Za-z0-9@._+\-/'\u2019&#%]*"
-_ISLAND = re.compile(r"(?:\d+(?:[.,:]\d+)*[ \t]*)?" + _LAT_WORD + r"(?:[ \t]*[.,:;!?]?[ \t]+(?=[A-Za-z0-9])(?:\d+(?:[.,:]\d+)*|" + _LAT_WORD + r"))*")
+# 2.2: a web address or an e-mail is one island with everything in it (? = # : and the rest), not cut at "=" with the
+# rest read in Arabic; trailing sentence punctuation stays outside
+_URL = r"(?:[A-Za-z][A-Za-z0-9+.\-]*://|www\.)[^\s<>\"'\u0600-\u06FF]*[^\s<>\"'.,;:!?)\]\u0600-\u06FF\u060C\u061F]"
+_ISLAND = re.compile(_URL + "|" + r"(?:\d+(?:[.,:]\d+)*[ \t]*)?" + _LAT_WORD + r"(?:[ \t]*[.,:;!?]?[ \t]+(?=[A-Za-z0-9])(?:\d+(?:[.,:]\d+)*|" + _LAT_WORD + r"))*")
 _ROMAN_OK = re.compile(r"(?:X{0,2})(?:IX|IV|V?I{0,3})")
 _PUA = 0xE000
 
@@ -200,6 +203,22 @@ def _unprotect(text, keep):
     if not keep:
         return text
     return re.sub("[\uE000-\uF8FF]", lambda m: keep[ord(m.group(0)) - _PUA] if ord(m.group(0)) - _PUA < len(keep) else "", text)
+
+
+# 2.2: in Arabic text, a time with AM/PM after «الساعة» and an amount with a currency code (20 USD) belong to the Arabic
+# sentence: «الساعة 5 PM» was read «خمسة» then an English "PM", and «الرسم 20 USD.» read the number in Arabic and the
+# code in English. They are put in Arabic words here, before the Latin islands are taken out.
+_CLOCK_AMPM = re.compile(r"((?:\u0627\u0644)?\u0633\u0627\u0639\u0629\s*\d{1,2}(?:[:.]\d{2})?)\s*([AaPp])\.?\s?[Mm]\.?(?![A-Za-z])")
+_CODES = {"USD": "دولار", "EUR": "يورو", "GBP": "جنيه إسترليني", "SAR": "ريال", "AED": "درهم", "EGP": "جنيه مصري",
+          "KWD": "دينار كويتي", "QAR": "ريال قطري", "JOD": "دينار أردني", "LBP": "ليرة لبنانية", "BHD": "دينار بحريني",
+          "OMR": "ريال عماني", "IQD": "دينار عراقي", "SYP": "ليرة سورية", "MAD": "درهم مغربي", "TND": "دينار تونسي",
+          "DZD": "دينار جزائري", "JPY": "ين", "CHF": "فرنك سويسري", "TRY": "ليرة تركية"}
+_AMOUNT_CODE = re.compile(r"(?<=[\u0621-\u064A\u064B-\u0652]\s)(\d[\d,]*(?:\.\d+)?)\s*(" + "|".join(_CODES) + ")(?![A-Za-z])")
+
+
+def _arabic_attached(text):
+    text = _CLOCK_AMPM.sub(lambda m: m.group(1) + (" \u0635\u0628\u0627\u062d\u064b\u0627" if m.group(2) in "Aa" else " \u0645\u0633\u0627\u0621\u064b"), text)
+    return _AMOUNT_CODE.sub(lambda m: m.group(1) + " " + _CODES[m.group(2)], text)
 
 
 def _step(fn, text):
@@ -267,11 +286,16 @@ def process(text, diacritize=True, is_cancelled=None):
             diacritize = True
         else:
             return out  # pure Latin/other text: the English voice reads it
+    if options.get("mixed_priority", "auto") == "auto":
+        out = _arabic_attached(out)
     out, keep = _protect(out, options.get("mixed_priority", "auto"))
+    # 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before the
+    # Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone", Arabic
+    # digit names, "Pro"
     try:
-        return _engine_punct(_unprotect(_arabic_core(out, diacritize, pt, ar_prep, is_cancelled), keep))
+        return _unprotect(_engine_punct(_arabic_core(out, diacritize, pt, ar_prep, is_cancelled)), keep)
     except Exception:
-        return _engine_punct(_unprotect(out, keep))
+        return _unprotect(_engine_punct(out), keep)
 
 
 # The engine only knows Latin ? and ; as sentence ends: with ؟ and ؛ a

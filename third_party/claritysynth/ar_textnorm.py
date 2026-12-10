@@ -420,6 +420,9 @@ def _x_dates(t, opts):
         y = int(y)
         if y < 100:                       # 25/7/26 -> 2026 heuristic
             y += 2000 if y < 50 else 1900
+        import calendar
+        if d > calendar.monthrange(y, mo)[1]:
+            return m.group(0)             # 2.2: 31/02/2026 is not a date
         out = "%s من %s %s" % (_ordinal_def(d), _MONTHS[mo],
                                _cardinal(y, gen=True))
         if opts.get("hijri") and _Gregorian is not None:
@@ -602,14 +605,24 @@ def _x_currency(t, opts):
     return t
 
 
+# 2.2: the minor unit of a currency, so $12.50 is «اثنا عشر دولارًا وخمسون سنتًا» rather than «...و خمسون»
+_MINOR = {"دولار": "سنت", "يورو": "سنت", "جنيه": "قرش", "جنيه مصري": "قرش", "ريال": "هللة", "درهم": "فلس",
+          "دينار كويتي": "فلس", "دينار بحريني": "فلس", "دينار أردني": "قرش", "دينار عراقي": "فلس",
+          "ريال قطري": "درهم", "ريال عماني": "بيسة", "ليرة لبنانية": "قرش", "ليرة سورية": "قرش"}
+
+
 def _amount_words(num, unit, gen=False):
     if "." in num:
         whole, frac = num.split(".", 1)
         w = _cardinal(whole, gen=gen)
-        # read fractional part as sub-unit count (piastres/fils/cents feel)
-        if frac and int(frac):
-            return "%s %s و%s" % (w, unit, _cardinal(frac.ljust(2, "0")[:2]))
-        return "%s %s" % (w, unit)
+        if not frac or not int(frac):
+            return "%s %s" % (w, unit)
+        minor = _MINOR.get(unit)
+        if minor and len(frac) <= 2:
+            # cents and the like: the fractional part counts the minor unit, which is named
+            return "%s %s و%s %s" % (w, unit, _cardinal(frac.ljust(2, "0")), minor)
+        # 2.2: more digits than the minor unit has ($0.005), or no minor unit (yen): read as a decimal, never cut
+        return "%s %s" % (_cardinal_dec(num), unit)
     return "%s %s" % (_cardinal(num, gen=gen), unit)
 
 

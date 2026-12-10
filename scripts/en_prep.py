@@ -137,13 +137,20 @@ CURR = {"$": ("dollar", "dollars", "cent", "cents"), "£": ("pound", "pounds", "
 
 
 def _money(sym, whole, frac):
+    """2.2: an amount is never deleted or scaled: £0.00 is zero pounds, ¥0.50 is zero point five yen (the yen has no
+    minor unit), and a comma before exactly two final digits (2,50 €) is a decimal comma, not thousands."""
     one, many, sub1, subn = CURR[sym]
+    if frac is None and re.fullmatch(r"\d{1,3},\d{2}", whole):
+        whole, frac = whole.split(",")
     whole = whole.replace(",", "")
     w = int(whole) if whole else 0
+    f = int(frac.ljust(2, "0")[:2]) if frac else 0
+    if not sub1:                          # no minor unit: the decimal is read as a decimal
+        num = str(w) + ((" point " + " ".join(frac.rstrip("0"))) if frac and int(frac) else "")
+        return f"{num} {one if (w == 1 and not f) else many}"
     out = []
-    if w or not frac: out.append(f"{whole or 0} {one if w == 1 else many}")
-    if frac and int(frac) and sub1:
-        f = int(frac.ljust(2, "0")[:2])
+    if w or not f: out.append(f"{w} {one if w == 1 else many}")
+    if f:
         out.append(f"{f} {sub1 if f == 1 else subn}")
     return " and ".join(out)
 
@@ -170,12 +177,14 @@ def prepare(text, day_first=True, homographs=False):
     for pat, rep in ABBR:
         t = re.sub(pat, rep, t)
     # money: $12.50, £5, €1,000, 12.50 €
-    t = re.sub(r"([$£€¥])\s?(\d[\d,]*)(?:\.(\d{1,2}))?\b", lambda m: _money(m.group(1), m.group(2), m.group(3)), t)
-    t = re.sub(r"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£])", lambda m: _money(m.group(3), m.group(1), m.group(2)), t)
+    t = re.sub(r"([$£€¥])\s?(\d[\d,]*)(?:\.(\d+))?\b", lambda m: _money(m.group(1), m.group(2), m.group(3)), t)
+    t = re.sub(r"\b(\d[\d,]*)(?:\.(\d{1,2}))?\s?([€$£¥])", lambda m: _money(m.group(3), m.group(1), m.group(2)), t)
     # dates: 2026-12-04, 04/12/2026, 12/04/2026 (American)
     def date(d, mo, y):
         d, mo = int(d), int(mo)
         if not (1 <= mo <= 12 and 1 <= d <= 31): return None
+        import calendar
+        if d > calendar.monthrange(int(y), mo)[1]: return None      # 2.2: 31/02 and 29/02/2025 are not dates
         return f"{MONTHS[mo - 1]} {ordinal(d)}, {year(y)}" if not day_first else f"the {ordinal(d)} of {MONTHS[mo - 1]} {year(y)}"
     t = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", lambda m: date(m.group(3), m.group(2), m.group(1)) or m.group(0), t)
     def slash(m):
