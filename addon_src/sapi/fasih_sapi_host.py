@@ -279,12 +279,8 @@ class Host:
 		# The voice files belong to NVDA's Fasih: the host never rewrites them (NVDA may have them open, and rewriting
 		# a voice while an engine uses it silenced it). Only a pack installed since NVDA last ran, which has no
 		# voice.data yet, gets one.
-		original = fasih._apply_quality
-
 		def apply_missing(st, packs_only=False):
-			missing = any(p and not os.path.isfile(os.path.join(vd, "24000", "voice.data"))
-				for _n, vd, _v2, p in fasih._voice_dirs())
-			return original(st, packs_only=True) if missing else False
+			return fasih._fill_missing_packs(st)       # 2.2: only what is missing, never a premium voice
 		fasih._apply_quality = apply_missing
 		self.synth = fasih.SynthDriver()
 		# the user's own Fasih options from NVDA (secondary voice, diacritizer, emojis, case endings...); rate, volume and the

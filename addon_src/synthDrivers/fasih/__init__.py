@@ -1124,6 +1124,17 @@ def _apply_quality(st, packs_only=False):
     return changed
 
 
+def _fill_missing_packs(st):
+    """2.2: only compact packs that have no voice.data yet (installed since NVDA last ran) get one; nothing else is
+    rewritten, and a premium (unit) voice never is. For the SAPI5 host, which must not touch files NVDA's Fasih may
+    have open."""
+    changed = False
+    for name, vd, vdir2, is_pack in _voice_dirs():
+        if is_pack and os.path.isfile(os.path.join(vdir2, "base.data")) and not os.path.isfile(os.path.join(vd, "24000", "voice.data")):
+            changed = _write_voice(st, name, vd, vdir2) or changed
+    return changed
+
+
 def _migrate_diacritizer(v):
     """2.1: Rawi + Barq is the new default. Rawi was 2.0's default, so a saved "rawi" is moved to Rawi + Barq once;
     whoever picks Rawi again afterwards keeps it."""
@@ -1156,11 +1167,13 @@ class SynthDriver(SynthDriver):
         SynthDriver.RateBoostSetting(),
         SynthDriver.PitchSetting(),
         SynthDriver.VolumeSetting(),
-        NumericDriverSetting("clarity", _("Clarity (postfilter)"), defaultVal=50, availableInSettingsRing=True),
-        DriverSetting("breathiness", _("Breathiness"), defaultVal="b0", availableInSettingsRing=True),
-        BooleanDriverSetting("sharpening", _("Sharpening (crisper sound)"), defaultVal=False, availableInSettingsRing=True),
-        BooleanDriverSetting("consonantRepair", _("Consonant repair (crisper ق ط ش, may sound muffled)"), defaultVal=False, availableInSettingsRing=True),
-        BooleanDriverSetting("modulationPostfilter", _("Modulation postfilter (livelier, less muffled)"), defaultVal=True, availableInSettingsRing=True),
+        # 2.2: the sound-quality settings rewrite voice files and reload the synthesizer, so they are no longer in the
+        # settings ring (NVDA+Control+arrows), where passing over them did that; they stay in Speech settings
+        NumericDriverSetting("clarity", _("Clarity (postfilter)"), defaultVal=50, availableInSettingsRing=False),
+        DriverSetting("breathiness", _("Breathiness"), defaultVal="b0", availableInSettingsRing=False),
+        BooleanDriverSetting("sharpening", _("Sharpening (crisper sound)"), defaultVal=False, availableInSettingsRing=False),
+        BooleanDriverSetting("consonantRepair", _("Consonant repair (crisper ق ط ش, may sound muffled)"), defaultVal=False, availableInSettingsRing=False),
+        BooleanDriverSetting("modulationPostfilter", _("Modulation postfilter (livelier, less muffled)"), defaultVal=True, availableInSettingsRing=False),
         BooleanDriverSetting("readEmojis", _("Read emojis and symbols by name"), defaultVal=True),
         BooleanDriverSetting("pausalEnding", _("Pausal ending (waqf) at end of sentences"), defaultVal=True),
         BooleanDriverSetting("fullCaseEndings", _("Full case endings (classical reading)"), defaultVal=False, availableInSettingsRing=True),
@@ -1659,7 +1672,28 @@ class SynthDriver(SynthDriver):
 
     def _get_availableVoices(self):
         ar = self._arabic_voices() or self.__profiles
-        return OrderedDict((p, VoiceInfo(p, p, self.__voice_languages[p])) for p in ar)
+        return OrderedDict((p, VoiceInfo(p, self._voice_label(p), self.__voice_languages[p])) for p in ar)
+
+    def _voice_label(self, p):
+        """2.2: "Riad, male, compact" rather than the bare name, from the voice's own files (cached)."""
+        cache = self.__dict__.setdefault("_labels", {})
+        if p not in cache:
+            label = p
+            try:
+                for _name, vd, _v2, _pack in _voice_dirs():
+                    try:
+                        info = dict(l.strip().split("=", 1) for l in open(os.path.join(vd, "voice.info"), encoding="utf-8") if "=" in l)
+                    except OSError:
+                        continue
+                    if info.get("name") == p:
+                        gender = {"male": _("male"), "female": _("female")}.get(info.get("gender", ""), "")
+                        premium = os.path.isfile(os.path.join(vd, "units.bin")) or os.path.isfile(os.path.join(vd, "audio.opa"))
+                        label = ", ".join(x for x in (p, gender, _("premium") if premium else _("compact")) if x)
+                        break
+            except Exception:
+                pass
+            cache[p] = label
+        return cache[p]
 
     def _voice_for_language(self, lang):
         """An installed non-Arabic voice of this language (a LangChangeCommand), else None."""

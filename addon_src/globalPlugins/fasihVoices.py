@@ -1723,9 +1723,34 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _sapiRefresh(self):
 		"""The SAPI5 voices follow this add-on: new DLLs, paths and voice list after an update or a voice install."""
 		try:
-			_sapi().refresh()
+			need = _sapi().refresh()
 		except Exception:
 			log.error("Fasih: SAPI5 refresh", exc_info=True)
+			return
+		if need == "update":
+			wx.CallAfter(self._sapiUpdateNotice)
+
+	def _sapiUpdateNotice(self):
+		"""2.2: this update of Fasih brings new SAPI5 DLLs; only an administrator may put them where other programs load
+		them from. Until then the voices are hidden in other programs."""
+		if getattr(self, "_shownAtStart", False):
+			return            # one dialog per start: asked at the next one
+		self._shownAtStart = True
+		mod = _sapi()
+		if messageBox(_("This update of Fasih also updates its voices in other programs (JAWS, book readers...). Windows will ask "
+		                "for administrator permission. Until then, Fasih's voices are hidden in other programs.\n\nUpdate them now?"),
+		              _("Fasih in other programs"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) != wx.YES:
+			return
+
+		def work():
+			ok = mod.run_elevated(True)
+			if ok:
+				mod.write_settings(True)
+				mod.write_voices()
+			wx.CallAfter(messageBox, _("Fasih's voices in other programs are up to date. Programs that are already open must be restarted.")
+				if ok else _("Fasih's voices in other programs were not updated (no administrator permission). They stay hidden until they are."),
+				_("Fasih in other programs"), wx.OK | (wx.ICON_INFORMATION if ok else wx.ICON_WARNING))
+		threading.Thread(target=work, daemon=True).start()
 
 	def onSapi(self, evt=None):
 		mod = _sapi()
@@ -1755,10 +1780,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			try:
 				mod.get_python(report, lambda: state["cancel"])
 				wx.CallAfter(progress.Update, 99, _("Waiting for administrator permission..."))
-				if not mod.machine_ready() and not mod.run_elevated(True):
+				if (not mod.machine_ready() or not mod.dlls_current()) and not mod.run_elevated(True):
 					raise RuntimeError(_("Windows did not give the permission, or registering failed."))
 				wx.CallAfter(progress.Update, 99, _("Checking that Fasih speaks..."))
-				mod.copy_dlls()
 				mod.write_settings(True)
 				voices = mod.write_voices()
 				err = mod.test_host()

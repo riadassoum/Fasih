@@ -5,12 +5,13 @@
 # driver from the add-on folder with the user's NVDA settings and dictionaries. There is one Fasih to keep up to date.
 #
 # What it sets up:
-#   once, with administrator rights (Windows asks): the folder %ProgramData%\Fasih\SAPI (the users may write to it), the
-#     two classes of fasih_sapi.dll (64-bit and 32-bit programs) and Voices\TokenEnums\Fasih, which makes SAPI ask the DLL
-#     for the voice list;
-#   then, without them: the DLLs copied there, and HKCU\Software\Fasih\SAPI (where Python, the host and NVDA's
-#     configuration are, Enabled, and Tokens: the voices). The list is rewritten each time NVDA starts, so voices installed
-#     or removed later appear in other programs without any question.
+#   with administrator rights (Windows asks): the folder %ProgramData%\Fasih\SAPI, which only administrators may change
+#     (2.2: it used to be writable by every user, while every program that speaks with Fasih loads the DLLs from it), the
+#     DLLs copied there, the two classes of fasih_sapi.dll (64-bit and 32-bit programs) and Voices\TokenEnums\Fasih,
+#     which makes SAPI ask the DLL for the voice list. When an update of Fasih brings new DLLs, Windows asks once more;
+#   without them: HKCU\Software\Fasih\SAPI (where Python, the host and NVDA's configuration are, Enabled, and Tokens:
+#     the voices). The list is rewritten each time NVDA starts, so voices installed or removed later appear in other
+#     programs without any question.
 #   Python: the trainer's own if it is there, otherwise python.org's embeddable Python (11 MB, checked against its
 #     SHA-256) in %LOCALAPPDATA%\Fasih\Python.
 #
@@ -49,14 +50,29 @@ def _config_path():
 # ---------- state ----------
 
 def machine_ready():
-	"""Whether the part that needs administrator rights is in place (and points at this DLL folder)."""
+	"""Whether the part that needs administrator rights is in place: 2.2, in both registry views (64-bit and 32-bit
+	programs), both classes pointing at this DLL folder, and both DLLs there."""
 	try:
-		with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, ENUM_KEY, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
-			if winreg.QueryValueEx(k, "CLSID")[0].upper() != CLSID_LIST:
+		for view, dll in ((winreg.KEY_WOW64_64KEY, "fasih_sapi_x64.dll"), (winreg.KEY_WOW64_32KEY, "fasih_sapi_x86.dll")):
+			with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, ENUM_KEY, 0, winreg.KEY_READ | view) as k:
+				if winreg.QueryValueEx(k, "CLSID")[0].upper() != CLSID_LIST:
+					return False
+			for clsid in (CLSID_VOICE, CLSID_LIST):
+				with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Classes\CLSID\%s\InprocServer32" % clsid, 0,
+						winreg.KEY_READ | view) as k:
+					if os.path.normcase(winreg.QueryValueEx(k, "")[0]) != os.path.normcase(os.path.join(SHARED, dll)):
+						return False
+			if not os.path.isfile(os.path.join(SHARED, dll)):
 				return False
-		with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Classes\CLSID\%s\InprocServer32" % CLSID_VOICE, 0,
-				winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
-			return os.path.normcase(winreg.QueryValueEx(k, "")[0]) == os.path.normcase(os.path.join(SHARED, "fasih_sapi_x64.dll"))
+		return True
+	except OSError:
+		return False
+
+
+def dlls_current():
+	"""Whether the DLLs in the shared folder are this add-on's."""
+	try:
+		return all(_same(os.path.join(HERE, n), os.path.join(SHARED, n)) for n in ("fasih_sapi_x64.dll", "fasih_sapi_x86.dll"))
 	except OSError:
 		return False
 
@@ -189,21 +205,26 @@ def _same(a, b):
 
 
 def refresh():
-	"""When NVDA starts: if the voices are on, bring the DLLs, the paths and the voice list up to date (no questions)."""
+	"""When NVDA starts: if the voices are on, bring the paths and the voice list up to date (no questions). Returns
+	"update" when this add-on brings DLLs the shared folder does not have yet: only an administrator may put them there
+	(2.2), so the caller asks; until then the voices are hidden rather than run against a host of another version."""
 	try:
 		with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY) as k:
 			if not winreg.QueryValueEx(k, "Enabled")[0]:
-				return
+				return None
 	except OSError:
-		return
+		return None
 	if not machine_ready() or not python_exe():
-		return
-	try:
-		copy_dlls()
-	except OSError:
-		pass          # the folder is not writable (another user set it up): the DLLs there still work
+		return None
+	if not dlls_current():
+		try:
+			copy_dlls()      # a folder set up before 2.2 is still writable: it is locked the next time Windows asks
+		except OSError:
+			write_settings(False)
+			return "update"
 	write_settings(True)
 	write_voices()
+	return None
 
 
 # ---------- the part that needs administrator rights ----------
@@ -225,9 +246,16 @@ def _reg_commands(install):
 		else:
 			cmds.append('reg delete "HKLM\\%s" /f /reg:%s' % (ENUM_KEY, view))
 	if install:
-		cmds.insert(0, 'mkdir "%s"' % SHARED)
-		# the users may update the DLLs (when Fasih is updated) without asking for administrator rights again
-		cmds.insert(1, 'icacls "%s" /grant *S-1-5-32-545:(OI)(CI)M /T /Q' % SHARED)
+		# 2.2: only administrators and the system may change the folder (users and programs read and run it); a folder
+		# from before 2.2, writable by every user, loses that right here. Then the DLLs: one a program has loaded cannot be
+		# overwritten but can be renamed, so the new one is used by the programs started from now on.
+		head = ['mkdir "%s"' % SHARED,
+		        'icacls "%s" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX /T /Q' % SHARED]
+		for dll in ("fasih_sapi_x64.dll", "fasih_sapi_x86.dll"):
+			dst = os.path.join(SHARED, dll)
+			head.append('if exist "%s" move /y "%s" "%s.%%RANDOM%%.old"' % (dst, dst, dst))
+			head.append('copy /y "%s" "%s"' % (os.path.join(HERE, dll), dst))
+		cmds = head + cmds
 	return cmds
 
 
@@ -239,16 +267,17 @@ class _SHELLEXECUTEINFO(ctypes.Structure):
 
 
 def run_elevated(install):
-	"""Runs the registry and folder commands as administrator (Windows asks the user). True when they all succeeded."""
-	script = os.path.join(tempfile.gettempdir(), "fasih_sapi_%s.cmd" % ("install" if install else "remove"))
+	"""Runs the registry and folder commands as administrator (Windows asks the user). True when they all succeeded:
+	2.2, judged by the script's exit code once it has really finished, not only by a file it leaves."""
+	work = tempfile.mkdtemp(prefix="fasih_sapi_")       # a fresh folder of this user's, not a fixed name in %TEMP%
+	script = os.path.join(work, "fasih_sapi_%s.cmd" % ("install" if install else "remove"))
 	done = script + ".ok"
-	if os.path.exists(done):
-		os.remove(done)
 	lines = ["@echo off", "chcp 65001 >nul"]
 	for c in _reg_commands(install):
-		ok_only = c.startswith("mkdir") or not install    # a folder already there, or a key already gone, is fine
+		ok_only = c.startswith(("mkdir", "if exist")) or not install    # a folder already there, or a key already gone, is fine
 		lines.append(c + " >nul 2>&1" + ("" if ok_only else " || exit /b 1"))
 	lines.append('echo ok> "%s"' % done)
+	lines.append("exit /b 0")
 	with open(script, "w", encoding="utf-8") as f:
 		f.write("\r\n".join(lines) + "\r\n")
 	info = _SHELLEXECUTEINFO()
@@ -260,15 +289,13 @@ def run_elevated(install):
 	info.nShow = 0
 	if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info)):
 		return False          # the user said no
-	ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(info.hProcess), 120000)
+	finished = ctypes.windll.kernel32.WaitForSingleObject(ctypes.c_void_p(info.hProcess), 120000) == 0
+	code = ctypes.c_ulong(1)
+	if finished:
+		ctypes.windll.kernel32.GetExitCodeProcess(ctypes.c_void_p(info.hProcess), ctypes.byref(code))
 	ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(info.hProcess))
-	try:
-		os.remove(script)
-	except OSError:
-		pass
-	ok = os.path.exists(done)
-	if ok:
-		os.remove(done)
+	ok = finished and code.value == 0 and os.path.exists(done)
+	shutil.rmtree(work, ignore_errors=True)
 	return ok
 
 
