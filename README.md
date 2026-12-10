@@ -6,6 +6,26 @@ Developer: Riad Assoum ([github.com/riadassoum](https://github.com/riadassoum)).
 
 التوثيق الكامل بالعربية: [docs/ar](docs/ar/README.md) (Full documentation in Arabic).
 
+## Getting started
+
+1. Download `Fasih-<version>.nvda-addon` from the Releases page, open it, and answer Yes when NVDA asks whether to install it.
+2. Let NVDA restart when it asks.
+3. After the restart, Fasih asks once whether to use it as NVDA's voice: press Y (or Alt+Y) for Yes. You can also choose it yourself: press NVDA+Control+S, choose Fasih in the list of synthesizers, then OK.
+4. NVDA now speaks Arabic with Riad. NVDA+Control+V opens the voice settings, where you can choose Aseel or another voice; NVDA+Control+arrows change the voice, rate, pitch and volume without a dialog.
+5. Everything else is in NVDA's menu (NVDA+N), Tools, Fasih: Download voices, the pronunciation dictionary, Help, and Report a problem.
+
+### When something goes wrong
+
+- **No sound at all after selecting Fasih**: restart NVDA. If NVDA comes back with another voice, Fasih could not start; Fasih says so at the next start, and NVDA's log (NVDA menu, Tools, View log) has the details. Reinstalling Fasih usually fixes it.
+- **NVDA speaks with another voice than the one you chose**: the voice is no longer installed (it was removed, or its download failed). Fasih says which voice it is using instead; download the voice again from Tools, Fasih, Download voices.
+- **A download fails**: Fasih says whether the internet could not be reached, the disk is full or the file arrived damaged; try again.
+- **A word is read wrongly**: add it to Tools, Fasih, Pronunciation dictionary, with the vowels you want. To check how Fasih vowels a whole sentence, use Tools, Fasih, Diacritize text: a word read alone, as when you type it, can get different vowels from the same word in its sentence.
+- **Anything else**: Tools, Fasih, Report a problem copies a short description of your setup (no text you read) and opens the page where problems are reported.
+
+### Removing Fasih
+
+Remove it from NVDA's Add-on store (Installed add-ons). Fasih asks once whether to remove the voices you downloaded and its settings and dictionary as well; No keeps them for a later reinstall. If Fasih in other programs was on, Windows asks for administrator permission to remove it from Windows' voices.
+
 ## The voices
 
 The add-on comes with Riad and Aseel, the English voice Bdl and the French voice Elise. The other twenty-eight Arabic voices are voice packs: in NVDA's Tools menu, choose Fasih > Download voices, then "Arabic: Fasih voices", and install the ones you want (they become available after NVDA restarts). This keeps the add-on small. Besides these compact voices there are fourteen premium voices, Aseel, Haytham, Jamal, Leen, Zayd, Rawan, Murad, Jameel, Jameela, Jana, Samar, Khaled, Amani and Bassam Premium: they are made of real recorded speech, chosen and joined unit by unit, with no neural vocoder in the way, so they sound like the person, at the cost of a larger download (80 to 235 MB each). Aseel and Leen are built from the datasets PlanetBlindTech published for BayanTTS, with Shamseddin's permission; Leen also has a compact voice.
@@ -49,7 +69,7 @@ Known limits: Jamal reads in a Classical style; the voices trained on synthetic 
 
 ## Arabic with English or French
 
-Each piece of text is split by script, the way I do it in ClaritySynth. Arabic goes to the Arabic voice you choose, and everything else goes to the secondary voice. By default the secondary voice is chosen automatically: a voice in NVDA's own language if there is one (Elise when NVDA is in French), otherwise an English voice (the bundled Bdl), otherwise the first non-Arabic RHVoice voice found. When a web page or document marks a passage with its language and NVDA's automatic language switching is on, that passage is read by an installed voice of that language. Choose Elise as the secondary voice to have Latin text read in French; Fasih then adds the liaisons (les‿amis, c'est‿un) and expands common abbreviations for her. Voices installed with Kvark's RHVoice Voice Manager are picked up too. The Arabic and English voices are matched in loudness, so switching between them doesn't jump in volume, and the output is about as loud as other screen-reader voices: a look-ahead limiter lowers the gain on the loudest peaks instead of clipping them.
+Each piece of text is split by script, the way I do it in ClaritySynth. Arabic goes to the Arabic voice you choose, and everything else goes to the secondary voice. By default the secondary voice is chosen automatically: a voice in NVDA's own language if there is one (Elise when NVDA is in French), otherwise an English voice (the bundled Bdl), otherwise the first non-Arabic RHVoice voice found. When a web page or document marks a passage with its language and NVDA's automatic language switching is on, that passage is read by an installed voice of that language, even when your voice is a bilingual one, and a voice of the same region first (en-GB finds a British voice before an American one); English that is not marked stays with the bilingual voice. Text in a script no voice reads (Cyrillic, Chinese and so on) is announced as «نص بلغة أخرى» instead of being skipped silently. Choose Elise as the secondary voice to have Latin text read in French; Fasih then adds the liaisons (les‿amis, c'est‿un) and expands common abbreviations for her. Voices installed with Kvark's RHVoice Voice Manager are picked up too. The Arabic and English voices are matched in loudness, so switching between them doesn't jump in volume, and the output is about as loud as other screen-reader voices: a look-ahead limiter lowers the gain on the loudest peaks instead of clipping them.
 
 ## More voices
 
@@ -82,7 +102,7 @@ Text is diacritized before it is spoken, by default with Rawi + Barq: Rawi reads
 
 ## Settings
 
-These are in NVDA's voice settings. The secondary voice, Clarity, Breathiness, Sharpening, Consonant repair and Mixed text are also in the settings ring.
+These are in NVDA's voice settings. The secondary voice, Full case endings, Mixed text and the diacritizer are also in the settings ring (NVDA+Control+arrows); the sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter) rewrite the voice files, so they are only in the dialog.
 
 - **Secondary voice**: which voice reads non-Arabic text (Automatic, or any installed voice). It cannot be turned off: if no other voice is installed at all, the Arabic voice reads Latin text in a rough Arabic transliteration instead of staying silent.
 - **Clarity**: how strongly the voice is sharpened by the postfilter.
@@ -92,7 +112,7 @@ These are in NVDA's voice settings. The secondary voice, Clarity, Breathiness, S
 - **Consonant repair**: removes the breathy cough some voices make on ق ط ش, at the cost of a somewhat muffled sound. Off by default.
 - **Read emojis and symbols by name**.
 - **Pausal ending (waqf)**: the last word of a sentence is read in its pausal form.
-- **Full case endings (classical reading)**: off by default, so case endings are dropped in the middle of a phrase as most people read (a comma is a pause too); turn it on for full i'rab.
+- **Full case endings (classical reading)**: off by default, so case endings are dropped in the middle of a phrase as most people read (a comma is a pause too); turn it on for full i'rab, the last word of a sentence included (the pausal ending is not applied then).
 - **Mixed Arabic and Latin text**: Automatic (Latin text goes to the secondary voice exactly as written, with a number just before a Latin word, as in 5 PM), Arabic first (numbers, symbols and Roman numerals read in Arabic, as in 1.0), or Secondary voice first (numbers too).
 
 ## Pronunciation dictionary
@@ -149,4 +169,4 @@ NVDA 2026.1 or later (64-bit). Fasih ships only 64-bit libraries.
 
 ## Install
 
-Download `Fasih-<version>.nvda-addon` from the Releases page and open it with NVDA.
+See [Getting started](#getting-started) at the top of this page.
