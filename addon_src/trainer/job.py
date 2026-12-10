@@ -46,7 +46,9 @@ SRC = os.path.join(HOME, "src")          # metadata.csv + wavs/
 WORK = os.path.join(HOME, QUALITY)
 os.makedirs(HOME, exist_ok=True)
 LOG = open(os.path.join(JOB, "log.txt"), "a", encoding="utf-8", buffering=1)
-CORES = os.cpu_count() or 2
+# 2.2: Python's process pool refuses more than 61 workers on Windows (a 64-thread PC could not start), and NVDA needs
+# room: at most 61, and one core left free; FASIH_CORES chooses another budget
+CORES = max(1, min(61, int(os.environ.get("FASIH_CORES") or 0) or (os.cpu_count() or 2) - 1))
 T0 = time.time()
 state = {"state": "running", "started": T0, "stage": "", "stage_no": 0, "stages": 0, "progress": 0.0,
          "eta": None, "detail": "", "error": "", "hours": None, "recordings": None, "skipped": 0}
@@ -117,6 +119,25 @@ def count_dir(d, ext):
 
 def exists(*p):
     return os.path.exists(os.path.join(*p)) and os.path.getsize(os.path.join(*p)) > 0
+
+
+def _last_output(n=4096):
+    """The end of log.txt, where the training steps write."""
+    try:
+        with open(os.path.join(JOB, "log.txt"), "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - n))
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def _mark(path):
+    """A stage marker with content: 2.2, exists() wants a file that is not empty, and "pruned" and "done" were created
+    empty, so the prune stage ran again at every resume and the pack stage never showed as finished."""
+    with open(path + ".tmp", "w") as f:
+        f.write("ok %d\n" % time.time())
+    os.replace(path + ".tmp", path)
 
 
 if QUALITY == "compact":
@@ -380,7 +401,7 @@ def train():
             state.update(stage="prune")
             save_status()
             pipeline_py.prune(c, WORK, NAME)
-            open(os.path.join(HOME, "pruned"), "w").close()
+            _mark(os.path.join(HOME, "pruned"))
 
 
 # ------------------------------------------------------------------ 3. pack and sample
@@ -506,7 +527,9 @@ if LEVEL:
     raise SystemExit(0)
 m = lib.RHVoice_new_message(eng, b, len(b), 0, byref(p), None); assert m, "the engine refused the text"
 lib.RHVoice_speak(m); lib.RHVoice_delete_message(m)
-x = np.concatenate(buf) if buf else np.zeros(1, np.int16)
+x = np.concatenate(buf) if buf else np.zeros(0, np.int16)
+if len(x) < rate[0] // 4 or np.abs(x.astype(np.int32)).max() < 300:
+    raise SystemExit("NO SOUND: the voice said nothing for the sample text")     # 2.2: never written as a sample
 with wave.open(out, "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate[0]); w.writeframes(x.astype("<i2").tobytes())
 print("sample: %.1f s" % (len(x) / rate[0]))
@@ -594,7 +617,10 @@ def main():
             sample()
         except Exception as e:
             log("the sample could not be made: %s" % e)
-        open(os.path.join(JOB, "done"), "w").close()
+            # 2.2: a voice that says nothing is not a finished voice (its pack is kept, to look into)
+            if "NO SOUND" in str(e) or "NO SOUND" in _last_output():
+                raise RuntimeError("the voice was built, but it makes no sound (see log.txt)")
+        _mark(os.path.join(JOB, "done"))
         state.update(state="done", progress=1.0, eta=0, pack=os.path.basename(z), size=os.path.getsize(z))
         log("finished in %d minutes" % ((time.time() - state["_run_start"]) / 60))
     except Stopped:
