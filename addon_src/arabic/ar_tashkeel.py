@@ -581,10 +581,26 @@ class _Shams(object):
     def available(cls):
         return os.path.exists(os.path.join(cls.DIR, cls.LIBNAME)) and os.path.exists(os.path.join(cls.DIR, cls.MODEL))
 
+    @classmethod
+    def _libname(cls):
+        """2.2: tashkeel_engine.dll is built for processors with AVX2; on one without (Windows says so), the baseline build,
+        which runs on any 64-bit processor (the AVX2 build would stop NVDA there with an illegal instruction)."""
+        if os.name == "nt":
+            try:
+                import ctypes
+                if not ctypes.windll.kernel32.IsProcessorFeaturePresent(40):      # PF_AVX2_INSTRUCTIONS_AVAILABLE
+                    base = "tashkeel_engine_base.dll"
+                    if os.path.exists(os.path.join(cls.DIR, base)):
+                        return base
+                    raise OSError("Barq needs AVX2, which this processor does not have")
+            except AttributeError:
+                pass
+        return cls.LIBNAME
+
     def __init__(self):
         import ctypes, threading
         self._ct = ctypes
-        L = ctypes.CDLL(os.path.join(self.DIR, self.LIBNAME))
+        L = ctypes.CDLL(os.path.join(self.DIR, self._libname()))
         L.tashkeel_create.restype = ctypes.c_void_p
         L.tashkeel_create.argtypes = [ctypes.c_char_p]
         L.tashkeel_diacritize.restype = ctypes.c_void_p

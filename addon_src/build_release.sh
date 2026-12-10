@@ -77,7 +77,7 @@ cp -r "$HERE/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
 cp "$HERE/rawi_host/rawi_host.exe" "$D/arabic/lib/"
 # second diacritizer: Barq, PlanetBlindTech's tashkeel engine (in process, one DLL + one model)
 mkdir -p "$D/arabic/lib/tashkeel_engine"
-cp "$T/tashkeel_engine/bin/tashkeel_engine.dll" "$T/tashkeel_engine/models/tashkeel_engine.tash" "$D/arabic/lib/tashkeel_engine/"
+cp "$T/tashkeel_engine/bin/tashkeel_engine.dll" "$T/tashkeel_engine/bin/tashkeel_engine_base.dll" "$T/tashkeel_engine/models/tashkeel_engine.tash" "$D/arabic/lib/tashkeel_engine/"
 cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"   # Rawi's weights for the native engine
 
 cp "$REPO/README.md" "$B/"
