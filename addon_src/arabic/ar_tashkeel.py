@@ -448,6 +448,13 @@ class _Rawi(object):
             if self._proc is None or self._proc.poll() is not None:
                 if self._fails >= 5:
                     # helper keeps failing: speak without added diacritics, and try again a minute later
+                    if not getattr(self, "_fail_said", False):
+                        self._fail_said = True      # 2.2: said once in the log, instead of a silent minute without harakat
+                        try:
+                            from logHandler import log
+                            log.warning("Fasih: Rawi failed five times in a row; text is read without added harakat for a minute, then Rawi is tried again")
+                        except Exception:
+                            pass
                     if time.monotonic() - getattr(self, "_failed_at", 0) < 60:
                         return None
                     self._fails = 4
@@ -463,6 +470,7 @@ class _Rawi(object):
                 self._failed_at = time.monotonic()
             else:
                 self._fails = 0
+                self._fail_said = False
                 self._warm = True
             return res
 

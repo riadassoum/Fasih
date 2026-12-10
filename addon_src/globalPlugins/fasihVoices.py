@@ -554,16 +554,12 @@ class VoicesDialog(wx.Dialog):
 	"""Languages and voices of the RHVoice catalogue, with Install and Remove."""
 
 	def __init__(self, parent, pkgData):
-		super().__init__(parent, title=_("Fasih: download RHVoice voices"))
+		super().__init__(parent, title=_("Fasih: download voices"))
 		self.pkgData = pkgData
 		self.restart = False
 		langs = pkgData.get("languages", [])
-		ui = (languageHandler.getLanguage() or "").split("_")[0]
-		if langs and langs[0].get("fasih") and ui not in [l.get("lang2code") for l in langs[1:]]:
-			ui = "ar"                      # NVDA in a language without voices: Fasih's own first
-		defIndex = next((i for i, l in enumerate(langs) if l.get("lang2code") == ui), 0)
-		if not any(l.get("lang2code") == ui for l in langs):
-			defIndex = next((i for i, l in enumerate(langs) if l.get("lang2code") == "en"), 0)
+		# 2.2: the dialog opens on Fasih's own voices, whatever NVDA's language (it opened on the voices of NVDA's language)
+		defIndex = 0 if langs and langs[0].get("fasih") else next((i for i, l in enumerate(langs) if l.get("lang2code") == "en"), 0)
 		sizer = wx.BoxSizer(wx.VERTICAL)
 		sizer.Add(wx.StaticText(self, label=_("&Language:")), flag=wx.LEFT | wx.TOP, border=8)
 		self.langChoice = wx.Choice(self, choices=[(_("Arabic: Fasih voices") if l.get("fasih") else LANG_LABELS.get(l.get("lang2code"), l.get("name", "?"))) for l in langs])
@@ -606,7 +602,7 @@ class VoicesDialog(wx.Dialog):
 		self.SetSizerAndFit(sizer)
 		self.refresh()
 		self.CentreOnScreen()
-		self.voiceList.SetFocus()
+		self.langChoice.SetFocus()          # 2.2: the Language box first, so the user knows which list is shown
 
 	def lang(self):
 		return self.pkgData["languages"][self.langChoice.GetSelection()]
@@ -688,9 +684,24 @@ class VoicesDialog(wx.Dialog):
 		if done:
 			self.restart = True
 			fasih = any(isinstance(b, FasihVoiceBundle) for _i, b in todo)
-			msg = (_("Installed: {voices}. They will be available after NVDA restarts, among Fasih's voices.") if fasih
-				else _("Installed: {voices}. They will be available after NVDA restarts, as secondary voices in Fasih."))
-			messageBox(msg.format(voices=", ".join(done)), _("Voices installed"), style=wx.OK | wx.ICON_INFORMATION, parent=self)
+			if fasih and len(done) == 1:
+				# 2.2: one new Fasih voice: offered at once, with the restart it needs
+				profile = done[0]
+				if messageBox(_("{voice} is installed. Restart NVDA now and speak with {voice}?").format(voice=profile), _("Voices installed"),
+				              style=wx.YES_NO | wx.ICON_QUESTION, parent=self) == wx.YES:
+					try:
+						import config
+						config.conf["speech"]["fasih"]["voice"] = profile
+						config.conf.save()
+					except Exception:
+						log.error("Fasih: choosing the new voice", exc_info=True)
+					import core
+					core.restart()
+					return
+			else:
+				msg = (_("Installed: {voices}. They will be available after NVDA restarts, among Fasih's voices.") if fasih
+					else _("Installed: {voices}. They will be available after NVDA restarts, as secondary voices in Fasih."))
+				messageBox(msg.format(voices=", ".join(done)), _("Voices installed"), style=wx.OK | wx.ICON_INFORMATION, parent=self)
 		self.refresh(todo[0][0] if todo else 0)
 		self.voiceList.SetFocus()
 

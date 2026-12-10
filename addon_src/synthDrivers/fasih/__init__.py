@@ -1207,7 +1207,7 @@ def _migrate_diacritizer(v):
 
 class SynthDriver(SynthDriver):
     name = "fasih"
-    description = "Fasih (فصيح), RHVoice Arabic"
+    description = "Fasih (فصيح)"          # 2.2: the name people know, without the engine's
 
     supportedSettings = [
         SynthDriver.VoiceSetting(),
@@ -1218,11 +1218,11 @@ class SynthDriver(SynthDriver):
         SynthDriver.VolumeSetting(),
         # 2.2: the sound-quality settings rewrite voice files and reload the synthesizer, so they are no longer in the
         # settings ring (NVDA+Control+arrows), where passing over them did that; they stay in Speech settings
-        NumericDriverSetting("clarity", _("Clarity (postfilter)"), defaultVal=50, availableInSettingsRing=False),
+        NumericDriverSetting("clarity", _("Clarity"), defaultVal=50, availableInSettingsRing=False),
         DriverSetting("breathiness", _("Breathiness"), defaultVal="b0", availableInSettingsRing=False),
         BooleanDriverSetting("sharpening", _("Sharpening (crisper sound)"), defaultVal=False, availableInSettingsRing=False),
         BooleanDriverSetting("consonantRepair", _("Consonant repair (crisper ق ط ش, may sound muffled)"), defaultVal=False, availableInSettingsRing=False),
-        BooleanDriverSetting("modulationPostfilter", _("Modulation postfilter (livelier, less muffled)"), defaultVal=True, availableInSettingsRing=False),
+        BooleanDriverSetting("modulationPostfilter", _("Livelier sound (modulation postfilter)"), defaultVal=True, availableInSettingsRing=False),
         BooleanDriverSetting("readEmojis", _("Read emojis and symbols by name"), defaultVal=True),
         BooleanDriverSetting("pausalEnding", _("Pausal ending (waqf) at end of sentences"), defaultVal=True),
         BooleanDriverSetting("fullCaseEndings", _("Full case endings (classical reading)"), defaultVal=False, availableInSettingsRing=True),

@@ -104,12 +104,15 @@ Text is diacritized before it is spoken, by default with Rawi + Barq: Rawi reads
 
 These are in NVDA's voice settings. The secondary voice, Full case endings, Mixed text and the diacritizer are also in the settings ring (NVDA+Control+arrows); the sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter) rewrite the voice files, so they are only in the dialog.
 
+- **Rate**: 50 is the voice's own speed; lower is slower, higher is faster, and Rate boost goes beyond the usual maximum.
 - **Secondary voice**: which voice reads non-Arabic text (Automatic, or any installed voice). It cannot be turned off: if no other voice is installed at all, the Arabic voice reads Latin text in a rough Arabic transliteration instead of staying silent.
 - **Clarity**: how strongly the voice is sharpened by the postfilter.
+- **Livelier sound (modulation postfilter)**: see below.
 - **Breathiness**: from natural down to very low breath noise.
 - **Sharpening**: a crisper, more detailed spectrum. To keep the add-on small, it appears only when the voices are written again from their training output with `FASIH_SHARP=1` (see `tools/VOICE-SETTINGS.md`).
 - **Modulation postfilter**: on by default. It restores part of the natural movement of the voice from moment to moment, measured on each voice's recordings, so the voices sound livelier and less muffled. Turn it off to hear the voices as trained.
 - **Consonant repair**: removes the breathy cough some voices make on ق ط ش, at the cost of a somewhat muffled sound. Off by default.
+- **Proofreading: read the harakat exactly as written**: for checking a vowelled text (a lesson, a poem, the Qur'an in Uthmani script): Fasih changes none of the writer's harakat, applies no pausal ending, treats the mushaf's pause signs as pauses and reads a verse number apart. It does not claim to recite.
 - **Read emojis and symbols by name**.
 - **Pausal ending (waqf)**: the last word of a sentence is read in its pausal form.
 - **Full case endings (classical reading)**: off by default, so case endings are dropped in the middle of a phrase as most people read (a comma is a pause too); turn it on for full i'rab, the last word of a sentence included (the pausal ending is not applied then).
