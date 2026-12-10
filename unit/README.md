@@ -12,7 +12,7 @@ Everything in front of the voice is Fasih's: the Arabic text processing (Rawi or
 3. `concatenate` joins the chosen pieces. At each join it searches ±5 ms for the best waveform match and cross-fades over 10 ms. Where the pitch on the two sides differs, both sides are bent towards each other over 45 ms with TD-PSOLA, using the pitch marks stored with the voice.
 4. Pauses cut the search, and a long phrase is also cut where the silent closure of an unvoiced stop (ت ك ق ط ء) begins: a short first piece and longer ones after it, each chosen with a look-ahead and continuing from the unit spoken last. Speech starts within about 30 ms, like Fasih's compact voices. Inside a stop (closure then burst) the engine does not join two recordings, so a stop is never doubled or lost; joining where a stop's closure begins is as cheap as a join inside a vowel. Rate and pitch changes are pitch-synchronous (sonic), and rate boost works as in Fasih.
 
-## Neural smoothing (experimental, not used by Fasih's voices)
+## Neural smoothing (optional for voices with recordings, required for spectrum voices)
 
 Fasih's premium voices are the real recordings joined directly; Fasih does not ship the vocoder. What follows describes the optional code path, kept for experiments (`vocoder/export.py` rebuilds the model files).
 
@@ -31,7 +31,7 @@ The vocoder (the Vocos model, its mel filterbank and ONNX Runtime as `fasih_ort.
 |---|---|
 | `voice.info` | name, language, gender (`format=3`) |
 | `units.bin` | the half-phone units: phone, recording, position, context, join features |
-| `audio.opa` | the recordings, Opus 56 kbps, one independent stream per recording with a frame table for random access |
+| `audio.opa` | the recordings in Opus (the trainer encodes at 48 kbps in CELT mode; `fasih-us-encode` alone defaults to 24 kbps), one independent stream per recording with a frame table for random access |
 | `marks.bin` | pitch marks (epochs) of every recording |
 | `layout.txt`, `context.txt`, `phones.txt` | how to read RHVoice's labels, and the context vocabulary |
 | `models.bin` | duration, pitch and spectrum trees for the hybrid target cost |
@@ -74,7 +74,7 @@ cp build/rhvoice/bw/src/core/libRHVoice_core.dll third_party/rhvoice-win-x64/
 FASIH_PREMIUM="WORKDIR/voice/NAME" python3 tools/make_packs.py VERSION OUTDIR   # packs + voices.json for the release
 ```
 
-`build_engine.sh` applies Fasih's engine patch (`engine/rhvoice-world-vocoder.patch`, against `engine/RHVOICE_BASE_COMMIT`) and the unit backend (`src/us_*`) to an RHVoice checkout, with sonic and Opus built into the core. The DLLs run every HTS voice as before. A premium voice folder may also hold `about.txt` (`name_ar=` and `description=` for the catalogue) and a `NOTICE.md` for its pack.
+`build_engine.sh` applies Fasih's six engine patches (`engine/rhvoice-*.patch`, in the order BUILD-NOTES.md gives, against `engine/RHVOICE_BASE_COMMIT`) and the unit backend (`src/us_*`) to an RHVoice checkout, with sonic and Opus built into the core. The DLLs run every HTS voice as before. A premium voice folder may also hold `about.txt` (`name_ar=` and `description=` for the catalogue) and a `NOTICE.md` for its pack.
 
 ### Size
 
@@ -87,3 +87,5 @@ Nothing that audibly changes the sound is used to make a voice smaller. `compact
 - Opus, by Xiph.Org and contributors (BSD): audio compression.
 - WORLD, by Masanori Morise: pitch analysis in training (and the vocoder of Fasih's HTS voices).
 - Fasih's Arabic text pipeline, Rawi and ClaritySynth (Riad Assoum); Barq by Shamseddin of PlanetBlindTech, fine-tuned by Riad Assoum.
+
+The pitch (`f0`) and `target` weights in `weights.txt` are read but no longer used: the search scores context, duration, spectrum and quality, not a pitch target (2.2 retired them rather than publish a setting that does nothing). `vocoder 1` in `weights.txt` is optional smoothing for a voice that has its recordings; a spectrum voice (`mel.bin` without `audio.opa`) needs the vocoder and is not offered without it.

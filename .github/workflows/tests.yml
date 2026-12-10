@@ -43,3 +43,34 @@ jobs:
         with:
           name: Fasih-ci.nvda-addon
           path: build/Fasih-ci.nvda-addon
+
+  # 2.2 (P-08): every native artifact the add-on ships is built from source here; a release needs this job to pass
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ziglang==0.13.0 numpy && sudo apt-get install -y -qq cmake foma
+      - name: Engine for Linux (the training tools and the tests use it)
+        run: bash unit/build_engine.sh
+      - name: Engine for Windows (RHVoice.dll, libRHVoice_core.dll)
+        run: bash unit/build_engine.sh "" windows
+      - name: SAPI5 DLLs
+        run: bash addon_src/sapi/src/build.sh
+      - name: Rawi's native host
+        run: bash addon_src/rawi_host/build.sh
+      - name: Barq
+        run: sh third_party/tashkeel_engine/scripts/build_windows_zig.sh
+      - name: The language data rebuilds (numbers, spelling, keys)
+        run: |
+          python3 lang/gen_foma.py lang/src > /dev/null
+          python3 tests/test_language_data.py
+      - name: Speech through the built engine (SAPI host)
+        run: |
+          bash addon_src/build_release.sh ci build/Fasih-ci.nvda-addon
+          mkdir -p build/x && cd build/x && unzip -q ../Fasih-ci.nvda-addon && cd ../..
+          FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_sapi.py

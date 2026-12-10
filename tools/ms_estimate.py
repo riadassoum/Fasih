@@ -50,8 +50,12 @@ nat = np.concatenate(nat)
 
 # what the voice generates (no postfilter file in DATA_DIR while measuring)
 assert not os.path.exists(os.path.join(data_dir, "voices", voice, "24000", "ms_gain.txt"))
-dump = tempfile.mktemp(suffix=".f32")
-texts = tempfile.mktemp(suffix=".json")
+# 2.2: one temporary folder for the three files (mktemp names could be taken), removed whatever happens
+TMP = tempfile.mkdtemp(prefix="ms_estimate_")
+import atexit, shutil
+atexit.register(shutil.rmtree, TMP, True)
+dump = os.path.join(TMP, "dump.f32")
+texts = os.path.join(TMP, "texts.json")
 json.dump([r[-1] for r in pick], open(texts, "w", encoding="utf-8"), ensure_ascii=False)
 here = os.path.dirname(os.path.abspath(__file__))
 code = f'''
@@ -66,12 +70,10 @@ for t in json.load(open({texts!r}, encoding="utf-8")):
     try: synth(mark_wasl(t))
     except ValueError: pass
 '''
-script = tempfile.mktemp(suffix=".py")
+script = os.path.join(TMP, "measure.py")
 open(script, "w", encoding="utf-8").write(code)
 subprocess.run([sys.executable, script], env=dict(os.environ, RHVOICE_DUMP_MGC=dump), cwd=here, check=True)
-os.remove(script)
 gen = np.fromfile(dump, np.float32).reshape(-1, ORDER + 1).astype(np.float64)
-os.remove(dump); os.remove(texts)
 
 mn, mg = ms(nat), ms(gen)
 g = np.exp(0.5 * K_WEIGHT * (mn - mg))

@@ -81,6 +81,7 @@ cp "$T/tashkeel_engine/bin/tashkeel_engine.dll" "$T/tashkeel_engine/bin/tashkeel
 cp "$T/rawi/rawi_fasih.rawn" "$T/rawi/vocab.json" "$D/arabic/lib/vowelizers/"   # Rawi's weights for the native engine
 
 cp "$REPO/README.md" "$B/"
+python3 "$REPO/tools/release_manifest.py" "$B"     # 2.2: the identity of every native file in this add-on
 find "$B" -name "__pycache__" -prune -exec rm -rf {} +
 VOICES=$(for v in "$D"/data/voices/*/; do if grep -q '^language=Arabic' "$v/voice.info"; then basename "$v"; fi; done | paste -sd, - | sed 's/,/, /g')
 cat > "$B/manifest.ini" <<EOF

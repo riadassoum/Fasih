@@ -10,14 +10,20 @@ How Fasih is put together, for anyone rebuilding or retraining it. The README ex
 
 ## Engine
 
-RHVoice with two changes, in `engine/rhvoice-world-vocoder.patch` (against the commit in `engine/RHVOICE_BASE_COMMIT`):
+RHVoice at the commit in `engine/RHVOICE_BASE_COMMIT` with six patches, applied in this order by `unit/build_engine.sh` (each is made against the ones before it; CI applies them to a fresh checkout):
 
-- the WORLD vocoder (sources in `engine/world`), used by voices whose label format contains `WORLD`;
-- the modulation spectrum postfilter: when a voice has `ms_gain.txt` next to its `voice.data`, every mel-cepstral trajectory of each generation window is filtered in the modulation-frequency domain with those gains. `tools/ms_estimate.py` measures them from a voice's recordings.
+1. `rhvoice-portability.patch`: the old tclap headers' copy constructors written without `<T>`, which recent compilers refuse.
+2. `rhvoice-world-vocoder.patch` (plus `engine/world`, copied to `src/core/world`): the WORLD vocoder, used by voices whose label format contains `WORLD`, and the modulation spectrum postfilter (when a voice has `ms_gain.txt` next to its `voice.data`, each mel-cepstral trajectory of a generation window is filtered in the modulation-frequency domain with those gains; `tools/ms_estimate.py` measures them).
+3. `rhvoice-language-features.patch`: every phoneme property can be asked about as `ext_<property>` in a data-only language's labels.
+4. `rhvoice-skip-bad-words.patch`: a word the rules cannot tokenize, pronounce or divide into syllables is left out instead of silencing the sentence, a sentence with no readable word is left out instead of silencing the message, and an invalid question pattern keeps the default sentence type.
+5. `rhvoice-bilingual.patch`: a data-only language whose folder holds `en/cmulex.fst` reads Latin words with that English dictionary (Fasih's bilingual voices).
+6. `rhvoice-question-intonation.patch`: question intonation for voices without a pitch key.
 
-The engine is RHVoice at `engine/RHVOICE_BASE_COMMIT` with two patches: `engine/rhvoice-world-vocoder.patch` (plus `engine/world` copied to `src/core/world`) and `engine/rhvoice-skip-bad-words.patch` (since 2.0: a word the rules cannot tokenize, pronounce or divide into syllables is left out, instead of silencing the whole sentence; also an invalid question pattern keeps the default sentence type).
+`build_engine.sh` reapplies the patches on a clean tree whenever one of them changes, and stops when one does not apply.
 
-The Windows DLLs are cross-compiled with zig (clang for x86_64-windows-gnu), using small wrapper scripts as CMAKE_C_COMPILER and CMAKE_CXX_COMPILER (`python3 -m ziglang cc -target x86_64-windows-gnu`, and the same with `c++`), `-DCMAKE_SYSTEM_NAME=Windows -DWITH_DATA=OFF -DBUILD_UTILS=OFF`, `-std=gnu++17` with the Boost submodules' include folders, and these libc++ switches for removed C++17/20 features: `-D_LIBCPP_ENABLE_CXX17_REMOVED_FEATURES -D_LIBCPP_ENABLE_CXX20_REMOVED_FEATURES -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_ENABLE_CXX20_REMOVED_NEGATORS -D_LIBCPP_ENABLE_CXX17_REMOVED_BINDERS -D_LIBCPP_ENABLE_CXX17_REMOVED_AUTO_PTR`. With a recent GCC, the old tclap headers also need their copy constructors written without `<T>` (for the label tool). A Linux build of the same tree is what the training tools load (`RHVOICE_LIB`, `RHVOICE_LABELS`).
+The Windows DLLs are cross-compiled with zig 0.13 (clang for x86_64-windows-gnu, `pip install ziglang==0.13.0`), using small wrapper scripts as CMAKE_C_COMPILER and CMAKE_CXX_COMPILER (`tools/zig/zcc`, `zc++`), `-DWITH_DATA=OFF`, `-std=gnu++17` with the Boost submodules' include folders, and these libc++ switches for removed C++17/20 features: `-D_LIBCPP_ENABLE_CXX17_REMOVED_FEATURES -D_LIBCPP_ENABLE_CXX20_REMOVED_FEATURES -D_LIBCPP_ENABLE_CXX17_REMOVED_UNARY_BINARY_FUNCTION -D_LIBCPP_ENABLE_CXX20_REMOVED_NEGATORS -D_LIBCPP_ENABLE_CXX17_REMOVED_BINDERS -D_LIBCPP_ENABLE_CXX17_REMOVED_AUTO_PTR`. A Linux build of the same tree is what the training tools load (`RHVOICE_LIB`, `RHVOICE_LABELS`).
+
+Every other native program the add-on ships has its recipe in the repository, all with zig 0.13: `unit/build_engine.sh "" windows` (RHVoice.dll, libRHVoice_core.dll, into `third_party/rhvoice-win-x64` by hand), `tools/build_trainer_tools.sh` (the trainer's label maker, encoder and usage tool, needs the Windows engine build and Opus), `addon_src/sapi/src/build.sh` (the SAPI5 DLLs), `addon_src/rawi_host/build.sh` (Rawi's native host) and `third_party/tashkeel_engine/scripts/build_windows_zig.sh` (Barq, an AVX2 build and a baseline build). `tools/release_manifest.py` writes the hashes of everything native into the add-on's `manifest-native.json`.
 
 - the unit-selection backend for premium (concatenative) voices, in `unit/src` and applied by `unit/build_engine.sh`, which also builds sonic and Opus into the core: a voice folder with `units.bin` is a unit voice. See `unit/README.md` for how they are trained and packed.
 
