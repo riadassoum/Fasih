@@ -34,6 +34,10 @@ LOG_MAX = 512 * 1024
 QUALITY = ("clarity", "breathiness", "sharpening", "consonantRepair", "modulationPostfilter")
 ADDON = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = os.environ.get("FASIH_NVDA_CONFIG") or os.path.dirname(os.path.dirname(ADDON))
+# 2.2: the host normally runs from the administrator-owned copy (%ProgramData%\Fasih\SAPI\host\addon); the voice packs
+# and the user's Fasih are still in NVDA's own add-ons folder
+ADDONS = os.path.join(CONFIG, "addons") if os.path.isdir(os.path.join(CONFIG, "addons")) else os.path.dirname(ADDON)
+USER_ADDON = os.path.join(ADDONS, "fasih")
 IDLE_EXIT = float(os.environ.get("FASIH_SAPI_IDLE", "300"))   # seconds without a request: the host exits (restarted on demand)
 
 _out = sys.stdout.buffer
@@ -216,7 +220,7 @@ class _Addon:
 
 
 def _running_addons():
-	base = os.path.dirname(ADDON)
+	base = ADDONS
 	for name in sorted(os.listdir(base)):
 		p = os.path.join(base, name)
 		if "." in name or not os.path.isfile(os.path.join(p, "manifest.ini")):
@@ -360,7 +364,7 @@ class Host:
 
 	def pending_update(self):
 		"""NVDA is about to replace the add-on (an update waits for its restart): the host lets go of its files."""
-		return os.path.exists(ADDON + ".pendingInstall") or os.path.exists(os.path.join(ADDON, "pendingRemove"))
+		return any(os.path.exists(a + ".pendingInstall") or os.path.exists(os.path.join(a, "pendingRemove")) for a in {ADDON, USER_ADDON})
 
 
 _host = Host()

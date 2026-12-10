@@ -25,7 +25,10 @@ check("install: folder first, then only administrators may change it", cmds[0].s
 check("install: the DLLs are copied with administrator rights", sum(1 for c in cmds if c.startswith("copy /y")) == 2)
 check("install: both classes in both views", sum(1 for c in cmds if "InprocServer32\" /ve" in c) == 4 and any("x86.dll" in c and "/reg:32" in c for c in cmds))
 check("install: TokenEnums in both views", sum(1 for c in cmds if "TokenEnums\\Fasih" in c) == 2)
-check("remove: deletes what install added", sum(1 for c in st._reg_commands(False) if c.startswith("reg delete")) == 6)
+check("remove: deletes what install added", sum(1 for c in st._reg_commands(False) if c.startswith("reg delete")) == 7)
+check("install: the host, the driver and Python copied where only administrators write", sum(1 for c in cmds if c.startswith("robocopy")) >= 2
+      and any("HKLM" in c and "/v Host" in c for c in cmds) and any("HKLM" in c and "/v Python" in c for c in cmds))
+check("remove: the host copy goes too", any(c.startswith("rmdir") and "host" in c for c in st._reg_commands(False)))
 root = tempfile.mkdtemp()
 addon = os.path.join(root, "addons", "fasih")
 for d, info in (("synthDrivers/fasih/data/voices/Riad", "name=Riad\nlanguage=Arabic\ngender=male\n"),

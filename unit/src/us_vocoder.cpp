@@ -65,6 +65,24 @@ namespace fasih_us
     std::vector<float> win, fb;   // Hann window, mel filterbank (513 x 100)
     std::mutex run_mutex;
 
+    // 2.2: everything is released here, also when the constructor fails half way (the library handle was never freed)
+    ~impl()
+    {
+      if(api)
+        {
+          if(mem) api->ReleaseMemoryInfo(mem);
+          if(sess) api->ReleaseSession(sess);
+          if(env) api->ReleaseEnv(env);
+        }
+#ifdef _WIN32
+      if(lib) FreeLibrary((HMODULE)lib);
+#else
+      if(lib) dlclose(lib);
+#endif
+    }
+
+    struct value_guard { const OrtApi* api; OrtValue* v{nullptr}; ~value_guard(){ if(v) api->ReleaseValue(v); } };
+
     void check(OrtStatus* s)
     {
       if(!s) return;
@@ -107,17 +125,28 @@ namespace fasih_us
       std::vector<float> in(NM*T);   // model wants (1, NM, T)
       for(size_t t=0;t<T;++t) for(int k=0;k<NM;++k) in[size_t(k)*T+t]=m[t*NM+k];
       int64_t shp[3]={1,NM,int64_t(T)};
-      OrtValue* inp=nullptr; OrtValue* outs[2]={nullptr,nullptr};
-      check(api->CreateTensorWithDataAsOrtValue(mem,in.data(),in.size()*sizeof(float),shp,3,ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&inp));
+      value_guard inp{api}, o0{api}, o1{api};
+      check(api->CreateTensorWithDataAsOrtValue(mem,in.data(),in.size()*sizeof(float),shp,3,ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,&inp.v));
       const char* in_names[]={"mel"}; const char* out_names[]={"re","im"};
+      OrtValue* outs[2]={nullptr,nullptr};
       {
         std::lock_guard<std::mutex> lock(run_mutex);
-        OrtStatus* st=api->Run(sess,nullptr,in_names,(const OrtValue* const*)&inp,1,out_names,2,outs);
-        api->ReleaseValue(inp);
+        OrtStatus* st=api->Run(sess,nullptr,in_names,(const OrtValue* const*)&inp.v,1,out_names,2,outs);
+        o0.v=outs[0]; o1.v=outs[1];
         check(st);
       }
       float* re=nullptr; float* im=nullptr;
       check(api->GetTensorMutableData(outs[0],(void**)&re)); check(api->GetTensorMutableData(outs[1],(void**)&im));
+      {
+        // 2.2: the outputs must be (1, 513, T), as this code reads them
+        OrtTensorTypeAndShapeInfo* info=nullptr; size_t nd=0; int64_t dims[3]={0,0,0};
+        check(api->GetTensorTypeAndShape(outs[0],&info));
+        OrtStatus* s1=api->GetDimensionsCount(info,&nd);
+        OrtStatus* s2=(!s1&&nd==3)?api->GetDimensions(info,dims,3):nullptr;
+        api->ReleaseTensorTypeAndShapeInfo(info);
+        check(s1); check(s2);
+        if(nd!=3||dims[1]!=NB||dims[2]!=int64_t(T)) throw std::runtime_error("fasih_us vocoder: unexpected output shape");
+      }
       const size_t Lfull=(T-1)*H+N;
       std::vector<float> y(Lfull,0.0f), env(Lfull,0.0f);
       std::vector<std::complex<float>> buf(N);
@@ -129,7 +158,6 @@ namespace fasih_us
           fft(buf,true);
           for(int k=0;k<N;++k){ y[t*H+k]+=buf[k].real()*win[k]; env[t*H+k]+=win[k]*win[k]; }
         }
-      api->ReleaseValue(outs[0]); api->ReleaseValue(outs[1]);
       std::vector<float> out(Lfull-N);
       for(size_t i=0;i<out.size();++i){ float e=env[i+N/2]; out[i]=(e>1e-11f)?y[i+N/2]/e:0.0f; }
       return out;
@@ -152,8 +180,9 @@ namespace fasih_us
     p->check(api->CreateEnv(ORT_LOGGING_LEVEL_ERROR,"fasih_vocoder",&p->env));
     OrtSessionOptions* so=nullptr;
     p->check(api->CreateSessionOptions(&so));
-    api->SetIntraOpNumThreads(so,threads);
-    api->SetSessionGraphOptimizationLevel(so,ORT_ENABLE_ALL);
+    struct so_guard { const OrtApi* api; OrtSessionOptions* so; ~so_guard(){ if(so) api->ReleaseSessionOptions(so); } } sg{api,so};
+    p->check(api->SetIntraOpNumThreads(so,threads));                      // 2.2: their results are checked
+    p->check(api->SetSessionGraphOptimizationLevel(so,ORT_ENABLE_ALL));
     std::string model=dir+"/vocos_core.onnx";
 #ifdef _WIN32
     std::wstring wm=widen(model);
@@ -161,8 +190,18 @@ namespace fasih_us
 #else
     OrtStatus* st=api->CreateSession(p->env,model.c_str(),so,&p->sess);
 #endif
-    api->ReleaseSessionOptions(so);
+    sg.so=nullptr; api->ReleaseSessionOptions(so);
     p->check(st);
+    {
+      // 2.2: the model must have the one input and two outputs this code feeds and reads, by those names
+      size_t ni=0,no=0;
+      p->check(api->SessionGetInputCount(p->sess,&ni)); p->check(api->SessionGetOutputCount(p->sess,&no));
+      if(ni!=1||no!=2) throw std::runtime_error("fasih_us vocoder: vocos_core.onnx is not the expected model");
+      OrtAllocator* al=nullptr; p->check(api->GetAllocatorWithDefaultOptions(&al));
+      char* n0=nullptr; p->check(api->SessionGetInputName(p->sess,0,al,&n0));
+      std::string in0=n0?n0:""; if(n0) api->AllocatorFree(al,n0);
+      if(in0!="mel") throw std::runtime_error("fasih_us vocoder: vocos_core.onnx is not the expected model");
+    }
     p->check(api->CreateCpuMemoryInfo(OrtArenaAllocator,OrtMemTypeDefault,&p->mem));
     p->win.resize(N);
     for(int k=0;k<N;++k) p->win[k]=float(0.5-0.5*std::cos(2*3.14159265358979323846*k/N));
@@ -180,10 +219,7 @@ namespace fasih_us
 
   vocoder::~vocoder()
   {
-    if(!p||!p->api) return;
-    if(p->mem) p->api->ReleaseMemoryInfo(p->mem);
-    if(p->sess) p->api->ReleaseSession(p->sess);
-    if(p->env) p->api->ReleaseEnv(p->env);
+    // impl releases everything (and the library)
   }
 
   void vocoder::process(const std::vector<float>& x,const std::vector<size_t>& joins,const std::vector<float>& left,std::vector<float>& out,bool join_only)
@@ -192,6 +228,11 @@ namespace fasih_us
     const size_t ctx=std::min<size_t>(left.size(),size_t(H)*24);
     std::vector<float> a(left.end()-ctx,left.end());
     a.insert(a.end(),x.begin(),x.end());
+    // 2.2: the end of the piece is mirrored past its end, so the last samples are synthesised (they were zeros)
+    {
+      const size_t need=size_t(H)+(size_t(H)-a.size()%size_t(H))%size_t(H), L=a.size();
+      for(size_t i=0;i<need&&L>1;++i){ size_t k=i%(L-1); a.push_back(a[L-2-k]); }
+    }
     size_t T=0;
     std::vector<float> m=p->mel(a,T);
     if(getenv("FASIH_DUMP_MEL")){ FILE* df=fopen(getenv("FASIH_DUMP_MEL"),"wb"); fwrite(m.data(),4,m.size(),df); fclose(df); }
@@ -246,6 +287,8 @@ namespace fasih_us
     const size_t ctxf=std::min<size_t>(left.size()/NM,24);
     std::vector<float> m(left.end()-ctxf*NM,left.end());
     m.insert(m.end(),frames.begin(),frames.end());
+    // 2.2: one more frame (the last one again) so the piece's last hop is synthesised too
+    if(m.size()>=size_t(NM)) m.insert(m.end(),m.end()-NM,m.end());
     const size_t T=m.size()/NM;
     const std::vector<float> orig=m;
     for(size_t j: joins)

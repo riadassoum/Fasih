@@ -76,6 +76,29 @@ config_path = os.path.join(globalVars.appArgs.configPath, "Fasih-config")
 _MOVED_TO_PACKS = ("Jamal", "Nour", "Sami", "Faris", "Huda", "Karim", "Rima", "Lamees", "Zayd", "Reem")
 
 
+def _voice_usable(name):
+    """2.2: a spectrum voice (mel.bin) with no recordings of its own speaks only through Fasih's vocoder; without the
+    vocoder it is not offered (it spoke silence)."""
+    try:
+        for _n, vd, _v2, _pack in _voice_dirs():
+            info = os.path.join(vd, "voice.info")
+            if not os.path.isfile(info):
+                continue
+            with open(info, encoding="utf-8") as f:
+                if ("name=%s" % name) not in [l.strip() for l in f]:
+                    continue
+            if not os.path.isfile(os.path.join(vd, "mel.bin")) or any(os.path.isfile(os.path.join(vd, a)) for a in ("audio.opa", "audio.pcm")):
+                return True
+            addons = os.path.dirname(os.path.dirname(os.path.dirname(module_dir)))
+            if any(os.path.isfile(os.path.join(d, "vocos_core.onnx")) for d in (os.path.join(addons, "fasihVocoder", "vocoder"), os.path.join(module_dir, "vocoder"))):
+                return True
+            log.warning("Fasih: %s needs Fasih's vocoder, which is not installed; the voice is not offered" % name)
+            return False
+    except Exception:
+        pass
+    return True
+
+
 def _note_missing_voice(voice, fallback, kind):
     """missing_voice.txt: a saved voice that is not installed, the voice used instead and which setting it was; the
     Fasih menu reads it once at start and tells the user."""
@@ -1331,7 +1354,7 @@ class SynthDriver(SynthDriver):
             self.__profiles.append(name)
             if (self.__profile is None) and self.__languages_match(nvda_language, self.__voice_languages[name.split("+")[0]]):
                 self.__profile = name
-        self.__profiles = [p for p in self.__profiles if "+" not in p]
+        self.__profiles = [p for p in self.__profiles if "+" not in p and _voice_usable(p)]
         ar = self._arabic_voices()
         if self.__profile not in ar:
             self.__profile = next((v for v in ("Aseel", "Riad", "Jamal") if v in ar), ar[0] if ar else self.__profiles[0])

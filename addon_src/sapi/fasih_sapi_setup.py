@@ -9,8 +9,11 @@
 #     (2.2: it used to be writable by every user, while every program that speaks with Fasih loads the DLLs from it), the
 #     DLLs copied there, the two classes of fasih_sapi.dll (64-bit and 32-bit programs) and Voices\TokenEnums\Fasih,
 #     which makes SAPI ask the DLL for the voice list. When an update of Fasih brings new DLLs, Windows asks once more;
-#   without them: HKCU\Software\Fasih\SAPI (where Python, the host and NVDA's configuration are, Enabled, and Tokens:
-#     the voices). The list is rewritten each time NVDA starts, so voices installed or removed later appear in other
+#     2.2: also a copy of the speech host, of the Fasih driver and of its Python in %ProgramData%\Fasih\SAPI\host, which
+#     only administrators may change, and HKLM\Software\Fasih\SAPI (Python, Host) pointing at it: a program that speaks
+#     with Fasih (possibly one running as administrator) runs only that copy, never files a user could have replaced. The
+#     copy follows the add-on: installing or updating Fasih refreshes it (install.py), removing Fasih removes it;
+#   without them: HKCU\Software\Fasih\SAPI (where NVDA's configuration is, Enabled, and Tokens: the voices). The list is rewritten each time NVDA starts, so voices installed or removed later appear in other
 #     programs without any question.
 #   Python: the trainer's own if it is there, otherwise python.org's embeddable Python (11 MB, checked against its
 #     SHA-256) in %LOCALAPPDATA%\Fasih\Python.
@@ -35,6 +38,7 @@ LOCAL = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), 
 PYDIR = os.path.join(LOCAL, "Python")
 TRAINER_PY = os.path.join(LOCAL, "Trainer", "python", "python.exe")
 SHARED = os.path.join(os.environ.get("ProgramData") or "C:\\ProgramData", "Fasih", "SAPI")
+RUNTIME = os.path.join(SHARED, "host")          # 2.2: the administrator-owned copy the DLL starts
 KEY = r"Software\Fasih\SAPI"
 CLSID_VOICE = "{E3B5A7C2-4F19-4D8B-9A6E-2C7F1D0A5B31}"
 CLSID_LIST = "{E3B5A7C2-4F19-4D8B-9A6E-2C7F1D0A5B32}"
@@ -75,6 +79,31 @@ def dlls_current():
 		return all(_same(os.path.join(HERE, n), os.path.join(SHARED, n)) for n in ("fasih_sapi_x64.dll", "fasih_sapi_x86.dll"))
 	except OSError:
 		return False
+
+
+def _stamp():
+	"""What the runtime copy must match: this add-on's version and its host and driver."""
+	h = hashlib.sha256()
+	for f in (os.path.join(HERE, "fasih_sapi_host.py"), os.path.join(ADDON, "synthDrivers", "fasih", "__init__.py"),
+	          os.path.join(ADDON, "synthDrivers", "fasih", "arabic_pipeline.py"), os.path.join(ADDON, "manifest.ini")):
+		try:
+			h.update(open(f, "rb").read())
+		except OSError:
+			pass
+	return h.hexdigest()
+
+
+def runtime_current():
+	"""Whether the administrator-owned copy of the host is this add-on's."""
+	try:
+		with open(os.path.join(RUNTIME, "stamp.txt"), encoding="ascii") as f:
+			return f.read().strip() == _stamp() and os.path.isfile(os.path.join(RUNTIME, "python", "python.exe"))
+	except OSError:
+		return False
+
+
+def machine_current():
+	return dlls_current() and runtime_current()
 
 
 def enabled():
@@ -169,9 +198,13 @@ def _delete_tree(parent, name):
 
 
 def write_settings(on=True):
+	# 2.2: the Python and the host come from HKLM (the administrator-owned copy); a user's own values are not used
 	with winreg.CreateKey(winreg.HKEY_CURRENT_USER, KEY) as k:
-		winreg.SetValueEx(k, "Python", 0, winreg.REG_SZ, python_exe() or "")
-		winreg.SetValueEx(k, "Host", 0, winreg.REG_SZ, os.path.join(HERE, "fasih_sapi_host.py"))
+		for old in ("Python", "Host"):
+			try:
+				winreg.DeleteValue(k, old)
+			except OSError:
+				pass
 		winreg.SetValueEx(k, "Config", 0, winreg.REG_SZ, _config_path())
 		winreg.SetValueEx(k, "Enabled", 0, winreg.REG_DWORD, 1 if on else 0)
 
@@ -216,12 +249,11 @@ def refresh():
 		return None
 	if not machine_ready() or not python_exe():
 		return None
-	if not dlls_current():
-		try:
-			copy_dlls()      # a folder set up before 2.2 is still writable: it is locked the next time Windows asks
-		except OSError:
-			write_settings(False)
-			return "update"
+	if not machine_current():
+		# the DLLs or the host copy are from another version: only an administrator may replace them, so the voices
+		# are hidden until then (install.py normally did it when Fasih was updated)
+		write_settings(False)
+		return "update"
 	write_settings(True)
 	write_voices()
 	return None
@@ -255,7 +287,19 @@ def _reg_commands(install):
 			dst = os.path.join(SHARED, dll)
 			head.append('if exist "%s" move /y "%s" "%s.%%RANDOM%%.old"' % (dst, dst, dst))
 			head.append('copy /y "%s" "%s"' % (os.path.join(HERE, dll), dst))
+		# 2.2: the host, the driver and Python, copied where only administrators can change them, then pointed at
+		py = python_exe()
+		head.append('robocopy "%s" "%s" /MIR /R:1 /W:1' % (os.path.join(ADDON, "synthDrivers"), os.path.join(RUNTIME, "addon", "synthDrivers")))
+		head.append('robocopy "%s" "%s" fasih_sapi_host.py /R:1 /W:1' % (HERE, os.path.join(RUNTIME, "addon", "sapi")))
+		if py:
+			head.append('robocopy "%s" "%s" /MIR /R:1 /W:1' % (os.path.dirname(py), os.path.join(RUNTIME, "python")))
+		head.append('(echo %s)> "%s"' % (_stamp(), os.path.join(RUNTIME, "stamp.txt")))
+		head.append('reg add "HKLM\\SOFTWARE\\Fasih\\SAPI" /v Python /d "%s" /f /reg:64' % os.path.join(RUNTIME, "python", "python.exe"))
+		head.append('reg add "HKLM\\SOFTWARE\\Fasih\\SAPI" /v Host /d "%s" /f /reg:64' % os.path.join(RUNTIME, "addon", "sapi", "fasih_sapi_host.py"))
 		cmds = head + cmds
+	else:
+		cmds.append('rmdir /s /q "%s"' % RUNTIME)
+		cmds.append('reg delete "HKLM\\SOFTWARE\\Fasih\\SAPI" /f /reg:64')
 	return cmds
 
 
@@ -274,6 +318,10 @@ def run_elevated(install):
 	done = script + ".ok"
 	lines = ["@echo off", "chcp 65001 >nul"]
 	for c in _reg_commands(install):
+		if c.startswith("robocopy"):
+			lines.append(c + " >nul 2>&1")
+			lines.append("if errorlevel 8 exit /b 1")        # robocopy: 0 to 7 mean success
+			continue
 		ok_only = c.startswith(("mkdir", "if exist")) or not install    # a folder already there, or a key already gone, is fine
 		lines.append(c + " >nul 2>&1" + ("" if ok_only else " || exit /b 1"))
 	lines.append('echo ok> "%s"' % done)
@@ -341,8 +389,12 @@ def test_host(timeout=120):
 	for k in list(env):
 		if k.upper().startswith("PYTHON"):
 			env.pop(k)
+	# 2.2: the copy the DLL will start, when it is there (a host check: SAPI itself is not involved)
+	py, host = python_exe(), os.path.join(HERE, "fasih_sapi_host.py")
+	if runtime_current():
+		py, host = os.path.join(RUNTIME, "python", "python.exe"), os.path.join(RUNTIME, "addon", "sapi", "fasih_sapi_host.py")
 	try:
-		p = subprocess.Popen([python_exe(), "-X", "utf8", "-s", "-E", os.path.join(HERE, "fasih_sapi_host.py")], stdin=subprocess.PIPE,
+		p = subprocess.Popen([py, "-X", "utf8", "-s", "-E", host], stdin=subprocess.PIPE,
 			stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, creationflags=0x08000000)
 	except OSError as e:
 		return str(e)

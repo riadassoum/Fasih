@@ -354,6 +354,10 @@ def _fold_digits(text):
             out.append(_FRACTION_WORDS[ch])          # a fraction on its own (3½ is left to the number reader)
         elif ch.isdigit() and not ("0" <= ch <= "9" or "\u0660" <= ch <= "\u0669" or "\u06f0" <= ch <= "\u06f9"):
             d = unicodedata.digit(ch, None)
+            # 2.2: a superscript number right after a word is a footnote mark: it stays a number of its own, set apart
+            # (كتاب¹ read «كتاب واحد», not glued to the word), instead of becoming part of the word
+            if d is not None and ch in "\u00b9\u00b2\u00b3\u2070\u2074\u2075\u2076\u2077\u2078\u2079" and out and (out[-1][-1:].isalpha() or out[-1][-1:] in ".,:;)»\"'"):
+                out.append(" ")
             out.append(str(d) if d is not None else ch)
         else:
             out.append(ch)

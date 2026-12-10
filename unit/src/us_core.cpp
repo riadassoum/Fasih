@@ -66,13 +66,22 @@ namespace fasih_us
     }
 #endif
 
+    // 2.2: UTF-16 paths on Windows with every compiler (the add-on's own build is zig/libc++, where the narrow path
+    // failed for a user name in Arabic), and one test for existence that agrees with opening
+    std::ifstream open_try(const std::string& p,std::ios::openmode m=std::ios::in)
+    {
+#ifdef _WIN32
+      return std::ifstream(widen(p).c_str(),m);
+#else
+      return std::ifstream(p,m);
+#endif
+    }
+
+    bool file_exists(const std::string& p){ return bool(open_try(p,std::ios::binary)); }
+
     std::ifstream open_in(const std::string& p,std::ios::openmode m=std::ios::in)
     {
-#if defined(_WIN32) && defined(_MSC_VER)
-      std::ifstream f(widen(p),m);
-#else
-      std::ifstream f(p,m);
-#endif
+      std::ifstream f=open_try(p,m);
       if(!f) throw std::runtime_error("fasih_us: cannot open "+p);
       return f;
     }
@@ -99,6 +108,51 @@ namespace fasih_us
   }
   float half_to_float(uint16_t h){ return halves().t[h]; }
 
+  bool contiguous(const std::vector<unit>& U,int64_t a,int64_t b)
+  {
+    return a>=0&&b==a+1&&size_t(b)<U.size()&&U[a].utt==U[b].utt&&U[a].end==U[b].start;
+  }
+
+  void mapped_file::open(const std::string& path)
+  {
+    release();
+#ifdef _WIN32
+    HANDLE f=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
+    if(f==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open "+path);
+    fh=f;
+    LARGE_INTEGER sz; if(!GetFileSizeEx(f,&sz)) throw std::runtime_error("fasih_us: cannot size "+path);
+    if(sz.QuadPart==0) return;
+    HANDLE m=CreateFileMappingW(f,nullptr,PAGE_READONLY,0,0,nullptr);
+    if(!m) throw std::runtime_error("fasih_us: cannot map "+path);
+    mh=m;
+    p=(const unsigned char*)MapViewOfFile(m,FILE_MAP_READ,0,0,0);
+    if(!p) throw std::runtime_error("fasih_us: cannot map "+path);
+    size=size_t(sz.QuadPart);
+#else
+    int fd=::open(path.c_str(),O_RDONLY);
+    if(fd<0) throw std::runtime_error("fasih_us: cannot open "+path);
+    struct stat st;
+    if(fstat(fd,&st)!=0){ ::close(fd); throw std::runtime_error("fasih_us: cannot size "+path); }
+    if(st.st_size==0){ ::close(fd); return; }
+    void* q=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0);
+    ::close(fd);
+    if(q==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map "+path);
+    p=(const unsigned char*)q; size=size_t(st.st_size);
+#endif
+  }
+
+  void mapped_file::release()
+  {
+#ifdef _WIN32
+    if(p) UnmapViewOfFile(p);
+    if(mh) CloseHandle((HANDLE)mh);
+    if(fh) CloseHandle((HANDLE)fh);
+#else
+    if(p&&size) munmap((void*)p,size);
+#endif
+    p=nullptr; size=0; fh=mh=nullptr;
+  }
+
   voice::voice(const std::string& dir)
   {
     for(int i=0;i<NC_MAX;++i) w.ctx[i]=0;
@@ -109,19 +163,19 @@ namespace fasih_us
     }
     load_context(join_path(dir,"context.txt"));
     load_units(join_path(dir,"units.bin"));
-    bool mel=bool(std::ifstream(join_path(dir,"mel.bin"),std::ios::binary));
+    bool mel=file_exists(join_path(dir,"mel.bin"));
 #ifdef FASIH_US_OPUS
-    {
-      std::ifstream t(join_path(dir,"audio.opa"),std::ios::binary);
-      opus=bool(t);
-    }
+    opus=file_exists(join_path(dir,"audio.opa"));
 #endif
     if(mel) load_mel(join_path(dir,"mel.bin"));
     // a spectrum voice needs no audio; one with both keeps the audio for speaking without the vocoder
-    if(opus||!mel||bool(std::ifstream(join_path(dir,"audio.pcm"),std::ios::binary)))
-      { try { load_audio(join_path(dir,opus?"audio.opa":"audio.pcm")); } catch(...) { if(!mel) throw; } }
+    if(opus||!mel||file_exists(join_path(dir,"audio.pcm")))
+      { try { load_audio(join_path(dir,opus?"audio.opa":"audio.pcm")); } catch(...) { if(!mel) throw; audio_file.release(); pcm=nullptr; opa=nullptr; opus=false; } }
+    // 2.2: the units must lie inside the recordings, and (uncompressed audio) the recordings inside the file: the
+    // corpus's own lengths no longer widen what may be read
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
-    try{ load_weights(join_path(dir,"weights.txt")); } catch(...) {}
+    if(pcm&&n_samples>map_size/2) throw std::runtime_error("fasih_us: audio.pcm is shorter than units.bin says");
+    if(file_exists(join_path(dir,"weights.txt"))) load_weights(join_path(dir,"weights.txt"));
     try{ load_marks(join_path(dir,"marks.bin")); } catch(...) {mark_off.clear();}
     try{ load_models(join_path(dir,"models.bin")); } catch(...) {trees.clear(); questions.clear();}
     try{ load_phonesim(join_path(dir,"phonesim.txt")); } catch(...) {sim.clear();}
@@ -134,6 +188,9 @@ namespace fasih_us
         {
           std::istringstream is(l); uint32_t ut; double a0,a1;
           if(l.empty()||l[0]=='#'||!(is>>ut>>a0>>a1)||ut>=utts.size()) continue;
+          // 2.2: an interval must be finite, in order and inside its recording
+          if(!std::isfinite(a0)||!std::isfinite(a1)||a0<0||a1<=a0||a0*sr>double(utts[ut].second)) continue;
+          a1=std::min(a1,double(utts[ut].second)/sr);
           const uint64_t b=utts[ut].first+uint64_t(a0*sr), e=utts[ut].first+uint64_t(a1*sr);
           for(auto& x: u) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
         }
@@ -143,11 +200,8 @@ namespace fasih_us
 
   voice::~voice()
   {
-#ifdef _WIN32
-    if(pcm && map_handle){ UnmapViewOfFile(pcm); CloseHandle((HANDLE)map_handle); CloseHandle((HANDLE)file_handle);}
-#else
-    if(pcm && map_size){ munmap((void*)pcm,map_size); }
-#endif
+    // the mappings release themselves (mapped_file); the audio mapping was not released for an Opus voice, nor the
+    // spectrum file ever
   }
 
   void voice::load_layout(const std::string& path)
@@ -220,12 +274,18 @@ namespace fasih_us
 
   void voice::load_weights(const std::string& path)
   {
+    // 2.2: each line on its own: a value that is not a finite number, or a cost below zero, is skipped (a warning on
+    // stderr) instead of stopping the file half way with the rest at their defaults; unknown or retired keys are fine.
+    // level_db may be negative. f0 and target are read but the search scores no pitch target (retired, see README).
     auto f=open_in(path); std::string l;
     while(std::getline(f,l))
       {
         auto p=split_spaces(l);
         if(p.size()<2||p[0][0]=='#') continue;
-        double v=std::stod(p[1]);
+        double v;
+        try { size_t used=0; v=std::stod(p[1],&used); if(used!=p[1].size()) throw std::invalid_argument(p[1]); }
+        catch(...) { std::fprintf(stderr,"fasih_us: weights.txt: %s is not a number\n",p[0].c_str()); continue; }
+        if(!std::isfinite(v)||(v<0&&p[0]!="level_db")) { std::fprintf(stderr,"fasih_us: weights.txt: %s out of range\n",p[0].c_str()); continue; }
         bool done=false;
         for(int k=0;k<nc;++k) if(ctxdefs[k].name==p[0]){w.ctx[k]=v;done=true;}
         if(done) continue;
@@ -270,12 +330,20 @@ namespace fasih_us
     else throw std::runtime_error("fasih_us: bad units.bin");
     uint32_t hdr[5]; f.read((char*)hdr,sizeof(hdr));
     uint32_t nu=hdr[0], nutt=hdr[1]; jd=hdr[2]; uint32_t nc_file=hdr[3]; sr=hdr[4];
-    if(jd>JD_MAX||int(nc_file)!=nc) throw std::runtime_error("fasih_us: units.bin does not match context.txt");
+    if(!f||jd<1||jd>JD_MAX||int(nc_file)!=nc) throw std::runtime_error("fasih_us: units.bin does not match context.txt");
+    // 2.2: a header that cannot be right is refused before anything is allocated from it
+    if(sr<8000||sr>96000) throw std::runtime_error("fasih_us: units.bin: bad sample rate");
+    {
+      std::streampos here=f.tellg(); f.seekg(0,std::ios::end); const uint64_t fsize=uint64_t(f.tellg()); f.seekg(here);
+      const uint64_t per_unit=(uver==3)?uint64_t(16+nc+2*(jd+1)):uint64_t(16+nc+4*(jd+1));
+      if(nu==0||uint64_t(nutt)*20>fsize||uint64_t(nu)*per_unit>fsize) throw std::runtime_error("fasih_us: units.bin is truncated");
+    }
     std::vector<float> sd(jd); f.read((char*)sd.data(),4*jd);
     utts.resize(nutt); utt_pace.resize(nutt); utt_lf0.resize(nutt);
     for(uint32_t i=0;i<nutt;++i)
       {
         uint64_t b; uint32_t n; float pace,lf; f.read((char*)&b,8); f.read((char*)&n,4); f.read((char*)&pace,4); f.read((char*)&lf,4);
+        if(!f||!std::isfinite(pace)||!std::isfinite(lf)||b>(uint64_t(1)<<40)) throw std::runtime_error("fasih_us: units.bin: bad recording table");
         utts[i]={b,n}; utt_pace[i]=std::log(std::max(pace,1.0f)); utt_lf0[i]=lf;
       }
     auto h2f=[](uint16_t h)->float{
@@ -299,6 +367,7 @@ namespace fasih_us
             unit& x=u[i]; f.read(rec.data(),fixed);
             uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
             std::memcpy(&p,&rec[0],2); h=rec[2]; pad=rec[3]; std::memcpy(&ut,&rec[4],4); std::memcpy(&a,&rec[8],4); std::memcpy(&b,&rec[12],4);
+            if(ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
             x.phone=p; x.half=h; x.utt=ut; x.quality=pad; x.start=utts[ut].first+a; x.end=utts[ut].first+b;
             x.logdur=float(std::log(double(std::max<uint32_t>(b>a?b-a:1,1))));
             std::memset(x.ctx,0,sizeof(x.ctx)); std::memcpy(x.ctx,&rec[16],nc);
@@ -319,6 +388,7 @@ namespace fasih_us
       {
         uint16_t p; uint8_t h,pad; uint32_t ut,a,b;
         f.read((char*)&p,2); f.read((char*)&h,1); f.read((char*)&pad,1); f.read((char*)&ut,4); f.read((char*)&a,4); f.read((char*)&b,4);
+        if(!f||ut>=nutt||a>b||b>utts[ut].second||h>1) throw std::runtime_error("fasih_us: units.bin: a unit outside its recording");
         x.phone=p; x.half=h; x.utt=ut; x.quality=pad;
         x.logdur=float(std::log(double(std::max<uint32_t>(b>a?b-a:1,1)))); x.start=utts[ut].first+a; x.end=utts[ut].first+b;
         std::memset(x.ctx,0,sizeof(x.ctx));
@@ -331,33 +401,25 @@ namespace fasih_us
 
   void voice::load_audio(const std::string& path)
   {
-#ifdef _WIN32
-    HANDLE fh=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
-    if(fh==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open audio");
-    LARGE_INTEGER sz; GetFileSizeEx(fh,&sz);
-    HANDLE mh=CreateFileMappingW(fh,nullptr,PAGE_READONLY,0,0,nullptr);
-    if(!mh){CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map audio");}
-    pcm=(const int16_t*)MapViewOfFile(mh,FILE_MAP_READ,0,0,0);
-    if(!pcm){CloseHandle(mh);CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map audio");}
-    file_handle=fh; map_handle=mh; map_size=size_t(sz.QuadPart);
-#else
-    int fd=::open(path.c_str(),O_RDONLY);
-    if(fd<0) throw std::runtime_error("fasih_us: cannot open audio");
-    struct stat st; fstat(fd,&st);
-    void* p=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0);
-    ::close(fd);
-    if(p==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map audio");
-    pcm=(const int16_t*)p; map_size=st.st_size;
-#endif
+    audio_file.open(path);
+    pcm=(const int16_t*)audio_file.p; map_size=audio_file.size;
+    if(!pcm) throw std::runtime_error("fasih_us: empty audio");
     if(!opus){ n_samples=map_size/2; return; }
     opa=(const unsigned char*)pcm; pcm=nullptr;
     if(map_size>=24&&std::memcmp(opa,"FSOP0002",8)==0) opa_version=2;
     else if(map_size<24||std::memcmp(opa,"FSOP0001",8)!=0) throw std::runtime_error("fasih_us: bad audio.opa");
     uint32_t h[4]; std::memcpy(h,opa+8,16);
     if(h[0]!=utts.size()||int(h[1])!=sr) throw std::runtime_error("fasih_us: audio.opa does not match units.bin");
+    if(h[2]==0||h[2]>uint32_t(sr/10)||h[3]>uint32_t(sr)||24+16*uint64_t(h[0])>map_size) throw std::runtime_error("fasih_us: bad audio.opa header");
     opa_frame=h[2]; opa_la=h[3];
     opa_utts.resize(h[0]);
-    for(uint32_t i=0;i<h[0];++i){ std::memcpy(&opa_utts[i].off,opa+24+16*i,8); std::memcpy(&opa_utts[i].frames,opa+32+16*i,4); std::memcpy(&opa_utts[i].samples,opa+36+16*i,4);}
+    for(uint32_t i=0;i<h[0];++i)
+      {
+        std::memcpy(&opa_utts[i].off,opa+24+16*size_t(i),8); std::memcpy(&opa_utts[i].frames,opa+32+16*size_t(i),4); std::memcpy(&opa_utts[i].samples,opa+36+16*size_t(i),4);
+        // 2.2: every recording's packet table inside the file
+        const uint64_t table=(opa_version==2?2:4)*(uint64_t(opa_utts[i].frames)+(opa_version==2?0:1));
+        if(opa_utts[i].off>map_size||table>map_size-opa_utts[i].off) throw std::runtime_error("fasih_us: audio.opa is truncated");
+      }
     for(auto& x: utts) n_samples=std::max<uint64_t>(n_samples,x.first+x.second);
     if(opa_version==2)
       {
@@ -369,6 +431,7 @@ namespace fasih_us
             x.first_off=k; const uint16_t* sz=(const uint16_t*)(opa+x.off); uint32_t o=0;
             for(uint32_t i=0;i<x.frames;++i){ opa_offs[k++]=o; uint16_t z; std::memcpy(&z,sz+i,2); o+=z; }
             opa_offs[k++]=o;
+            if(x.off+2*uint64_t(x.frames)+o>map_size) throw std::runtime_error("fasih_us: audio.opa is truncated");
           }
       }
   }
@@ -415,30 +478,22 @@ namespace fasih_us
 
   void voice::load_mel(const std::string& path)
   {
-#ifdef _WIN32
-    HANDLE fh=CreateFileW(widen(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_RANDOM_ACCESS,nullptr);
-    if(fh==INVALID_HANDLE_VALUE) throw std::runtime_error("fasih_us: cannot open mel.bin");
-    LARGE_INTEGER sz; GetFileSizeEx(fh,&sz);
-    HANDLE mh=CreateFileMappingW(fh,nullptr,PAGE_READONLY,0,0,nullptr);
-    mel_map=mh?(const unsigned char*)MapViewOfFile(mh,FILE_MAP_READ,0,0,0):nullptr;
-    if(!mel_map){ if(mh) CloseHandle(mh); CloseHandle(fh); throw std::runtime_error("fasih_us: cannot map mel.bin"); }
-    mel_fh=fh; mel_mh=mh; mel_size=size_t(sz.QuadPart);
-#else
-    int fd=::open(path.c_str(),O_RDONLY);
-    if(fd<0) throw std::runtime_error("fasih_us: cannot open mel.bin");
-    struct stat st; fstat(fd,&st);
-    void* p=mmap(nullptr,st.st_size,PROT_READ,MAP_SHARED,fd,0); ::close(fd);
-    if(p==MAP_FAILED) throw std::runtime_error("fasih_us: cannot map mel.bin");
-    mel_map=(const unsigned char*)p; mel_size=st.st_size;
-#endif
+    mel_file.open(path);
+    mel_map=mel_file.p; mel_size=mel_file.size;
+    if(!mel_map) throw std::runtime_error("fasih_us: empty mel.bin");
     if(mel_size<28||std::memcmp(mel_map,"FSMEL001",8)!=0) throw std::runtime_error("fasih_us: bad mel.bin");
     uint32_t n,K,hop; float q;
     std::memcpy(&n,mel_map+8,4); std::memcpy(&K,mel_map+12,4); std::memcpy(&q,mel_map+16,4); std::memcpy(&hop,mel_map+20,4);
-    if(n!=utts.size()||hop!=256||K>100) throw std::runtime_error("fasih_us: mel.bin does not match units.bin");
+    if(n!=utts.size()||hop!=256||K==0||K>100||!std::isfinite(q)) throw std::runtime_error("fasih_us: mel.bin does not match units.bin");
+    if(424+16*uint64_t(n)>mel_size) throw std::runtime_error("fasih_us: mel.bin is truncated");
     mel_K=K; mel_q=q;
     mel_sil.resize(100); std::memcpy(mel_sil.data(),mel_map+24,400);
     mel_recs.resize(n);
-    for(uint32_t i=0;i<n;++i){ const unsigned char* r=mel_map+424+16*size_t(i); std::memcpy(&mel_recs[i].off,r,8); std::memcpy(&mel_recs[i].T,r+8,4); std::memcpy(&mel_recs[i].csize,r+12,4); }
+    for(uint32_t i=0;i<n;++i)
+      {
+        const unsigned char* r=mel_map+424+16*size_t(i); std::memcpy(&mel_recs[i].off,r,8); std::memcpy(&mel_recs[i].T,r+8,4); std::memcpy(&mel_recs[i].csize,r+12,4);
+        if(mel_recs[i].off>mel_size||mel_recs[i].csize>mel_size-mel_recs[i].off||mel_recs[i].T>(1u<<22)) throw std::runtime_error("fasih_us: mel.bin is truncated");
+      }
     // orthonormal inverse DCT (DCT-III) of the first K coefficients onto 100 bands
     mel_idct.resize(size_t(K)*100);
     for(uint32_t k=0;k<K;++k)
@@ -522,6 +577,7 @@ namespace fasih_us
     char magic[8]; f.read(magic,8);
     if(std::memcmp(magic,"FSUM0001",8)!=0) throw std::runtime_error("bad models");
     uint32_t nq; f.read((char*)&nq,4);
+    if(!f||nq>(1u<<20)) throw std::runtime_error("bad models");
     questions.resize(nq);
     for(auto& q: questions)
       {
@@ -538,11 +594,21 @@ namespace fasih_us
     for(auto& t: trees)
       {
         uint32_t n; f.read((char*)&n,4); f.read((char*)&t.dim,4);
+        if(!f||n==0||n>(1u<<24)||t.dim==0||t.dim>64) throw std::runtime_error("bad models");
         t.sd.resize(t.dim); f.read((char*)t.sd.data(),4*t.dim);
         t.feat.resize(n); t.thr.resize(n); t.left.resize(n); t.right.resize(n); t.val.resize(size_t(n)*t.dim);
         f.read((char*)t.feat.data(),4*n); f.read((char*)t.thr.data(),4*n);
         f.read((char*)t.left.data(),4*n); f.read((char*)t.right.data(),4*n);
         f.read((char*)t.val.data(),4*size_t(n)*t.dim);
+        if(!f) throw std::runtime_error("truncated models");
+        // 2.2: a tree must be a tree: children after their parent and inside it, questions that exist, finite values
+        for(uint32_t k=0;k<n;++k)
+          {
+            if(t.left[k]>=0&&(uint32_t(t.left[k])<=k||uint32_t(t.left[k])>=n||t.right[k]<0||uint32_t(t.right[k])<=k||uint32_t(t.right[k])>=n||uint32_t(t.feat[k])>=nq))
+              throw std::runtime_error("bad models");
+          }
+        for(float x: t.val) if(!std::isfinite(x)) throw std::runtime_error("bad models");
+        for(float x: t.sd) if(!std::isfinite(x)||x<=0) throw std::runtime_error("bad models");
       }
     if(!f) throw std::runtime_error("truncated models");
   }
@@ -653,6 +719,23 @@ namespace fasih_us
   {
     auto it=phone_ids.find(p);
     return it==phone_ids.end()?-1:it->second;
+  }
+
+  int voice::substitute_phone(int phone,int half) const
+  {
+    if(phone<0||phone>=int(phones.size())||k_prev<0||sim.empty()||!sim_n[k_prev]) return -1;
+    const auto& vals=ctxdefs[k_prev].vals;
+    auto it=vals.find(phones[phone]);
+    if(it==vals.end()) return -1;
+    const int N=sim_n[k_prev]; float best=0.999f; int arg=-1;      // only phones phonesim.txt calls similar
+    for(auto& kv: vals)
+      {
+        int p=phone_id(kv.first);
+        if(p<0||p==phone||kv.second>=N||it->second>=N) continue;
+        float c=sim[k_prev][size_t(it->second)*N+kv.second];
+        if(c<best&&!candidates(p,half,-2).empty()){ best=c; arg=p; }
+      }
+    return arg;
   }
 
   const std::vector<uint32_t>& voice::candidates(int phone,int half,int neighbour) const
@@ -776,27 +859,7 @@ namespace fasih_us
       return d;
     }
 
-    double join_cost(const voice& v,uint32_t a,uint32_t b)
-    {
-      if(b==a+1) return 0;
-      const auto& U=v.units();
-      const unit& x=U[a]; const unit& y=U[b];
-      const weights& w=v.get_weights();
-      double d=0;
-      { double e=(half_to_float(x.jr[0])-half_to_float(y.jl[0]))*w.join_energy; d+=e*e; }
-      for(int i=1;i<v.jdim();++i){ double e=half_to_float(x.jr[i])-half_to_float(y.jl[i]); d+=e*e;}
-      double c=w.join_spec*std::sqrt(d/v.jdim());
-      bool va=x.lf0r>0, vb=y.lf0l>0;
-      if(va&&vb) c+=w.join_f0*std::fabs(x.lf0r-y.lf0l)*10.0;
-      else if(va!=vb) c+=w.join_vuv;
-      c+=(y.half==1)?w.join_base_mid:w.join_base_edge;
-      if(x.utt!=y.utt)
-        {
-          c+=w.join_pace*std::fabs(v.utt_pace[x.utt]-v.utt_pace[y.utt]);
-          if(v.utt_lf0[x.utt]>0&&v.utt_lf0[y.utt]>0) c+=w.join_register*std::fabs(v.utt_lf0[x.utt]-v.utt_lf0[y.utt]);
-        }
-      return c;
-    }
+    // 2.2: join_cost() is gone: nothing called it (the search computes its joins inline, below)
   }
 
   namespace
@@ -872,7 +935,7 @@ namespace fasih_us
         if(i==0&&prev_unit>=0)
           {
             uint32_t q=uint32_t(prev_unit)+1;
-            if(q<U.size()&&U[q].utt==U[prev_unit].utt&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
+            if(contiguous(U,prev_unit,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
               scored.push_back({target_cost(v,t,U[q]),q});
           }
         // continuations of the previous step's candidates keep natural runs available
@@ -880,15 +943,30 @@ namespace fasih_us
           for(uint32_t p: cand[i-1])
             {
               uint32_t q=p+1;
-              if(q<U.size()&&U[q].utt==U[p].utt&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
+              if(contiguous(U,p,q)&&U[q].phone==uint32_t(t.phone)&&U[q].half==t.half&&U[q].quality!=255)
                 scored.push_back({target_cost(v,t,U[q]),q});
             }
         std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
         scored.erase(std::unique(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second==b.second;}),scored.end());
         if(scored.empty())
           {
-            // nothing at all for this phone: fall back to any unit of the same half
-            for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255) scored.push_back({100.0,id});
+            // 2.2: the voice has no recording of this phone. The most similar phone it has is read instead (its context
+            // still counts), and counted; only when it has nothing close is any unit of the same half used, as before
+            int sp=v.substitute_phone(t.phone,t.half);
+            if(sp>=0)
+              {
+                target ts=t; ts.phone=sp;
+                for(uint32_t id: v.candidates(sp,t.half,t.neighbour))
+                  if(U[id].quality!=255&&(exclude_utt<0||int64_t(U[id].utt)!=exclude_utt)) scored.push_back({target_cost(v,ts,U[id],true)+20.0,id});
+                if(scored.size()>size_t(w.max_cands)){ std::partial_sort(scored.begin(),scored.begin()+w.max_cands,scored.end()); scored.resize(w.max_cands); }
+                std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
+                if(!scored.empty()) ++res.substituted;
+              }
+            if(scored.empty())
+              {
+                ++res.unsupported;
+                for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255) scored.push_back({100.0,id});
+              }
           }
         for(auto& s: scored){cand[i].push_back(s.second); cost[i].push_back(s.first*w.target);}
         back[i].assign(cand[i].size(),-1);
@@ -924,7 +1002,7 @@ namespace fasih_us
         for(size_t b=0;b<cand[0].size();++b)
           {
             double j=0;
-            if(cand[0][b]!=uint32_t(prev_unit)+1)
+            if(!contiguous(U,prev_unit,cand[0][b]))
               {
                 float d=0;
                 for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
@@ -959,7 +1037,7 @@ namespace fasih_us
                     double ca=cost[prev][a];
                     if(ca>=best) break;
                     double j;
-                    if(cand[i][b]==cand[prev][a]+1) j=0;
+                    if(contiguous(U,cand[prev][a],cand[i][b])) j=0;
                     else
                       {
                         const float* xr=&P.r[a*jd];
@@ -1099,7 +1177,6 @@ namespace fasih_us
     }
   }
 
-  std::vector<size_t>* debug_joins=nullptr;
 
   namespace
   {
@@ -1208,7 +1285,7 @@ namespace fasih_us
       }
   }
 
-  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins)
+  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins,seam sm)
   {
     const auto& U=v.units();
     const int sr=v.sample_rate();
@@ -1223,13 +1300,13 @@ namespace fasih_us
     std::vector<piece> segs;
     std::vector<size_t> mid_joins;
     std::vector<uint32_t> first_u,last_u;
-    double pending_pause=0; bool pause_flag=true;
+    double pending_pause=0; bool pause_flag=!sm.open_start;
     for(size_t i=0;i<sel.units.size();++i)
       {
         int64_t id=sel.units[i];
         if(id<0){pending_pause+=sel.pause_ms[i]; pause_flag=true; continue;}
         const unit& x=U[id];
-        if(!segs.empty()&&!pause_flag&&i>0&&sel.units[i-1]==id-1)
+        if(!segs.empty()&&!pause_flag&&i>0&&contiguous(U,sel.units[i-1],id))
           {segs.back().b=x.end; segs.back().f0b=x.lf0r>0?std::exp(x.lf0r):0; last_u.back()=id; continue;}
         piece p; p.a=x.start; p.b=x.end; p.utt=x.utt; p.after_pause=pause_flag; p.pause=pending_pause;
         p.f0a=x.lf0l>0?std::exp(x.lf0l):0; p.f0b=x.lf0r>0?std::exp(x.lf0r):0; p.A=0;
@@ -1241,6 +1318,11 @@ namespace fasih_us
     // which joins are inside a phone (next piece starts with a right half)
     std::vector<char> mid(n,0), joined(n,0);
     for(size_t i=1;i<n;++i){ joined[i]=!segs[i].after_pause; mid[i]=joined[i]&&U[first_u[i]].half==1; }
+    // 2.2: a piece that carries straight on from the previous streamed piece starts as written (no onset fade), and one
+    // the next piece carries on from ends as written (no release, no fade), so a cut the listener did not pause at is
+    // not heard
+    const bool cont_start=sm.open_start&&n>0&&!segs[0].after_pause;
+    const bool cont_end=sm.open_end&&n>0&&tail_pause<=0;
     // pitch meeting points
     for(size_t i=1;i<n;++i)
       {
@@ -1316,7 +1398,9 @@ namespace fasih_us
         bool jn=(i+1<n)&&joined[i+1];
         int64_t begin=joined[i]?int64_t(s.a)+k[i]+h[i]:int64_t(s.a);
         int64_t end=jn?int64_t(s.b)-h[i+1]:int64_t(s.b);
-        if(!joined[i])
+        if(i==0&&cont_start)
+          for(int64_t p=begin;p<end;++p) out.push_back(s.at(uint64_t(p)));
+        else if(!joined[i])
           {
             // phrase start: pause, then the recording's own onset when it had a pause there
             int64_t ext=0;
@@ -1339,14 +1423,17 @@ namespace fasih_us
             const piece& q=segs[i+1];
             int hh=h[i+1];
             int64_t r0=int64_t(s.b)-hh, q0=int64_t(q.a)+k[i+1]-hh;
-            if(debug_joins) debug_joins->push_back(out.size()+hh);
             if(joins) joins->push_back(out.size()+hh);
-            if(hh>=H_MID) mid_joins.push_back(out.size()+hh);   // a join inside a phone
+            if(mid[i+1]) mid_joins.push_back(out.size()+hh);   // a join inside a phone (2.2: as classified, not guessed from the fade length)
             for(int j=0;j<2*hh;++j)
               {
                 double w=0.5-0.5*std::cos(PI*(j+0.5)/(2*hh));
                 out.push_back(float(s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w));
               }
+          }
+        else if(i+1==n&&cont_end)
+          {
+            // the next streamed piece carries straight on from here: nothing to fade
           }
         else
           {
@@ -1362,7 +1449,7 @@ namespace fasih_us
             if(f<1) f=1;
             int64_t a=int64_t(s.b)-(ext?0:f);
             if(ext==0)
-              { // no release available: fade the last 2.5 ms already written
+              { // no release available: fade the last (up to 10 ms) already written
                 size_t m=std::min<size_t>(out.size(),size_t(f));
                 for(size_t j=0;j<m;++j){ double g=0.5+0.5*std::cos(PI*double(j+1)/m); out[out.size()-m+j]*=float(g);} }
             else
@@ -1400,7 +1487,7 @@ namespace fasih_us
       {
         int64_t id=sel.units[i];
         if(id<0){ pending+=sel.pause_ms[i]; pflag=true; continue; }
-        if(!runs.empty()&&!pflag&&i>0&&sel.units[i-1]==id-1){ runs.back().last=id; continue; }
+        if(!runs.empty()&&!pflag&&i>0&&contiguous(U,sel.units[i-1],id)){ runs.back().last=id; continue; }
         runs.push_back({id,id,pflag,pending}); pending=0; pflag=false;
       }
     const std::vector<float>& sil=v.mel_silence();

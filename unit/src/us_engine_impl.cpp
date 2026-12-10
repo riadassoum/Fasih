@@ -3,6 +3,7 @@
 /* Fasih unit-selection backend for RHVoice.
    Copyright (C) 2026 Riad Assoum.  GPL-2.0-or-later, like RHVoice. */
 #include <cmath>
+#include <stdexcept>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -31,7 +32,24 @@ namespace RHVoice
     std::mutex cache_mutex;
     std::map<std::string,std::weak_ptr<const fasih_us::voice>> cache;
 
-    bool exists(const std::string& p){ struct stat st; return stat(p.c_str(),&st)==0; }
+    // 2.2: UTF-16 on Windows (a user name in Arabic), as the core opens its files
+    bool exists(const std::string& p)
+    {
+#ifdef _WIN32
+      int n=MultiByteToWideChar(CP_UTF8,0,p.c_str(),-1,nullptr,0);
+      std::wstring w(n>0?n:1,0); if(n>0) MultiByteToWideChar(CP_UTF8,0,p.c_str(),-1,&w[0],n);
+      return GetFileAttributesW(w.c_str())!=INVALID_FILE_ATTRIBUTES;
+#else
+      struct stat st; return stat(p.c_str(),&st)==0;
+#endif
+    }
+
+    // 2.2: Sonic owned, so a stop or an exception never leaks the stream
+    struct sonic_owner
+    {
+      sonicStream s{nullptr};
+      ~sonic_owner(){ if(s) sonicDestroyStream(s); }
+    };
 
     // the vocoder folder: FASIH_VOCODER_DIR (tests), else the fasihVocoder add-on installed with the first
     // premium voice (addons/fasihVocoder/vocoder), else a "vocoder" folder inside Fasih itself.
@@ -108,6 +126,10 @@ namespace RHVoice
         if(!dir.empty()&&exists(dir+"/vocos_core.onnx")&&!ort.empty()&&exists(ort))
           { try { voc=fasih_us::vocoder::shared(ort,dir); } catch(...) { voc.reset(); } }
       }
+    // 2.2: a spectrum voice with no recordings of its own cannot speak without the vocoder: it is refused here (the
+    // driver says so) instead of speaking silence; one that also has its recordings speaks from them
+    if(db->has_mel()&&!db->has_audio()&&!voc)
+      throw std::runtime_error("fasih_us: this voice needs Fasih's vocoder, which is not installed");
   }
 
   void us_engine_impl::do_reset()
@@ -161,10 +183,12 @@ namespace RHVoice
     const double speed=((rate>0)?rate:1.0)*(db->get_weights().rate>0?db->get_weights().rate:1.0);
     const double pitch=std::exp(pitch_shift);
     const bool mod=std::fabs(speed-1.0)>1e-3||std::fabs(pitch-1.0)>1e-3;
-    sonicStream sn=nullptr;
+    sonic_owner sonic;
+    sonicStream& sn=sonic.s;
     if(mod)
       {
         sn=sonicCreateStream(db->sample_rate(),1);
+        if(!sn) throw std::runtime_error("fasih_us: cannot change the speed");
         sonicSetSpeed(sn,float(speed)); sonicSetPitch(sn,float(pitch)); sonicSetQuality(sn,1);
       }
     std::vector<float> rd(4096);
@@ -184,8 +208,9 @@ namespace RHVoice
     };
     auto pass=[&](const float* x,std::size_t n,bool flush)->bool{
       if(!sn) return emit(x,n);
-      if(n) sonicWriteFloatToStream(sn,const_cast<float*>(x),int(n));
-      if(flush) sonicFlushStream(sn);
+      if(output->is_stopped()) return false;            // 2.2: a stop is noticed before the next stage, not only at output
+      if(n&&!sonicWriteFloatToStream(sn,const_cast<float*>(x),int(n))) return false;
+      if(flush&&!sonicFlushStream(sn)) return false;
       int got;
       while((got=sonicReadFloatFromStream(sn,rd.data(),int(rd.size())))>0)
         if(!emit(rd.data(),got)) return false;
@@ -221,6 +246,10 @@ namespace RHVoice
         }
         cuts.push_back(c1);
         int64_t spoken=-1;
+        // 2.2: the last few milliseconds of a streamed piece wait until the next piece is chosen: when it carries straight
+        // on from it (the same recording), both are played as written; otherwise the held part is faded as before
+        std::vector<float> held;
+        const std::size_t HOLD=db->sample_rate()/100;
         std::vector<float> spoken_audio;   // context for the vocoder across streamed pieces
         std::vector<float> spoken_mel;     // the same for spectrum voices
         for(std::size_t ci=0;ok&&ci+1<cuts.size();++ci)
@@ -232,9 +261,14 @@ namespace RHVoice
             fasih_us::select_result sel=fasih_us::select_units(*db,sub,-1,spoken);
             auto tp1=std::chrono::steady_clock::now();
             sel.units.resize(a1-a0); sel.pause_ms.resize(a1-a0);
+            int64_t first_new=-1; for(auto id: sel.units) if(id>=0){ first_new=id; break; }
+            const bool carries_on=ci>0&&!held.empty()&&fasih_us::contiguous(db->units(),spoken,first_new)&&sel.units.size()&&sel.units[0]>=0;
             for(auto id: sel.units) if(id>=0) spoken=id;
+            const bool more=ci+2<cuts.size();
             std::vector<float> out; std::vector<size_t> jn;
-            if(db->has_mel())
+            // spectrum frames only with the vocoder; a voice that also has its recordings uses them otherwise (2.2)
+            const bool use_mel=db->has_mel()&&(voc||!db->has_audio());
+            if(use_mel)
               {
                 // spectrum voice: the units' mel frames, made audible by the vocoder (always on for these voices)
                 std::vector<float> frames;
@@ -245,10 +279,13 @@ namespace RHVoice
                 if(spoken_mel.size()>2400) spoken_mel.erase(spoken_mel.begin(),spoken_mel.end()-2400);
               }
             else
-            fasih_us::concatenate(*db,sel,out,1.0,&jn);
+              {
+                fasih_us::seam sm; sm.open_start=carries_on; sm.open_end=more;
+                fasih_us::concatenate(*db,sel,out,1.0,&jn,sm);
+              }
             if(std::getenv("FASIH_PROFILE")){ auto tp2=std::chrono::steady_clock::now(); std::fprintf(stderr,"piece %zu units: select %.1f ms, join %.1f ms\n",a1-a0,std::chrono::duration<double,std::milli>(tp1-tp0).count(),std::chrono::duration<double,std::milli>(tp2-tp1).count()); }
             // neural smoothing (can be switched off without restarting: a file named "off" in the vocoder folder)
-            if(!db->has_mel()&&voc&&!vocoder_off())
+            if(!use_mel&&voc&&!vocoder_off())
               {
                 std::vector<float> y;
                 try { voc->process(out,jn,spoken_audio,y,db->get_weights().vocoder>=2||(std::getenv("FASIH_VOCODER_JOINS")&&std::string(std::getenv("FASIH_VOCODER_JOINS"))=="1")); out.swap(y); } catch(...) {}
@@ -272,10 +309,22 @@ namespace RHVoice
                 pos+=len[k]*scale;
               }
             out_pos+=out.size();
+            if(!use_mel)
+              {
+                if(!held.empty()&&!carries_on)
+                  {
+                    // the next piece does not carry on: the held end gets the fade the piece would have had
+                    const std::size_t m=held.size();
+                    for(std::size_t j=0;j<m;++j) held[j]*=float(0.5+0.5*std::cos(3.14159265358979323846*double(j+1)/m));
+                  }
+                std::vector<float> both; both.swap(held);
+                both.insert(both.end(),out.begin(),out.end());
+                out.swap(both);
+                if(more&&out.size()>HOLD){ held.assign(out.end()-HOLD,out.end()); out.resize(out.size()-HOLD); }
+              }
             ok=pass(out.data(),out.size(),a1>=T.size());
           }
         c0=c1;
       }
-    if(sn) sonicDestroyStream(sn);
   }
 }

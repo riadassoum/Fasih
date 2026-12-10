@@ -17,6 +17,8 @@ assert d[:8] == b"FSUV0003", "run compact_voice.py first"
 nu, nutt, jd, nc, sr = struct.unpack_from("<IIIII", d, 8)
 rec = 16 + nc + 2 * (jd + 1); h = 28 + 4 * jd + 20 * nutt + (nu + 7) // 8
 assert len(uses) == nu, "usage file does not match this voice"
+# 2.2: an empty report would remove every unit: refused
+assert uses.sum() > 0, "the usage counts are all zero (did fasih-us-usage run?)"
 raw = np.frombuffer(bytes(d[h:h + nu * rec]), np.uint8).reshape(nu, rec)
 utt = raw[:, 4:8].copy().view("<u4").ravel()
 keep = uses > 0

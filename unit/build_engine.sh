@@ -39,7 +39,7 @@ cd "$RH"
 # 2.2: the patches are applied again whenever one of them (or the world sources) changed since the last build, on a clean
 # tree at the base commit, and a patch that does not apply stops the build. The unit sources are copied on every run, so
 # an edited source is always the one built. Order matters: each patch is made against the ones before it.
-PATCHES="rhvoice-world-vocoder.patch rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch"
+PATCHES="rhvoice-portability.patch rhvoice-world-vocoder.patch rhvoice-language-features.patch rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch"
 STAMP=$( (cd "$REPO/engine" && cat RHVOICE_BASE_COMMIT $PATCHES && find world -type f | sort | xargs cat) | sha256sum | cut -d' ' -f1)
 NEWPATCH=""
 if [ "$(cat .fasih-patches 2>/dev/null)" != "$STAMP" ]; then

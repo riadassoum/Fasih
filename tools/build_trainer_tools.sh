@@ -17,5 +17,5 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 "$Z/zcc" -O2 -c -o "$T/miniz.o" src/miniz/miniz.c
 "$Z/zc++" -O2 -std=c++17 -I"$O/include" -o "$OUT/fasih-us-encode.exe" src/us_encode.cpp "$O/bwin/libopus.a"
 "$Z/zc++" -O2 -std=c++17 -DFASIH_US_OPUS -Isrc -I"$O/include" -o "$OUT/fasih-us-usage.exe" src/us_usage.cpp src/us_core.cpp src/us_vocoder.cpp "$T/miniz.o" "$O/bwin/libopus.a"
-rm -f "$OUT"/*.pdb
+rm -f "$OUT"/*.pdb "$OUT"/*.lib
 ls -la "$OUT"

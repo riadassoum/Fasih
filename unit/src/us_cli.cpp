@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-namespace fasih_us{extern std::vector<size_t>* debug_joins;}
 
 static void write_wav(const std::string& path,const std::vector<float>& x,int sr)
 {
@@ -46,7 +45,7 @@ int main(int argc,char** argv)
     int n=0,runs=0; int64_t prev=-2;
     for(auto id: sel.units){ if(id<0){prev=-2;continue;} ++n; if(id!=prev+1) ++runs; prev=id; }
     std::cerr<<"halves "<<n<<" runs "<<runs<<" avg run "<<(runs?double(n)/runs:0)<<" cost "<<sel.cost<<"\n";
-    std::vector<size_t> J; fasih_us::debug_joins=&J;
+    std::vector<size_t> J;
     std::vector<size_t> jn;
     if(v.has_mel())
       {
@@ -58,6 +57,7 @@ int main(int argc,char** argv)
       }
     else
     fasih_us::concatenate(v,sel,out,1.0,&jn);
+    J=jn;
     if(!v.has_mel())
     if(getenv("FASIH_VOCODER_DIR"))
       {

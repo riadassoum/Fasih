@@ -72,9 +72,16 @@ static HMODULE g_module = nullptr;
 
 // ---------- small helpers ----------
 
-static std::wstring reg_value(const wchar_t* name) {
-	HKEY roots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
-	for (HKEY root : roots) {
+// 2.2: Python and Host are read from HKLM only (written with administrator rights, pointing at the administrator-owned
+// copy of the host); a user's own values could make a program running as administrator run a user's files. Config
+// (NVDA's configuration folder, data only) is the user's.
+static std::wstring reg_value(const wchar_t* name, bool machine_only = false) {
+	HKEY all[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+	HKEY machine[] = {HKEY_LOCAL_MACHINE};
+	HKEY* roots = machine_only ? machine : all;
+	int nroots = machine_only ? 1 : 2;
+	for (int ri = 0; ri < nroots; ri++) {
+		HKEY root = roots[ri];
 		wchar_t buf[2048];
 		DWORD size = sizeof(buf);
 		// 2.2: the 64-bit view opened explicitly (a 32-bit program reads the same settings), so no Windows 8 SDK flag is needed
@@ -131,7 +138,7 @@ public:
 	bool ensure() {
 		if (proc_ && WaitForSingleObject(proc_, 0) == WAIT_TIMEOUT) return true;
 		stop();
-		std::wstring python = reg_value(L"Python"), host = reg_value(L"Host"), config = reg_value(L"Config");
+		std::wstring python = reg_value(L"Python", true), host = reg_value(L"Host", true), config = reg_value(L"Config");
 		if (python.empty() || host.empty()) { log_line("not set up: run Tools > Fasih > Fasih in other programs in NVDA"); return false; }
 		// 2.2: only the three handles the host needs are passed to it (not every inheritable handle of the program), and its
 		// environment is a copy of the program's with FASIH_NVDA_CONFIG added: the program's own environment is not changed

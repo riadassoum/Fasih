@@ -14,7 +14,7 @@ V="$R/voice/$NAME"; WK="$R/work"
 [ -e "$V/units.bin.unpruned" ] || cp "$V/units.bin" "$V/units.bin.unpruned"
 [ -e "$V/audio.opa.unpruned" ] || cp "$V/audio.opa" "$V/audio.opa.unpruned"
 cp "$V/units.bin.unpruned" "$V/units.bin"; cp "$V/audio.opa.unpruned" "$V/audio.opa"
-T=$(mktemp -d)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 python3 - "$WK" "$R/corpus/text.tsv" "$T/list" <<'E'
 import os, sys
 wk, tsv, out = sys.argv[1:4]
@@ -29,11 +29,14 @@ print(len(ids), "sentences")
 E
 split -n l/"$W" "$T/list" "$T/part_"
 echo "choosing units for every sentence (this takes a while)"
-pids=(); for p in "$T"/part_*; do "$HERE/bin/fasih-us-usage" "$V" "$p" "$p.used" "$p.u32" 2>/dev/null & pids+=($!); done
-wait "${pids[@]}"
+pids=(); for p in "$T"/part_*; do "$HERE/bin/fasih-us-usage" "$V" "$p" "$p.used" "$p.u32" 2>"$p.err" & pids+=($!); done
+# 2.2: every worker is checked (one wait for all hid a failed one), and each must have written its counts
+for i in "${!pids[@]}"; do wait "${pids[$i]}" || { echo "fasih-us-usage failed:"; cat "$T"/part_*.err | tail -5; exit 1; }; done
+for p in "$T"/part_*; do case "$p" in *.used|*.u32|*.err) continue;; esac; [ -s "$p.u32" ] || { echo "no counts from $p"; exit 1; }; done
 python3 - "$T" <<'E'
 import sys, glob, numpy as np
 parts = sorted(glob.glob(sys.argv[1] + "/part_*.u32"))
+assert parts, "no usage counts"
 np.sum([np.fromfile(p, "<u4").astype(np.uint64) for p in parts], 0).astype("<u4").tofile(sys.argv[1] + "/uses.u32")
 E
 python3 "$HERE/prune_voice.py" "$V" "$T/uses.u32" | tail -n 2

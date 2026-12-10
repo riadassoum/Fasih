@@ -1,6 +1,8 @@
+diff --git a/src/core/hts_engine_impl.cpp b/src/core/hts_engine_impl.cpp
+index 533a685..478f652 100644
 --- a/src/core/hts_engine_impl.cpp
 +++ b/src/core/hts_engine_impl.cpp
-@@ -76,6 +76,10 @@
+@@ -76,6 +76,10 @@ namespace RHVoice
      cfg2.load(path::join(data_path,"voice.params"));
      if(int_key.is_set())
        pitch_editor.set_key(int_key);
@@ -11,29 +13,11 @@
    }
  
    hts_engine_impl::pointer hts_engine_impl::create(quality_t q) const
---- a/src/include/core/pitch.hpp
-+++ b/src/include/core/pitch.hpp
-@@ -235,6 +235,9 @@
-     void init(const hts_input*);
- 
-     void set_key(double k);
-+    // Fasih: a voice without a key: the key is taken from each utterance's own pitch
-+    void set_auto_key() { set_key(200); auto_key=true; }
-+    bool has_auto_key() const { return auto_key; }
- 
-     bool has_work() const
-     {
-@@ -323,6 +326,7 @@
-     point_t prev_point;
-     label_sequence::const_iterator lab;
-     double key;
-+    bool auto_key=false;
-     double bottom_pitch;
-     double top_pitch;
-     double extra_bottom_pitch;
+diff --git a/src/core/hts_vocoder_wrapper.cpp b/src/core/hts_vocoder_wrapper.cpp
+index 2a56abb..eef991a 100644
 --- a/src/core/hts_vocoder_wrapper.cpp
 +++ b/src/core/hts_vocoder_wrapper.cpp
-@@ -84,6 +84,17 @@
+@@ -84,6 +84,17 @@ namespace RHVoice
            ++l;
        }
      const auto m=i+n;
@@ -45,9 +29,31 @@
 +        for(std::size_t j=0; j<total; ++j)
 +          if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
 +            { sum+=HTS_PStreamSet_get_parameter(pss, 1, ll, 0); ++ll; ++cnt; }
-+        if(cnt>0)
-+          pitch_editor->set_key(std::exp(sum/cnt));
++        // an utterance with no voiced frame gets the default key, never the previous utterance's
++        pitch_editor->set_key(cnt>0?std::exp(sum/cnt):200.0);
 +      }
      ms_filter();
      static FILE* dump=std::getenv("RHVOICE_DUMP_MGC")?std::fopen(std::getenv("RHVOICE_DUMP_MGC"), "ab"):nullptr;
      for(auto j=i; j<m; ++j)
+diff --git a/src/include/core/pitch.hpp b/src/include/core/pitch.hpp
+index d43dc25..ff9c54c 100644
+--- a/src/include/core/pitch.hpp
++++ b/src/include/core/pitch.hpp
+@@ -235,6 +235,9 @@ namespace pitch
+     void init(const hts_input*);
+ 
+     void set_key(double k);
++    // Fasih: a voice without a key: the key is taken from each utterance's own pitch
++    void set_auto_key() { set_key(200); auto_key=true; }
++    bool has_auto_key() const { return auto_key; }
+ 
+     bool has_work() const
+     {
+@@ -323,6 +326,7 @@ namespace pitch
+     point_t prev_point;
+     label_sequence::const_iterator lab;
+     double key;
++    bool auto_key=false;
+     double bottom_pitch;
+     double top_pitch;
+     double extra_bottom_pitch;

@@ -12,7 +12,7 @@ index f5fadd2..e5c8114 100644
  set(package_name "RHVoice_core")
  
 diff --git a/src/core/hts_vocoder_wrapper.cpp b/src/core/hts_vocoder_wrapper.cpp
-index eeadbe7..2a09be6 100644
+index eeadbe7..2a56abb 100644
 --- a/src/core/hts_vocoder_wrapper.cpp
 +++ b/src/core/hts_vocoder_wrapper.cpp
 @@ -18,14 +18,23 @@
@@ -84,7 +84,7 @@ index eeadbe7..2a09be6 100644
          f.lf0=HTS_NODATA;
          if(HTS_PStreamSet_get_msd_flag(pss, 1, j) == TRUE)
            {
-@@ -105,10 +130,130 @@ namespace RHVoice
+@@ -105,10 +130,139 @@ namespace RHVoice
      do_synth();
    }
  
@@ -94,13 +94,22 @@ index eeadbe7..2a09be6 100644
 +    if(!in)
 +      return;
 +    std::size_t d=0, k=0;
-+    if(!(in>>d>>k>>ms_frame_rate) || d==0 || k<2)
-+      return;
++    // Fasih: a table that cannot be right (sizes, a frame rate that is not a positive finite number, a gain that is
++    // not finite) is left out with a message, rather than applied in part
++    if(!(in>>d>>k>>ms_frame_rate) || d==0 || d>64 || k<2 || k>4096 || !std::isfinite(ms_frame_rate) || ms_frame_rate<=0)
++      {
++        std::fprintf(stderr, "RHVoice: %s ignored (bad header)\n", path.c_str());
++        ms_frame_rate=0;
++        return;
++      }
 +    std::vector<std::vector<double>> g(d, std::vector<double>(k, 1.0));
 +    for(auto& row: g)
 +      for(auto& v: row)
-+        if(!(in>>v))
-+          return;
++        if(!(in>>v) || !std::isfinite(v) || v<0 || v>100)
++          {
++            std::fprintf(stderr, "RHVoice: %s ignored (bad values)\n", path.c_str());
++            return;
++          }
 +    ms_step=(ms_frame_rate/2.0)/static_cast<double>(k-1);
 +    ms_gain.swap(g);
 +  }
@@ -215,7 +224,7 @@ index eeadbe7..2a09be6 100644
    }
  
    void hts_vocoder_wrapper::do_synth()
-@@ -128,6 +273,12 @@ namespace RHVoice
+@@ -128,6 +282,12 @@ namespace RHVoice
            }
          if(f.voiced)
            lf0+=pitch_shift;
@@ -228,7 +237,7 @@ index eeadbe7..2a09be6 100644
          HTS_Vocoder_synthesize(vocoder.get(),
                                 nspec - 1,
                                 lf0,
-@@ -142,4 +293,179 @@ namespace RHVoice
+@@ -142,4 +302,191 @@ namespace RHVoice
          fq.pop();
        }
    }
@@ -361,33 +370,45 @@ index eeadbe7..2a09be6 100644
 +      }
 +    wf->spp[0]=wf->sp.data();
 +    wf->app[0]=wf->ap.data();
-+    while(AddParameters(wf->f0, 1, wf->spp, wf->app, s)==0)
++    // Fasih: when the ring is full, every block WORLD makes to free room is written (the first one was lost), the
++    // frame is offered again, and it is kept (its buffers owned until WORLD releases them) only once accepted
++    bool accepted=false;
++    for(int tries=0; tries<64 && !engine->condition.stop; ++tries)
 +      {
-+        if(Synthesis2(s)==0)
-+          {
-+            if(IsLocked(s)) RefreshSynthesizer(s);
-+            break;
-+          }
++        if(AddParameters(wf->f0, 1, wf->spp, wf->app, s)!=0)
++          { accepted=true; break; }
++        if(Synthesis2(s)!=0)
++          world_write_block();
++        else if(IsLocked(s))
++          RefreshSynthesizer(s);
 +        world_drain();
 +      }
++    if(!accepted)
++      return;
 +    wf->pointer=s->head_pointer;
 +    world_frames.push_back(std::move(wf));
 +    world_drain();
 +  }
 +
-+  void hts_vocoder_wrapper::world_drain()
++  void hts_vocoder_wrapper::world_write_block()
 +  {
 +    auto* s=static_cast<WorldSynthesizer*>(ws);
 +    const double vol=engine->condition.volume;
++    for(int i=0; i<s->buffer_size; ++i)
++      {
++        double x=s->buffer[i]*vol;
++        if(x>32767) x=32767;
++        if(x<-32768) x=-32768;
++        HTS_Audio_write(&engine->audio, static_cast<short>(x));
++      }
++  }
++
++  void hts_vocoder_wrapper::world_drain()
++  {
++    auto* s=static_cast<WorldSynthesizer*>(ws);
 +    while(Synthesis2(s)!=0)
 +      {
-+        for(int i=0; i<s->buffer_size; ++i)
-+          {
-+            double x=s->buffer[i]*vol;
-+            if(x>32767) x=32767;
-+            if(x<-32768) x=-32768;
-+            HTS_Audio_write(&engine->audio, static_cast<short>(x));
-+          }
++        world_write_block();
 +        if(engine->condition.stop)
 +          return;
 +      }
@@ -408,23 +429,6 @@ index eeadbe7..2a09be6 100644
 +      world_frame(z, 0.0);
 +  }
  }
-diff --git a/src/core/language.cpp b/src/core/language.cpp
-index 35e0b51..dcdfdcf 100644
---- a/src/core/language.cpp
-+++ b/src/core/language.cpp
-@@ -738,6 +738,12 @@ cfg.register_setting(lcfg.tok_sent);
-     auto& labeller=get_hts_labeller();
-     for(const auto& flag: lcfg.ph_flags.get())
-       labeller.define_ph_flag_feature(flag);
-+    // every phoneme property can also be asked about as ext_<property> in a data-only language's labels
-+    {
-+      const phoneme_feature_set& phfs=get_phoneme_set().get_feature_set();
-+      for(phoneme_feature_set::const_iterator it(phfs.begin());it!=phfs.end();++it)
-+        labeller.define_extra_phonetic_feature(*it);
-+    }
-   }
- 
-   void language::register_default_features()
 diff --git a/src/core/str_hts_engine_impl.cpp b/src/core/str_hts_engine_impl.cpp
 index 3240baa..1ba7426 100644
 --- a/src/core/str_hts_engine_impl.cpp
@@ -439,7 +443,7 @@ index 3240baa..1ba7426 100644
        {
          HTS_Engine_refresh(engine.get());
 diff --git a/src/include/core/hts_vocoder_wrapper.hpp b/src/include/core/hts_vocoder_wrapper.hpp
-index ec29cb4..3b85c04 100644
+index ec29cb4..002c2b4 100644
 --- a/src/include/core/hts_vocoder_wrapper.hpp
 +++ b/src/include/core/hts_vocoder_wrapper.hpp
 @@ -19,6 +19,7 @@
@@ -459,7 +463,7 @@ index ec29cb4..3b85c04 100644
      void clear();
      void synth(std::size_t i, std::size_t n);
      void finish();
-@@ -56,6 +57,37 @@ namespace RHVoice
+@@ -56,6 +57,38 @@ namespace RHVoice
      std::size_t count{0};
      std::queue<frame_t> fq;
      double pitch_shift{0};
@@ -486,6 +490,7 @@ index ec29cb4..3b85c04 100644
 +    void world_init();
 +    void world_frame(const frame_t& f, double lf0);
 +    void world_drain();
++    void world_write_block();
 +    void world_flush();
 +    void world_clear();
 +    bool world{false};
@@ -497,29 +502,3 @@ index ec29cb4..3b85c04 100644
    };
  }
  #endif
-diff --git a/src/third-party/tclap/tclap/MultiArg.h b/src/third-party/tclap/tclap/MultiArg.h
-index 34bb2d7..c612a25 100644
---- a/src/third-party/tclap/tclap/MultiArg.h
-+++ b/src/third-party/tclap/tclap/MultiArg.h
-@@ -225,7 +225,7 @@ private:
- 	/**
- 	 * Prevent accidental copying
- 	 */
--	MultiArg<T>(const MultiArg<T>& rhs);
-+	MultiArg(const MultiArg<T>& rhs);
- 	MultiArg<T>& operator=(const MultiArg<T>& rhs);
- 
- };
-diff --git a/src/third-party/tclap/tclap/ValueArg.h b/src/third-party/tclap/tclap/ValueArg.h
-index 7ac2952..e4c120d 100644
---- a/src/third-party/tclap/tclap/ValueArg.h
-+++ b/src/third-party/tclap/tclap/ValueArg.h
-@@ -240,7 +240,7 @@ private:
-        /**
-         * Prevent accidental copying
-         */
--       ValueArg<T>(const ValueArg<T>& rhs);
-+       ValueArg(const ValueArg<T>& rhs);
-        ValueArg<T>& operator=(const ValueArg<T>& rhs);
- };
- 

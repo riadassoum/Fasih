@@ -1,0 +1,17 @@
+diff --git a/src/core/language.cpp b/src/core/language.cpp
+index 35e0b51..dcdfdcf 100644
+--- a/src/core/language.cpp
++++ b/src/core/language.cpp
+@@ -738,6 +738,12 @@ cfg.register_setting(lcfg.tok_sent);
+     auto& labeller=get_hts_labeller();
+     for(const auto& flag: lcfg.ph_flags.get())
+       labeller.define_ph_flag_feature(flag);
++    // every phoneme property can also be asked about as ext_<property> in a data-only language's labels
++    {
++      const phoneme_feature_set& phfs=get_phoneme_set().get_feature_set();
++      for(phoneme_feature_set::const_iterator it(phfs.begin());it!=phfs.end();++it)
++        labeller.define_extra_phonetic_feature(*it);
++    }
+   }
+ 
+   void language::register_default_features()

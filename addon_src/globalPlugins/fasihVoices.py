@@ -1798,7 +1798,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			try:
 				mod.get_python(report, lambda: state["cancel"])
 				wx.CallAfter(progress.Update, 99, _("Waiting for administrator permission..."))
-				if (not mod.machine_ready() or not mod.dlls_current()) and not mod.run_elevated(True):
+				if (not mod.machine_ready() or not mod.machine_current()) and not mod.run_elevated(True):
 					raise RuntimeError(_("Windows did not give the permission, or registering failed."))
 				wx.CallAfter(progress.Update, 99, _("Checking that Fasih speaks..."))
 				mod.write_settings(True)

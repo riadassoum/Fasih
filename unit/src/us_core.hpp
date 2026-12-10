@@ -16,6 +16,31 @@ namespace fasih_us
   constexpr int NC_MAX=24;
   float half_to_float(uint16_t h);
 
+  // 2.2: a read-only memory mapping that owns its handles: released when the voice goes away, and also when its
+  // constructor fails half way (a member is destroyed then, while the voice's own destructor is not called)
+  struct mapped_file
+  {
+    const unsigned char* p{nullptr};
+    size_t size{0};
+    void* fh{nullptr};
+    void* mh{nullptr};
+    mapped_file()=default;
+    mapped_file(const mapped_file&)=delete;
+    mapped_file& operator=(const mapped_file&)=delete;
+    void open(const std::string& path);
+    void release();
+    ~mapped_file(){release();}
+  };
+
+  // 2.2: one test for "b plays straight on from a" (same recording, b starts where a ends), used by the search, the
+  // streaming join and both renderers
+  struct unit;
+  bool contiguous(const std::vector<unit>& U,int64_t a,int64_t b);
+
+  // 2.2: how a streamed piece meets its neighbours: open_start, it carries straight on from the previous piece (no
+  // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
+  struct seam {bool open_start{false}, open_end{false};};
+
   struct unit
   {
     uint16_t phone;
@@ -85,6 +110,9 @@ namespace fasih_us
     bool has_marks() const {return !mark_off.empty();}
     // spectrum voices (mel.bin): recordings stored as 100-band log-mel frames for the vocoder
     bool has_mel() const {return mel_map!=nullptr;}
+    bool has_audio() const {return pcm!=nullptr||opa!=nullptr;}
+    // 2.2: an installed phone this voice has no recording of: the most similar phone it has (phonesim.txt), or -1
+    int substitute_phone(int phone,int half) const;
     // frames [f0,f1) of recording utt into out (100 floats per frame); frames outside the recording repeat its edges
     void read_mel(uint32_t utt,int64_t f0,int64_t f1,float* out) const;
     const std::vector<float>& mel_silence() const {return mel_sil;}
@@ -103,7 +131,8 @@ namespace fasih_us
     void load_models(const std::string& path);
     void load_phonesim(const std::string& path);
     void load_mel(const std::string& path);
-    const unsigned char* mel_map{nullptr}; size_t mel_size{0}; void* mel_fh{nullptr}; void* mel_mh{nullptr};
+    mapped_file mel_file;
+    const unsigned char* mel_map{nullptr}; size_t mel_size{0};
     uint32_t mel_K{0}; float mel_q{0}; std::vector<float> mel_sil, mel_idct;
     struct mel_rec{uint64_t off; uint32_t T, csize;}; std::vector<mel_rec> mel_recs;
     mutable std::mutex mel_mutex;
@@ -147,11 +176,9 @@ namespace fasih_us
     std::unordered_map<const std::vector<uint32_t>*,std::vector<uint8_t>> pool_ctx;
     weights w;
     // audio: memory-mapped or read into memory
+    mapped_file audio_file;
     const int16_t* pcm{nullptr};
     uint64_t n_samples{0};
-    std::vector<int16_t> pcm_mem;
-    void* map_handle{nullptr};
-    void* file_handle{nullptr};
     size_t map_size{0};
     bool opus{false};
     const unsigned char* opa{nullptr};
@@ -167,13 +194,15 @@ namespace fasih_us
     std::vector<int64_t> units;   // -1 = pause
     std::vector<double> pause_ms;
     double cost{0};
+    int substituted{0};           // 2.2: half-phones read with a similar phone (the voice has none of the phone asked for)
+    int unsupported{0};           // and half-phones it has nothing close to
   };
 
   // prev_unit: the unit already spoken just before t[0] (chunked streaming), or -1
   select_result select_units(const voice& v,const std::vector<target>& t,int64_t exclude_utt=-1,int64_t prev_unit=-1);
 
   // concatenate the selected units into 16-bit samples (pauses scaled by pause_scale)
-  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale=1.0,std::vector<size_t>* joins=nullptr);
+  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale=1.0,std::vector<size_t>* joins=nullptr,seam sm=seam());
 
   // spectrum voices: the selected units as 100-band log-mel frames (hop 256) for the vocoder;
   // joins gets the frame index of every join

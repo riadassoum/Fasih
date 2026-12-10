@@ -2,14 +2,15 @@
 
 usage: prune_audio.py VOICE_DIR [keep_ms]
 After prune_voice.py has marked units removed (quality 255) in units.bin: every Opus frame of audio.opa
-(FSOP0002) that lies farther than keep_ms (default 125: joins, ramps, onsets, releases and the decoder's
-80 ms pre-roll) from every kept unit is stored as an empty packet. The engine never decodes those
+(FSOP0002) that lies farther than keep_ms (default 165) from every kept unit is stored as an empty packet. 2.2: the
+engine reads up to 60 ms around a piece (joins, ramps, onsets, releases) and the decoder starts 80 ms (four frames)
+before that, plus up to a frame of rounding: 125 ms left the start of the pre-roll empty on silence-pruned voices. The engine never decodes those
 frames; the packets that remain are the same bytes, so the kept audio is bit for bit what it was.
 """
 import struct, sys, os
 import numpy as np
 
-vd = sys.argv[1]; keep_ms = float(sys.argv[2]) if len(sys.argv) > 2 else 125.0
+vd = sys.argv[1]; keep_ms = float(sys.argv[2]) if len(sys.argv) > 2 else 165.0
 u = open(vd + "/units.bin", "rb").read()
 assert u[:8] == b"FSUV0003"
 nu, nutt, jd, nc, sr = struct.unpack_from("<IIIII", u, 8)
