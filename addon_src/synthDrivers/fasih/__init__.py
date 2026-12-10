@@ -830,11 +830,32 @@ def _en(text, homographs=False):
         return text
 
 
+# 2.2: a word in capitals is spelled by the bilingual language whatever it is (NASA, COVID, and even IN and THE in a
+# heading). A capitalised word that reads as a word (a vowel, at least four letters, never three consonants in a row:
+# NASA, COVID, JAWS, UNESCO), English's short words, and every word of a heading in capitals are passed as words;
+# USB, PDF, NVDA, HTML, ISBN are still spelled.
+_SHORT_EN = set("a an the in on at of to for by and or but if is are was be its as so no not do my we he me up".split())   # not IT, US
+_CAPS = re.compile(r"\b[A-Z]{2,}\b")
+
+
+def _caps_as_word(w):
+    if w.lower() in _SHORT_EN:
+        return True
+    return len(w) >= 4 and re.search("[AEIOUY]", w) is not None and not re.search("[^AEIOUY]{3}", w)
+
+
+def _caps_words(text):
+    caps = _CAPS.findall(text)
+    heading = len(caps) >= 3 and len(caps) >= 0.6 * len(re.findall(r"\b[A-Za-z]+\b", text))
+    return _CAPS.sub(lambda m: m.group(0).capitalize() if heading or _caps_as_word(m.group(0)) else m.group(0), text)
+
+
 def _en_bilingual(text):
     """English for a bilingual voice: as for the English voices, plus every number still written in digits spelled in
     English words, because the bilingual language reads digits in Arabic ("3 files" said ثلاثة files)."""
     # names written joined up are read as their words (PlanetBlindTech, WhatsApp, YouTube), and a small letter before
     # capitals is spelled (iOS = i O S): the bilingual language's English dictionary knows the words, not the brands
+    text = _caps_words(text)
     text = re.sub(r"\b([a-z])([A-Z]{2,})\b", lambda m: m.group(1) + " " + " ".join(m.group(2)), text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
     # 2.2: the bilingual language's English dictionary is the same CMU one as the English voices' (lang/ArabicEnglish/en),
