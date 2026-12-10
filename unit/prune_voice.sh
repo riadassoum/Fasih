@@ -24,7 +24,7 @@ with open(out, "w") as f:
     for i, u in enumerate(ids):
         t = txt.get(u, "").strip()
         ty = "q" if t.endswith(("?", "؟")) else "e" if t.endswith("!") else "s"
-        f.write("%d %s %s\n" % (i, os.path.join(wk, "full", u + ".lab"), ty))
+        f.write("%d\t%s\t%s\n" % (i, os.path.join(wk, "full", u + ".lab"), ty))
 print(len(ids), "sentences")
 E
 split -n l/"$W" "$T/list" "$T/part_"

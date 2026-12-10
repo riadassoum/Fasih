@@ -450,7 +450,10 @@ def prune(c, R, name):
     for i, u in enumerate(ids):
         t = txt.get(u, "").strip()
         ty = "q" if t.endswith(("?", "؟")) else "e" if t.endswith("!") else "s"
-        lines.append("%d %s %s\n" % (i, os.path.join(WK, "full", u + ".lab"), ty))
+        lab = os.path.join(WK, "full", u + ".lab")
+        if not os.path.isfile(lab):             # 2.2: a missing label is an error, not a sentence quietly left out
+            raise RuntimeError("no label for %s: the alignment is incomplete" % u)
+        lines.append("%d\t%s\t%s\n" % (i, lab, ty))       # 2.2: tabs, so a path with spaces stays one field
     T = os.path.join(R, "prune_tmp")
     shutil.rmtree(T, ignore_errors=True)
     os.makedirs(T)
@@ -464,7 +467,13 @@ def prune(c, R, name):
             f.writelines(chunk)
         parts.append(p)
     c.parallel([[c.exe("fasih-us-usage"), V, p, p + ".used", p + ".u32"] for p in parts], cwd=R)
-    np.sum([np.fromfile(p + ".u32", "<u4").astype(np.uint64) for p in parts], 0).astype("<u4").tofile(os.path.join(T, "uses.u32"))
+    for p in parts:
+        if not os.path.isfile(p + ".u32") or os.path.getsize(p + ".u32") == 0:
+            raise RuntimeError("fasih-us-usage wrote no counts for %s" % os.path.basename(p))
+    uses = np.sum([np.fromfile(p + ".u32", "<u4").astype(np.uint64) for p in parts], 0)
+    if not uses.any():
+        raise RuntimeError("the usage report is empty: nothing would be kept")
+    uses.astype("<u4").tofile(os.path.join(T, "uses.u32"))
     unit = os.path.join(c.code, "unit")
     c.py([os.path.join(unit, "prune_voice.py"), V, os.path.join(T, "uses.u32")], cwd=R)
     c.py([os.path.join(unit, "prune_audio.py"), V], cwd=R)
@@ -483,7 +492,10 @@ def _one(args):
     if sr != 24000:
         x = soxr.resample(x, sr, 24000, "VHQ")
     if not os.path.exists(o):
-        sf.write(o, x, 24000, subtype="PCM_16")
+        # 2.2 (T-09): written under another name and renamed when complete, so a stopped step never leaves a cut file
+        # that a later run would take as done
+        sf.write(o + ".part.wav", x, 24000, subtype="PCM_16")
+        os.replace(o + ".part.wav", o)
     return i, len(x) / 24000, t.strip()
 
 

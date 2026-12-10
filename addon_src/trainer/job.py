@@ -235,7 +235,13 @@ def run(cmd, env=None, cwd=None, parallel=False, quiet=False):
     if not quiet:
         for c in cmds:
             log("$ " + " ".join(str(x) for x in c))
-    children = [_start([str(x) for x in c], e, cwd, subprocess.DEVNULL if quiet else None) for c in cmds]
+    # 2.2 (T-07): each child is registered as it starts (a failure to start the third left the first two unknown to a
+    # stop), and the step's start is kept, so a stop removes only what this step wrote
+    global step_started
+    step_started = time.time()
+    children = []
+    for c in cmds:
+        children.append(_start([str(x) for x in c], e, cwd, subprocess.DEVNULL if quiet else None))
     last = 0
     while any(p.poll() is None for p in children):
         time.sleep(1)
@@ -258,6 +264,7 @@ def run(cmd, env=None, cwd=None, parallel=False, quiet=False):
 
 
 children = []
+step_started = 0.0
 
 
 def stop_children(cleanup=False):
@@ -271,6 +278,10 @@ def stop_children(cleanup=False):
         try:
             if WIN:
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
+                try:
+                    p.wait(timeout=10)        # 2.2: the exit is confirmed before anything is removed or restarted
+                except Exception:
+                    log("a step did not exit after it was stopped (pid %d)" % p.pid)
             else:
                 os.killpg(p.pid, signal.SIGTERM)
                 for _ in range(20):
@@ -284,7 +295,8 @@ def stop_children(cleanup=False):
     children = []
     if not cleanup:
         return
-    cut = time.time() - 120
+    # 2.2: only what the stopped step itself wrote (since it started) is removed, not everything from the last two minutes
+    cut = step_started or (time.time() - 120)
     for root, dirs, files in os.walk(WORK):
         for f in files:
             q = os.path.join(root, f)

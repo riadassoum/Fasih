@@ -15,9 +15,21 @@ int main(int c,char** v){
     std::vector<double> used(nutt,0); std::vector<uint32_t> uses(V.units().size(),0);
     std::string line; int k=0;
     while(std::getline(L,line)){
-      std::istringstream is(line); int64_t ui; std::string lf; char ty='s';
-      if(!(is>>ui>>lf)) continue;
-      is>>ty;
+      // 2.2: "index<TAB>label file<TAB>type" (a path may hold spaces); the old space-separated form is still read
+      int64_t ui; std::string lf; char ty='s';
+      if(line.find('\t')!=std::string::npos)
+        {
+          size_t a=line.find('\t'), b=line.find('\t',a+1);
+          try { ui=std::stoll(line.substr(0,a)); } catch(...) { continue; }
+          lf=line.substr(a+1,b==std::string::npos?std::string::npos:b-a-1);
+          if(b!=std::string::npos&&b+1<line.size()) ty=line[b+1];
+        }
+      else
+        {
+          std::istringstream is(line);
+          if(!(is>>ui>>lf)) continue;
+          is>>ty;
+        }
       std::ifstream f(lf); if(!f){ std::cerr<<"cannot open "<<lf<<"\n"; return 1; }
       std::string l; std::vector<std::string> labs;
       while(std::getline(f,l)){ std::istringstream s2(l); std::string t,last; while(s2>>t) last=t; if(!last.empty()) labs.push_back(last);}

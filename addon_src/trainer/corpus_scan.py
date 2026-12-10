@@ -84,16 +84,24 @@ def expand(paths, extract_dir, progress=None, cancelled=None):
 		else:
 			zips.append(p) if p.lower().endswith(".zip") else _add(p, audio, texts)
 	for p in zips:
-		dest = os.path.join(extract_dir, re.sub(r"[^\w.-]+", "_", os.path.splitext(os.path.basename(p))[0]))
+		# 2.2: each zip gets a folder of its own, named after its full path, size and date, and a file is reused only if
+		# its size and CRC match (two dataset.zip files with same-length texts gave the first one's transcript)
+		import hashlib
+		st = os.stat(p)
+		ident = hashlib.sha1(("%s|%d|%d" % (os.path.abspath(p), st.st_size, int(st.st_mtime))).encode("utf-8")).hexdigest()[:10]
+		dest = os.path.join(extract_dir, re.sub(r"[^\w.-]+", "_", os.path.splitext(os.path.basename(p))[0]) + "_" + ident)
 		with zipfile.ZipFile(p) as z:
 			names = [n for n in z.namelist() if not n.endswith("/") and "__MACOSX" not in n and n.lower().endswith(AUDIO_EXT + TEXT_EXT)]
+			total = sum(z.getinfo(n).file_size for n in names)
+			if len(names) > 500000 or total > 200 * 1024 ** 3:
+				raise ValueError("%s is too large to unpack (%d files, %d GB)" % (os.path.basename(p), len(names), total >> 30))
 			for i, n in enumerate(names):
 				if cancelled and cancelled():
 					raise KeyboardInterrupt
 				out = os.path.normpath(os.path.join(dest, n))
 				if not out.startswith(os.path.normpath(dest) + os.sep):
 					continue          # a name that would leave the folder
-				if not os.path.exists(out) or os.path.getsize(out) != z.getinfo(n).file_size:
+				if not os.path.exists(out) or os.path.getsize(out) != z.getinfo(n).file_size or _crc(out) != z.getinfo(n).CRC:
 					os.makedirs(os.path.dirname(out), exist_ok=True)
 					with z.open(n) as src, open(out + ".part", "wb") as dst:
 						while True:
@@ -106,6 +114,17 @@ def expand(paths, extract_dir, progress=None, cancelled=None):
 				if progress and i % 25 == 0:
 					progress(i, len(names))
 	return audio, texts
+
+
+def _crc(path):
+	import zlib
+	c = 0
+	with open(path, "rb") as f:
+		while True:
+			b = f.read(1 << 20)
+			if not b:
+				return c & 0xFFFFFFFF
+			c = zlib.crc32(b, c)
 
 
 def _add(path, audio, texts):

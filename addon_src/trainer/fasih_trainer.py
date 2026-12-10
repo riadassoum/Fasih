@@ -191,8 +191,18 @@ class Runtime:
 			raise RuntimeError(_("The trainer's Python does not work: {e}").format(e=first))
 		with open(os.path.join(new, "ready.json"), "w", encoding="utf-8") as f:
 			json.dump({"runtime": spec["version"], "installed": time.time()}, f)
-		shutil.rmtree(PYDIR, ignore_errors=True)
+		# 2.2 (T-09): the old Python is moved aside first, which fails cleanly if a training still runs from it, instead of
+		# being deleted half way under that training
+		old = PYDIR + ".old"
+		shutil.rmtree(old, ignore_errors=True)
+		if os.path.exists(PYDIR):
+			try:
+				os.replace(PYDIR, old)
+			except OSError:
+				shutil.rmtree(new, ignore_errors=True)
+				raise RuntimeError(_("A voice is being trained with the trainer's Python: update it once the training has ended."))
 		os.replace(new, PYDIR)
+		shutil.rmtree(old, ignore_errors=True)
 		shutil.rmtree(dl, ignore_errors=True)
 
 	@classmethod
@@ -639,6 +649,9 @@ class TrainerDialog(wx.Dialog):
 	def setPaths(self, paths):
 		self.paths = paths
 		self.scan = None
+		# 2.2: a scan started for earlier paths reports with its own generation, and a late one is ignored
+		self._scan_gen = self.__dict__.get("_scan_gen", 0) + 1
+		gen = self._scan_gen
 		self.diacBox.Hide()
 		if not paths:
 			self.scanText.SetValue("")
@@ -659,11 +672,11 @@ class TrainerDialog(wx.Dialog):
 			except Exception as e:
 				log.error("Fasih trainer: scan failed", exc_info=True)
 				sc, err = None, str(e)
-			wx.CallAfter(self._scanned, sc, err)
+			wx.CallAfter(self._scanned, sc, err, gen)
 		threading.Thread(target=work, daemon=True).start()
 
-	def _scanned(self, sc, err):
-		if not self:
+	def _scanned(self, sc, err, gen=None):
+		if not self or (gen is not None and gen != self.__dict__.get("_scan_gen", gen)):
 			return
 		self._busy = False
 		self.scan = sc
@@ -681,6 +694,8 @@ class TrainerDialog(wx.Dialog):
 			length = _("{h:.1f} hours").format(h=hours)
 			if sc.estimated or sc.unknown_length:
 				length = _("about {h:.1f} hours (measured exactly during the training)").format(h=hours)
+			if not sc.seconds:
+				length = _("unknown (measured during the training)")      # 2.2: not "0.0 hours"
 			lines.append(_("Length: {l}").format(l=length))
 			need = 2 if self.qualityKey() == "compact" else 5
 			if hours < need and not sc.unknown_length:
@@ -804,13 +819,19 @@ class TrainerDialog(wx.Dialog):
 		self.summary.SetValue("\n".join(lines))
 
 	def onStart(self, evt):
+		# 2.2: an inverted or empty pitch range is refused here too, not only while the fields are edited
+		if self.f0min.GetValue() >= self.f0max.GetValue():
+			messageBox(_("The lowest pitch must be below the highest pitch."), _("Train a voice"), wx.OK | wx.ICON_WARNING, self)
+			return
 		self._f0Touched = True
 		_set_setting("trainerAuthor", self.author.GetValue().strip())
 		_set_setting("trainerAwake", self.awake.GetValue())
 		name = self.nameEn.GetValue().strip()
-		jid = "%s-%s-%s" % (re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower(), self.qualityKey(), time.strftime("%Y%m%d-%H%M%S"))
+		# 2.2 (T-09): a job name that is unique even for two starts in the same second
+		import uuid
+		jid = "%s-%s-%s-%s" % (re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower(), self.qualityKey(), time.strftime("%Y%m%d-%H%M%S"), uuid.uuid4().hex[:6])
 		path = os.path.join(JOBS, jid)
-		os.makedirs(path, exist_ok=True)
+		os.makedirs(path, exist_ok=False)
 		lang = self.langKey()
 		cfg = {
 			"id": jid, "name": name, "name_ar": self.nameAr.GetValue().strip() or name, "language": lang, "quality": self.qualityKey(),
@@ -1127,8 +1148,11 @@ class _Monitor:
 		if on == self.awake:
 			return
 		try:
-			ctypes.windll.kernel32.SetThreadExecutionState(self.ES_CONTINUOUS | (self.ES_SYSTEM_REQUIRED if on else 0))
-			self.awake = on
+			# 2.2: the result is checked (0 means Windows refused) and a refusal is logged
+			if ctypes.windll.kernel32.SetThreadExecutionState(self.ES_CONTINUOUS | (self.ES_SYSTEM_REQUIRED if on else 0)):
+				self.awake = on
+			else:
+				log.warning("Fasih trainer: Windows did not accept keeping the computer awake")
 		except Exception:
 			pass
 
