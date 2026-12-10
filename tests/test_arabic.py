@@ -53,7 +53,7 @@ finally:
     shutil.rmtree(tmp)
 
 # script splitting (Arabic -> primary voice, other text -> secondary voice)
-src = open(os.path.join(REPO, "addon_src", "synthDrivers", "fasih", "__init__.py"), encoding="utf-8").read()
+src = DRIVER_SRC = open(os.path.join(REPO, "addon_src", "synthDrivers", "fasih", "__init__.py"), encoding="utf-8").read()
 a = src.index("_AR_RANGES = "); b = src.index("class SynthDriver(SynthDriver):", a)
 ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "threading": __import__("threading"), "os": os, "log": types.SimpleNamespace(error=print)}; exec(src[a:b], ns)
 # quality settings: a change made while another is being written is never lost
@@ -183,7 +183,7 @@ _lat = {"re": re, "unicodedata": unicodedata}; exec(_aps[_aps.index("# ---------
 check("Latin fallback: a word is spoken", _lat["latin_to_arabic"]("Hello"), "هِلُو")
 check("Latin fallback: acronym spelled", _lat["latin_to_arabic"]("NVDA"), "إِن ڤِي دِي إِيه")
 check("Latin fallback: digits kept", _lat["latin_to_arabic"]("file 2"), "فِيلْ 2")
-_drv = src
+_drv = DRIVER_SRC     # 2.2: not src, which the fixture loops above rebind
 check("secondary voice cannot be turned off", '"none"' in _drv, False)
 
 # French front end (liaison, numbers)
