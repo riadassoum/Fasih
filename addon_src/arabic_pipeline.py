@@ -399,7 +399,18 @@ def _fixed_table():
     return _FIXED
 
 
-def _fixed_words(text):
+def _authored(text):
+    """The words the writer vowelled (bare form): 2.2, a fixed-word entry never replaces vowels the writer typed (عُمَان
+    stayed عُمَان, not عَمَّان; حَسُنَ, أَسْلِمْ likewise)."""
+    out = set()
+    for m in _WORD_RE.finditer(text):
+        w = m.group(0)
+        if re.search("[\u064B-\u0651]", w):
+            out.add(_MARKS_RE.sub("", w).replace("\u0671", "\u0627").replace("\u0670", ""))
+    return out
+
+
+def _fixed_words(text, authored=()):
     table = _fixed_table()
     if not table:
         return text
@@ -407,6 +418,8 @@ def _fixed_words(text):
     def repl(m):
         tok = m.group(0)
         bare = _MARKS_RE.sub("", tok).replace("\u0671", "\u0627").replace("\u0670", "")
+        if bare in authored:
+            return tok
         for cut in (0, 1, 2):
             pre, core = bare[:cut], bare[cut:]
             if cut and (any(c not in "\u0648\u0641\u0628\u0644\u0643" for c in pre) or len(core) < 3):
@@ -595,6 +608,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
     if pt.is_pre_diacritized_spelling(out):
         return _step(ar_prep.mark_wasl, _alif_marks(_alif_fatha(out)))
     out = _step(_tanween_pre, out)
+    authored = _authored(out)
     # 2.1: a fully vowelled text (the Qur'an, poetry, hadith, school books) keeps the case endings its author wrote
     letters = len(re.findall("[\u0621-\u064A]", out))
     vowelled = letters > 3 and len(_MARKS_RE.findall(out)) >= 0.6 * letters
@@ -613,7 +627,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
         out = _step(pt.swap_tanween_fatha_alif, out)
     out = _step(_tanween_post, out)
     if diacritize and not vowelled:
-        out = _step(_fixed_words, out)
+        out = _step(lambda t: _fixed_words(t, authored), out)
         out = _step(_phrase_breaks, out)
     if not options.get("full_case", False) and not vowelled:
         out = _step(ar_prep.light_case, out)     # everyday reading: no case endings mid-phrase
