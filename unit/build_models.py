@@ -206,7 +206,7 @@ def main():
         score[m] += pen.astype(np.float32); flagged += int((margin < 0).sum())
     print("vowel check: %d vowel units sound closer to another vowel" % flagged)
     print("quality cost: median %.2f, 95%% %.2f, 99%% %.2f" % tuple(np.percentile(score, [50, 95, 99])))
-    q = np.clip(np.round(score * 20), 0, 255).astype(np.uint8)     # stored as cost*20 in the unit's spare byte
+    q = np.clip(np.round(score * 20), 0, 254)   # 2.2: 255 is reserved (E-08); the same guarantee without a format change.astype(np.uint8)     # stored as cost*20 in the unit's spare byte
     with open(os.path.join(vd, "units.bin"), "r+b") as f:
         for k in range(nu):
             f.seek(U["hdr_end"] + k * U["rec"] + 3); f.write(bytes([q[k]]))
