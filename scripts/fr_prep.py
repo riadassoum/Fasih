@@ -333,7 +333,8 @@ def _homographs(toks):
 
 
 def prepare(text):
-    text = text.replace("’", "'").replace("ʼ", "'")
+    import unicodedata
+    text = unicodedata.normalize("NFC", text).replace("’", "'").replace("ʼ", "'")   # 2.2: é sent as e + ◌́ too
     for pat, rep in ABBR:
         text = re.sub(pat, rep, text)
     # numbers with a thousands space or dot (1 000, 1.000) are joined, then read in words

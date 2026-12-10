@@ -169,11 +169,11 @@ def _restore_tanween(text, had):
 # addresses, 5 PM, v2.0). In "auto" and "secondary" modes it is hidden from the Arabic
 # normalizer and diacritizer, so the secondary voice gets it exactly as written
 # (before, "I like playing" became "أول like playing": I was taken for a Roman numeral).
-_LAT_WORD = r"[A-Za-z][A-Za-z0-9@._+\-/'\u2019&#%]*"
+_LAT_WORD = r"[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F0-9@._+\-/'\u2019&#%]*"     # 2.2: accented letters too (café, à)
 # 2.2: a web address or an e-mail is one island with everything in it (? = # : and the rest), not cut at "=" with the
 # rest read in Arabic; trailing sentence punctuation stays outside
 _URL = r"(?:[A-Za-z][A-Za-z0-9+.\-]*://|www\.)[^\s<>\"'\u0600-\u06FF]*[^\s<>\"'.,;:!?)\]\u0600-\u06FF\u060C\u061F]"
-_ISLAND = re.compile(_URL + "|" + r"(?:\d+(?:[.,:]\d+)*[ \t]*)?" + _LAT_WORD + r"(?:[ \t]*[.,:;!?]?[ \t]+(?=[A-Za-z0-9])(?:\d+(?:[.,:]\d+)*|" + _LAT_WORD + r"))*")
+_ISLAND = re.compile(_URL + "|" + r"(?:\d+(?:[.,:]\d+)*[ \t]*)?" + _LAT_WORD + r"(?:[ \t]*[.,:;!?]?[ \t]+(?=[A-Za-z\u00C0-\u024F0-9])(?:\d+(?:[.,:]\d+)*|" + _LAT_WORD + r"))*")
 _ROMAN_OK = re.compile(r"(?:X{0,2})(?:IX|IV|V?I{0,3})")
 _PUA = 0xE000
 
@@ -244,6 +244,9 @@ def process(text, diacritize=True, is_cancelled=None):
     if not text.strip():
         return text
     text = _fold_digits(text)
+    # 2.2: a Latin letter followed by separate accents (e + ◌́, as some programs send é) is composed first, so the word is
+    # not cut in two (l’école read "l'e" then "cole"); Arabic is left exactly as written
+    text = re.sub("[A-Za-z][\u0300-\u036F]+", lambda m: unicodedata.normalize("NFC", m.group(0)), text)
     if _INVISIBLE.search(text) or _TATWEEL in text:
         new = _clean_invisible(text)
         if new != text and not new.strip():
