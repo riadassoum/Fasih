@@ -837,7 +837,9 @@ def _en_bilingual(text):
     # capitals is spelled (iOS = i O S): the bilingual language's English dictionary knows the words, not the brands
     text = re.sub(r"\b([a-z])([A-Z]{2,})\b", lambda m: m.group(1) + " " + " ".join(m.group(2)), text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
-    t = _en(text)
+    # 2.2: the bilingual language's English dictionary is the same CMU one as the English voices' (lang/ArabicEnglish/en),
+    # with the homograph keys: "I read it yesterday" / "close the door" are read right with a bilingual voice too
+    t = _en(text, homographs=True)
     try:
         from . import en_prep
 
@@ -1565,7 +1567,7 @@ class SynthDriver(SynthDriver):
                         return
                     emit(primary if bi or not v else v, chunk)
                 elif bi:
-                    emit(primary, _en_bilingual(chunk))  # its own English lexicon (no homograph keys); numbers spelled in English
+                    emit(primary, _en_bilingual(chunk))  # its own English lexicon (with the homograph keys); numbers spelled in English
                 elif not v:
                     emit(primary, arabic_pipeline.latin_to_arabic(chunk))
                 elif fr:
