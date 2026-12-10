@@ -25,7 +25,7 @@ index 67838ea..8084443 100644
            if(!(u->get_voice().synthesize(*u,get_owner())))
              return;
 diff --git a/src/core/language.cpp b/src/core/language.cpp
-index dcdfdcf..ac7af36 100644
+index dcdfdcf..2e249a6 100644
 --- a/src/core/language.cpp
 +++ b/src/core/language.cpp
 @@ -854,7 +854,17 @@ cfg.register_setting(lcfg.tok_sent);
@@ -63,7 +63,7 @@ index dcdfdcf..ac7af36 100644
  }
  
    void language::set_pitch_modifications(utterance& u) const
-@@ -1860,19 +1872,46 @@ if(!pg2p_fst->translate(in_syms.begin(), in_syms.end(), std::back_inserter(out_s
+@@ -1860,20 +1872,64 @@ if(!pg2p_fst->translate(in_syms.begin(), in_syms.end(), std::back_inserter(out_s
      relation& word_rel=u.get_relation("Word");
      relation& seg_rel=u.add_relation("Segment");
      relation& trans_rel=u.add_relation("Transcription");
@@ -115,5 +115,23 @@ index dcdfdcf..ac7af36 100644
 +    if(word_rel.begin()==word_rel.end())
 +      throw language_error("G2p failed: no word could be pronounced");
      post_g2p(u);
++    // Fasih: post_g2p can rewrite a word into a form the syllable rules refuse; such a word is left out here too, so
++    // the words around it are still spoken (the sentence used to fail in syllabify with "Item not found")
++    for(relation::iterator word_iter=trans_rel.begin();word_iter!=trans_rel.end();)
++      {
++        std::vector<std::string> syl_test;
++        item::iterator b=word_iter->begin(), e=word_iter->end();
++        if(word_iter->has_children()&&syl_fst.translate(b,e,std::back_inserter(syl_test)))
++          { ++word_iter; continue; }
++        item& bad=*word_iter;
++        ++word_iter;
++        static const char* rels2[]={"Transcription","Phrase","Token","TokStructure","Word"};
++        for(const char* r: rels2)
++          if(bad.in(r))
++            bad.as(r).remove();
++      }
++    if(trans_rel.begin()==trans_rel.end())
++      throw language_error("G2p failed: no word could be pronounced");
      for(relation::iterator word_iter=trans_rel.begin();word_iter!=trans_rel.end();++word_iter)
        {
+         item& word=*word_iter;
