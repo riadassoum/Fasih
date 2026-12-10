@@ -1316,3 +1316,99 @@ msgstr "أصبحت أصوات فصيح متاحة في البرامج الأخر
 
 msgid "Fasih could not be made available to other programs: {error}"
 msgstr "تعذّر إتاحة فصيح للبرامج الأخرى: {error}"
+
+msgid "The file arrived damaged. Try again."
+msgstr "وصل الملف تالفًا. أعد المحاولة."
+
+msgid "There is not enough free space on the disk."
+msgstr "لا توجد مساحة فارغة كافية على القرص."
+
+msgid "Fasih could not reach the internet. Check your connection and try again."
+msgstr "تعذّر على فصيح الوصول إلى الإنترنت. تحقّق من اتصالك وأعد المحاولة."
+
+msgid "The server did not send the file. Try again later."
+msgstr "لم يرسل الخادم الملف. أعد المحاولة لاحقًا."
+
+msgid "Fasih could not write the file to its settings folder."
+msgstr "تعذّر على فصيح كتابة الملف في مجلد إعداداته."
+
+msgid "Something went wrong. Try again; if it happens again, use Tools > Fasih > Report a problem."
+msgstr "حدث خطأ. أعد المحاولة، وإن تكرّر فاستعمل أدوات > فصيح > الإبلاغ عن مشكلة."
+
+msgid "Fasih could not write to its settings folder. Check that the disk is not full, then try again."
+msgstr "تعذّر على فصيح الكتابة في مجلد إعداداته. تأكّد أن القرص غير ممتلئ، ثم أعد المحاولة."
+
+msgid "{voice} could not be downloaded. {error}"
+msgstr "تعذّر تنزيل {voice}. {error}"
+
+msgid "This voice file is damaged or contains files that are not part of a voice, so it was not installed."
+msgstr "ملف الصوت هذا تالف أو فيه ملفات ليست من ملفات الأصوات، فلم يُثبَّت."
+
+msgid "Your dictionary file could not be read, so the list is empty. If you save, the damaged file is kept beside it as user-dic.json.damaged."
+msgstr "تعذّرت قراءة ملف قاموسك، فالقائمة فارغة. إن حفظت، يُحتفَظ بالملف التالف بجانبه باسم user-dic.json.damaged."
+
+msgid "The entry was not saved: \"Said as\" is empty."
+msgstr "لم يُحفظ المُدخَل: خانة «يُنطق» فارغة."
+
+msgid "Remove {word} from the dictionary?"
+msgstr "إزالة {word} من القاموس؟"
+
+msgid "Remove entry"
+msgstr "إزالة المُدخَل"
+
+msgid "&Help"
+msgstr "&المساعدة"
+
+msgid "Getting started with Fasih, and what to do when something goes wrong"
+msgstr "البدء مع فصيح، وما تفعله إذا حدثت مشكلة"
+
+msgid "&Report a problem..."
+msgstr "&الإبلاغ عن مشكلة..."
+
+msgid "Copy a short description of your setup and open the page where problems are reported"
+msgstr "نسخ وصف قصير لإعداداتك وفتح صفحة الإبلاغ عن المشكلات"
+
+msgid "This update of Fasih also updates its voices in other programs (JAWS, book readers...). Windows will ask for administrator permission. Until then, Fasih's voices are hidden in other programs.\n\nUpdate them now?"
+msgstr "يحدّث هذا التحديث لفصيح أصواته في البرامج الأخرى أيضًا (JAWS وقارئات الكتب...). سيطلب Windows إذن المسؤول. وحتى ذلك الحين تبقى أصوات فصيح مخفية في البرامج الأخرى.\n\nتحديثها الآن؟"
+
+msgid "Fasih's voices in other programs are up to date. Programs that are already open must be restarted."
+msgstr "أصوات فصيح في البرامج الأخرى محدَّثة. يجب إعادة تشغيل البرامج المفتوحة."
+
+msgid "Fasih's voices in other programs were not updated (no administrator permission). They stay hidden until they are."
+msgstr "لم تُحدَّث أصوات فصيح في البرامج الأخرى (لم يُمنح إذن المسؤول). وتبقى مخفية حتى تُحدَّث."
+
+msgid "A short description of your setup was copied:\n\n{text}\n\nThe page where problems are reported opens now. Paste it there, say what you did and what happened, and attach NVDA's log if you can (NVDA menu > Tools > View log)."
+msgstr "نُسخ وصف قصير لإعداداتك:\n\n{text}\n\nتُفتح الآن صفحة الإبلاغ عن المشكلات. الصق الوصف فيها، واذكر ما فعلت وما حدث، وأرفق سجلّ NVDA إن استطعت (قائمة NVDA > أدوات > عرض السجل)."
+
+msgid "Report a problem"
+msgstr "الإبلاغ عن مشكلة"
+
+msgid "another synthesizer"
+msgstr "مركِّب آخر"
+
+msgid "Fasih could not start, so NVDA is speaking with {using}. Restarting NVDA often fixes this; if it does not, reinstall Fasih, or use Tools > Fasih > Report a problem. The details are in NVDA's log."
+msgstr "تعذّر تشغيل فصيح، فصار NVDA يتكلم بـ {using}. إعادة تشغيل NVDA تحل هذا غالبًا، وإلا فأعد تثبيت فصيح، أو استعمل أدوات > فصيح > الإبلاغ عن مشكلة. التفاصيل في سجلّ NVDA."
+
+msgid "Fasih is installed. Use it as NVDA's voice now? You can change this at any time in NVDA's Speech settings (NVDA+Control+S), where Fasih is in the list of synthesizers."
+msgstr "ثُبِّت فصيح. هل تستخدمه صوتًا لـ NVDA الآن؟ يمكنك تغيير ذلك في أي وقت من إعدادات الكلام في NVDA ‏(NVDA+Control+S)، حيث تجد فصيح في قائمة المركِّبات."
+
+msgid "Fasih could not be selected. See NVDA's log for details."
+msgstr "تعذّر اختيار فصيح. انظر سجلّ NVDA لمعرفة التفاصيل."
+
+msgid "the default voice"
+msgstr "الصوت الافتراضي"
+
+msgid "{voice} is no longer part of the Fasih add-on, so Fasih is speaking with {using} for now. {voice} and the other Arabic voices can be downloaded from Tools > Fasih > Download voices. Open it now?"
+msgstr "لم يعد {voice} جزءًا من إضافة فصيح، فصار فصيح يتكلم بصوت {using} مؤقتًا. يمكنك تنزيل {voice} وبقية الأصوات العربية من أدوات > فصيح > تنزيل الأصوات. هل تفتحها الآن؟"
+
+msgid "The voice chosen for other languages, {voice}, is not installed, so Fasih is using {using} for them. Open Tools > Fasih > Download voices now?"
+msgstr "الصوت المختار للغات الأخرى، {voice}، غير مثبَّت، فصار فصيح يستعمل {using} لها. هل تفتح أدوات > فصيح > تنزيل الأصوات الآن؟"
+
+msgid "The voice {voice} is not installed or could not be loaded, so Fasih is speaking with {using}. Open Tools > Fasih > Download voices now?"
+msgstr "الصوت {voice} غير مثبَّت أو تعذّر تحميله، فصار فصيح يتكلم بصوت {using}. هل تفتح أدوات > فصيح > تنزيل الأصوات الآن؟"
+
+msgid "Fasih is being removed. Also remove the Fasih voices you downloaded and Fasih's settings and dictionary?\n\nChoose No to keep them, so that they are there again if you reinstall Fasih."
+msgstr "تجري إزالة فصيح. هل تُزال معه أصوات فصيح التي نزّلتها وإعداداته وقاموسه؟\n\nاختر «لا» لإبقائها، فتجدها من جديد إن أعدت تثبيت فصيح."
+
+msgid "Removing Fasih"
+msgstr "إزالة فصيح"
