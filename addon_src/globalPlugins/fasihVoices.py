@@ -124,6 +124,16 @@ class VoiceBundle(addonHandler.AddonBundle):
 		return "RHVoice %s, %s voice" % (self._voice["name"], self._lang["name"])
 
 
+def _pack_members():
+	"""trainer/pack_members.py: what a voice pack may contain (shared with the packer and the trainer)."""
+	import importlib.util
+	p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "trainer", "pack_members.py")
+	spec = importlib.util.spec_from_file_location("fasih_pack_members", p)
+	m = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(m)
+	return m
+
+
 class FasihVoiceBundle(addonHandler.AddonBundle):
 	"""A Fasih voice pack as an NVDA add-on (RHVoice-voice-fasih-<id>): data/ is the voice for the
 	engine, variants/ the files Fasih's quality settings are built from (Fasih writes voice.data
@@ -157,6 +167,7 @@ class FasihVoiceBundle(addonHandler.AddonBundle):
 		with open(path.joinpath(addonHandler.MANIFEST_FILENAME), "wb") as f:
 			self._conf.write(outfile=f)
 		with zipfile.ZipFile(self.files["pack"], "r") as z:
+			_pack_members().check_members(z.namelist())     # 2.2: only voice files, never a path outside the voice folder
 			z.extractall(path)
 		t = path.joinpath("data", "units.bin.t")
 		if t.exists():
@@ -805,7 +816,12 @@ def install_voice_file(path, parent=None):
 	name = meta.get("name") or info.get("name") or os.path.splitext(os.path.basename(path))[0]
 	base = info_name[:-len("voice.info")]          # "data/" in a pack, "Name/" or "" in a zipped voice folder
 	premium = any(n.startswith(base) and n[len(base):] in ("units.bin", "units.bin.q", "units.bin.t", "audio.opa") for n in names)
-	work = Path(tempfile.mkdtemp(dir=str(Path(globalVars.appArgs.configPath, "Fasih-config"))))
+	try:
+		work = Path(tempfile.mkdtemp(dir=str(Path(globalVars.appArgs.configPath, "Fasih-config"))))
+	except OSError:
+		log.error("Fasih: no room for a voice file", exc_info=True)
+		messageBox(_("Fasih could not write to its settings folder. Check that the disk is not full, then try again."), title, wx.OK | wx.ICON_ERROR, parent)
+		return False
 	pack = work.joinpath("pack.zip")
 	try:
 		if base == "data/":
@@ -817,6 +833,15 @@ def install_voice_file(path, parent=None):
 					if n.startswith(base) and not n.endswith("/"):
 						out.writestr("data/" + n[len(base):], z.read(n))
 		z.close()
+		try:          # 2.2: refuse a damaged or unsafe file here, with a message, not halfway through installing it
+			with zipfile.ZipFile(str(pack)) as pz:
+				_pack_members().check_members(pz.namelist())
+				if pz.testzip() is not None:
+					raise ValueError("damaged")
+		except (ValueError, zipfile.BadZipFile, OSError) as e:
+			log.warning("Fasih: refused a voice file: %s" % e)
+			messageBox(_("This voice file is damaged or contains files that are not part of a voice, so it was not installed."), title, wx.OK | wx.ICON_ERROR, parent)
+			return False
 		lang = info.get("language", "")
 		voice = {"id": meta.get("id") or re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-"), "name": name,
 		         "name_ar": meta.get("name_ar", name), "gender": meta.get("gender") or info.get("gender", "male"),

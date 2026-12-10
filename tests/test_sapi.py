@@ -60,6 +60,8 @@ if lib and ad:
         h = p.stdout.read(5)
         return (h[:1], p.stdout.read(struct.unpack("<I", h[1:])[0])) if len(h) == 5 else (None, None)
 
+    status = []
+
     def say(items, rid, cancel_at=0):
         p.stdin.write((json.dumps({"op": "speak", "id": rid, "rate": 50, "volume": 100, "items": items}) + "\n").encode()); p.stdin.flush()
         pcm, marks = b"", []
@@ -74,16 +76,23 @@ if lib and ad:
             elif k == b"M":
                 marks.append(struct.unpack("<i", d)[0])
             elif k == b"D":
-                return (pcm, marks) if struct.unpack("<i", d)[0] == rid else (None, marks)
+                st = d[4] if len(d) > 4 else None
+                status.append(st)
+                return (pcm, marks) if struct.unpack("<i", d[:4])[0] == rid else (None, marks)
 
     k, d = rd()
     check("host starts and lists the voices", k == b"J" and json.loads(d)["voices"])
+    check("host says its protocol version", json.loads(d).get("protocol") == 2)
     pcm, marks = say(["الله أكبر،", {"mark": 5}, "رسالة صوتية 0:05"], 1)
     check("speaks, with the mark in between", pcm and len(pcm) > 48000 and marks == [5])
+    check("a spoken request ends with status 0", status[-1] == 0)
     pcm, _m = say(["هذا نص طويل جدا " * 30], 2, cancel_at=24000)
     check("a stop ends the request early", pcm is not None and len(pcm) < 48000 * 4)
+    check("a stopped request ends with status 1", status[-1] == 1)
     pcm, _m = say(["مرحبا"], 3)
     check("speaks again after a stop", pcm and len(pcm) > 12000)
+    log = open(os.path.join(cfg, "Fasih", "sapi", "host.log"), encoding="utf-8").read() if os.path.exists(os.path.join(cfg, "Fasih", "sapi", "host.log")) else ""
+    check("what was read never reaches the host log", "مرحبا" not in log and "طويل" not in log)
     p.stdin.write(b'{"op":"quit"}\n'); p.stdin.flush()
     check("quits", p.wait(20) == 0)
     shutil.rmtree(cfg, ignore_errors=True)

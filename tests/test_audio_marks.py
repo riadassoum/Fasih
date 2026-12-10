@@ -1,12 +1,13 @@
 # 2.1: during say all, an index mark with no audio ready used to be sent with 1 ms of silence, cutting the wave (a click)
-import sys,types,math,array
+import sys,types,math,array,os
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from unittest import mock
 for m in ["nvwave","synthDriverHandler","speech","speech.commands","languageHandler","config","logHandler","globalVars","addonHandler","speechXml","synthDrivers","nvdaBuiltin","winUser","winKernel","NVDAHelper","gui","wx","core","queueHandler","globalPluginHandler","api","ui","braille","extensionPoints","driverHandler","autoSettingsUtils","autoSettingsUtils.driverSetting","autoSettingsUtils.utils"]:
     sys.modules[m]=mock.MagicMock()
-sys.path.insert(0,"/home/claude/Fasih/addon_src/synthDrivers")
-src=open("/home/claude/Fasih/addon_src/synthDrivers/fasih/__init__.py").read()
+sys.path.insert(0,os.path.join(ROOT,"addon_src","synthDrivers"))
+src=open(os.path.join(ROOT,"addon_src","synthDrivers","fasih","__init__.py")).read()
 a=src.index("class AudioPlayer:"); b=src.index("class MarkCallback:")
-sys.path.insert(0,"/home/claude/Fasih/addon_src")
+sys.path.insert(0,os.path.join(ROOT,"addon_src"))
 import loudness, threading
 feeds=[]; notes=[]
 class P:

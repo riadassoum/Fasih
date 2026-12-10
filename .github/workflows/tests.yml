@@ -14,11 +14,21 @@ jobs:
           python-version: "3.13"
       - run: pip install numpy
       - name: Every Python file compiles
-        run: python -m compileall -q addon_src scripts tools tests
+        run: python -m compileall -q addon_src scripts tools tests unit lang lang_fr third_party
       - name: Text and driver tests
         run: python tests/test_arabic.py
+      - name: Audio path (index marks never cut the wave)
+        run: python tests/test_audio_marks.py
+      - name: SAPI bridge tests
+        run: python tests/test_sapi.py
       - name: Voice trainer tests
         run: python tests/test_trainer.py
+      - name: The engine patches apply, in order, to a fresh RHVoice checkout
+        run: |
+          git clone -q https://github.com/RHVoice/RHVoice /tmp/rhv && git -C /tmp/rhv checkout -q "$(cat engine/RHVOICE_BASE_COMMIT)"
+          for p in rhvoice-world-vocoder.patch rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch; do
+            git -C /tmp/rhv apply --whitespace=nowarn "$PWD/engine/$p" || { echo "engine/$p does not apply"; exit 1; }
+          done
       - name: Build the add-on from a clean checkout
         run: bash addon_src/build_release.sh ci build/Fasih-ci.nvda-addon
       - name: Nothing that silences the engine leaves the text pipeline

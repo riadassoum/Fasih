@@ -123,7 +123,9 @@ def transpose_units(path):
 
 
 # premium voices: the voice folder itself is data/
-PREMIUM_FILES = ("voice.info", "voice.params", "units.bin", "audio.opa", "mel.bin", "marks.bin", "models.bin", "phonesim.txt", "layout.txt", "phones.txt", "context.txt", "weights.txt", "eq.txt")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))                 # in the add-on, pack_members.py sits here
+sys.path.insert(0, os.path.join(REPO, "addon_src", "trainer"))               # in the repository
+from pack_members import PREMIUM_FILES  # noqa: E402  (one list for the packer, the trainer and the installer)
 for src in [x for x in os.environ.get("FASIH_PREMIUM", "").split(os.pathsep) if x]:   # ":" between folders (";" on Windows), so names may have spaces
     info = dict(l.strip().split("=", 1) for l in open(os.path.join(src, "voice.info"), encoding="utf-8") if "=" in l)
     name = info["name"]

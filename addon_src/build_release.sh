@@ -21,7 +21,8 @@ mkdir -p "$B/globalPlugins"; cp "$HERE/globalPlugins/fasihVoices.py" "$B/globalP
 # 2.1: Tools > Fasih > Train a voice: the window, the job runner, the training steps, the training scripts in the repository's
 # layout (trainer/code), and the Windows tools (trainer/bin); the engine and the languages are the add-on's own
 mkdir -p "$B/trainer/bin" "$B/trainer/code/scripts" "$B/trainer/code/tools" "$B/trainer/code/unit" "$B/trainer/code/engine" "$B/trainer/code/addon_src"
-cp "$HERE"/trainer/fasih_trainer.py "$HERE"/trainer/corpus_scan.py "$HERE"/trainer/job.py "$HERE"/trainer/pipeline_py.py "$HERE"/trainer/runtime.json "$B/trainer/"
+cp "$HERE"/trainer/fasih_trainer.py "$HERE"/trainer/corpus_scan.py "$HERE"/trainer/job.py "$HERE"/trainer/pipeline_py.py "$HERE"/trainer/pack_members.py "$HERE"/trainer/runtime.json "$B/trainer/"
+cp "$HERE"/trainer/pack_members.py "$B/trainer/code/tools/"
 cp "$T"/trainer-win-x64/*.exe "$B/trainer/bin/"
 cp "$REPO"/scripts/*.py "$REPO/tools/lexicons/en_homographs.tsv" "$B/trainer/code/scripts/"
 cp "$REPO"/tools/eval_voice.py "$REPO"/tools/ms_estimate.py "$REPO"/tools/make_packs.py "$B/trainer/code/tools/"
@@ -93,5 +94,5 @@ lastTestedNVDAVersion = 2026.3
 docFileName = readme.html
 EOF
 rm -f "$OUT"; (cd "$B" && zip -qr "$OUT" .)
-python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(len(z.namelist()),'files', z.testzip() or 'zip OK')" "$OUT"
+python3 -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); bad=z.testzip(); print(len(z.namelist()),'files', 'zip OK' if bad is None else 'DAMAGED: '+bad); sys.exit(bad is not None)" "$OUT"
 ls -la "$OUT"

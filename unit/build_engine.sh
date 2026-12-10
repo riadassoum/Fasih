@@ -36,12 +36,23 @@ if [ ! -f /usr/include/boost/version.hpp ]; then
   for d in "$RH"/external/libs/boost/libs/*/include; do BOOST_FLAGS="$BOOST_FLAGS -I$d"; done
 fi
 cd "$RH"
-if [ ! -e src/core/us_core.cpp ]; then
-  git apply "$REPO/engine/rhvoice-world-vocoder.patch"
-  cp -r "$REPO/engine/world" src/core/world
-  git apply "$REPO/engine/rhvoice-skip-bad-words.patch"
-  git apply "$REPO/engine/rhvoice-bilingual.patch"     # Arabic + English in one language and one voice
-  git apply "$REPO/engine/rhvoice-question-intonation.patch"   # 2.1: question intonation for voices without a key
+# 2.2: the patches are applied again whenever one of them (or the world sources) changed since the last build, on a clean
+# tree at the base commit, and a patch that does not apply stops the build. The unit sources are copied on every run, so
+# an edited source is always the one built. Order matters: each patch is made against the ones before it.
+PATCHES="rhvoice-world-vocoder.patch rhvoice-skip-bad-words.patch rhvoice-bilingual.patch rhvoice-question-intonation.patch"
+STAMP=$( (cd "$REPO/engine" && cat RHVOICE_BASE_COMMIT $PATCHES && find world -type f | sort | xargs cat) | sha256sum | cut -d' ' -f1)
+NEWPATCH=""
+if [ "$(cat .fasih-patches 2>/dev/null)" != "$STAMP" ]; then
+  echo "applying Fasih's engine patches"
+  git reset -q --hard "$(cat "$REPO/engine/RHVOICE_BASE_COMMIT")"
+  git clean -q -fd -e b -e bw -e boostinc -e .fasih-patches
+  for p in $PATCHES; do
+    git apply --whitespace=nowarn "$REPO/engine/$p" || { echo "engine/$p does not apply to RHVoice $(cat "$REPO/engine/RHVOICE_BASE_COMMIT")"; exit 1; }
+    if [ "$p" = rhvoice-world-vocoder.patch ]; then cp -r "$REPO/engine/world" src/core/world; fi
+  done
+  NEWPATCH=1
+fi
+{
   cp "$HERE/src/us_core.hpp" "$HERE/src/us_engine_impl.hpp" src/include/core/
   cp "$HERE/src/us_vocoder.hpp" src/include/core/
   cp "$HERE/src/us_core.cpp" "$HERE/src/us_engine_impl.cpp" "$HERE/src/us_vocoder.cpp" src/core/
@@ -49,6 +60,8 @@ if [ ! -e src/core/us_core.cpp ]; then
   mkdir -p src/core/miniz && cp "$HERE"/src/miniz/miniz.[ch] src/core/miniz/
   sed -i 's|#include "us_core.hpp"|#include "core/us_core.hpp"|' src/core/us_core.cpp
   sed -i 's|#include "us_vocoder.hpp"|#include "core/us_vocoder.hpp"|' src/core/us_vocoder.cpp
+}
+if [ -n "$NEWPATCH" ]; then
   python3 - <<'E'
 p='src/include/core/hts_engine_pool.hpp'; s=open(p).read()
 s=s.replace('#include "str_hts_engine_impl.hpp"','#include "str_hts_engine_impl.hpp"\n#include "us_engine_impl.hpp"')
@@ -63,6 +76,7 @@ s=s.replace('target_compile_definitions(RHVoice_core PRIVATE ENABLE_SONIC=1)','t
 s=s.replace('target_link_libraries(RHVoice_core "${libs2link}")','target_link_libraries(RHVoice_core "${libs2link}" ${fasih_extra_libs} ${CMAKE_DL_LIBS})')
 open(p,'w').write(s)
 E
+  echo "$STAMP" > .fasih-patches
 fi
 OPUS=$(cd "$OPUS_SRC" && pwd)
 if [ "$TARGET" = linux ]; then

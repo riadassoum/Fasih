@@ -384,8 +384,7 @@ def train():
 
 
 # ------------------------------------------------------------------ 3. pack and sample
-PREMIUM_FILES = ("voice.info", "voice.params", "units.bin", "audio.opa", "mel.bin", "marks.bin", "models.bin", "phonesim.txt",
-                 "layout.txt", "phones.txt", "context.txt", "weights.txt", "eq.txt")
+from pack_members import PREMIUM_FILES  # noqa: E402  (shared with tools/make_packs.py and the installer)
 
 
 def manifest():
