@@ -289,6 +289,14 @@ def process(text, diacritize=True, is_cancelled=None):
                 return out
             out = num  # continue: diacritize the number words like any Arabic text
             diacritize = True
+        elif _OTHER_SCRIPT.search(out) and not re.search(r"[A-Za-z\u00C0-\u024F]", out):
+            if char_request and len(out.strip()) == 1:
+                # one such character, being spelled: its Unicode name, in English, for the secondary voice
+                try:
+                    return unicodedata.name(out.strip()).lower()
+                except ValueError:
+                    pass
+            return _engine_safe(out).strip() or out
         else:
             return out  # pure Latin/other text: the English voice reads it
     if options.get("mixed_priority", "auto") == "auto":
@@ -363,9 +371,24 @@ def _numbers_to_words(s):
         if any(unicodedata.numeric(c, None) is not None for c in s) else s
 
 
+# 2.2: letters of scripts no Fasih voice reads (Cyrillic, Greek, Hebrew, Chinese, Japanese, Korean, Hindi, Thai...) were
+# dropped by the engine, or silenced the whole sentence; a short phrase now says that something was skipped there
+_OTHER_SCRIPT = re.compile("[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0590-\u05FF\u0900-\u0DFF\u0E00-\u0EFF"
+                           "\u10A0-\u10FF\u1100-\u11FF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]+"
+                           "(?:[ \t\n\u0300-\u036F]*[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0590-\u05FF\u0900-\u0DFF"
+                           "\u0E00-\u0EFF\u10A0-\u10FF\u1100-\u11FF\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF]+)*")
+_OTHER_SAID = " \u0646\u064e\u0635\u0651\u064c \u0628\u0650\u0644\u064f\u063a\u064e\u0629\u064d \u0623\u064f\u062e\u0652\u0631\u064e\u0649 "   # نَصٌّ بِلُغَةٍ أُخْرَى
+
+
+def other_script(text):
+    """Runs of letters no voice reads, as the phrase نَصٌّ بِلُغَةٍ أُخْرَى."""
+    return _OTHER_SCRIPT.sub(_OTHER_SAID, text) if text else text
+
+
 def _engine_safe(s):
     if not s:
         return s
+    s = other_script(s)
     s = _numbers_to_words(s)
     s = _WASL_AFTER_PAUSE.sub(lambda m: m.group(1) + m.group(2) + "\u0627", s)
     s = _BAD_WASL.sub("\u0627", s.translate(_RARE))
