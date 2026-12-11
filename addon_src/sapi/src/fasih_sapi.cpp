@@ -564,11 +564,10 @@ public:
 	STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs_); }
 	STDMETHODIMP_(ULONG) Release() override { LONG r = InterlockedDecrement(&refs_); if (!r) delete this; return r; }
 	STDMETHODIMP Next(ULONG n, ISpObjectToken** out, ULONG* fetched) override {
-		if (!out) return E_POINTER;
+		if (!out || (!fetched && n != 1)) return E_POINTER;   // 2.2: checked before anything moves or is referenced
 		ULONG k = 0;
 		while (k < n && pos_ < tokens_.size()) { out[k] = tokens_[pos_++]; out[k]->AddRef(); k++; }
 		if (fetched) *fetched = k;
-		else if (n != 1) return E_POINTER;
 		return k == n ? S_OK : S_FALSE;
 	}
 	STDMETHODIMP Skip(ULONG n) override { pos_ += n; if (pos_ > tokens_.size()) { pos_ = (ULONG)tokens_.size(); return S_FALSE; } return S_OK; }

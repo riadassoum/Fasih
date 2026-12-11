@@ -205,7 +205,8 @@ def prepare(text, day_first=True, homographs=False):
     t = re.sub(r"\b(" + REGNAL + r")\s+([IVXLC]{1,6})\b", lambda m: m.group(1) + " the " + ordinal(roman(m.group(2))), t)
     # numbers: percentages, decimals, IP-style dotted numbers
     t = re.sub(r"(\d)\s?%", r"\1 percent", t)
-    t = re.sub(r"\b(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?\b", lambda m: " dot ".join(g for g in m.groups() if g), t)
+    # 2.2: also right after a letter (v1.12.20 is a version, not 1.12 point 2 0)
+    t = re.sub(r"(?<![\d.])(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?\b", lambda m: " dot ".join(g for g in m.groups() if g), t)
     t = re.sub(r"\b(\d+)\.(\d+)\b", lambda m: m.group(1) + " point " + " ".join(m.group(2)), t)
     # units after a number
     def unit(m):

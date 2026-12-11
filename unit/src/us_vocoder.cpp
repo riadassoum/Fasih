@@ -235,7 +235,7 @@ namespace fasih_us
     }
     size_t T=0;
     std::vector<float> m=p->mel(a,T);
-    if(getenv("FASIH_DUMP_MEL")){ FILE* df=fopen(getenv("FASIH_DUMP_MEL"),"wb"); fwrite(m.data(),4,m.size(),df); fclose(df); }
+    if(const char* dm=getenv("FASIH_DUMP_MEL")){ if(FILE* df=fopen(dm,"wb")){ fwrite(m.data(),4,m.size(),df); fclose(df); } }   // 2.2: checked
     // blend the spectrum across every join: interpolate over three frames either side, half strength
     const std::vector<float> orig=m;
     for(size_t j: joins)
