@@ -999,6 +999,30 @@ def _diac_run_chunked(fn, run_text, limit=None, is_cancelled=None):
     return "".join(out)
 
 
+# 2.2 (O-09): Rawi reads a word from the sentence around it, and with too little sentence it guesses. Measured on 250
+# sentences of the Fasih corpus (every word of three letters or more, the last letter's mark set aside): a word alone
+# is right 57.9% of the time with Rawi and 93.0% with Barq; 2 words 80.9% / 95.7%, 5 words 90.4% / 96.1%, 8 words
+# 94.0% / 97.7%, 12 words 97.4% / 97.9%; a whole sentence 99.5% / 97.9%. Rawi + Barq (the default): 91.9%, 94.1%,
+# 95.5% at 3 words, 96.2%, 97.2%, and 99.1% for a sentence. So when Rawi or Rawi + Barq is chosen, a text of fewer
+# than 8 Arabic words (a word read alone, a menu item, a short line) goes to Barq, and everything longer is unchanged.
+SHORT_TEXT_WORDS = 8
+_AR_WORD = re.compile("[\u0621-\u064A]{2,}")
+
+
+def _short_text_backend(text, backend):
+    name = backend or _current
+    if name not in ("rawi", "rawi_barq") or os.environ.get("FASIH_SHORT_TEXT_BARQ") == "0":
+        return backend
+    if len(_AR_WORD.findall(text)) >= SHORT_TEXT_WORDS:
+        return backend
+    try:
+        if _Shams.available():
+            return "shams"
+    except Exception:
+        pass
+    return backend
+
+
 def diacritize_strict(text, backend=None, is_cancelled=None):
     """Diacritize with the chosen backend, then apply ClaritySynth's shared
     post-diacritization corrections (bracket cleanup, correct الله vowelling,
@@ -1021,6 +1045,7 @@ def diacritize_strict(text, backend=None, is_cancelled=None):
         except Exception:
             pass
     _cancel.cb = is_cancelled           # 2.2: the stop reaches Rawi's wait too, on this thread
+    backend = _short_text_backend(text, backend)
     try:
         out = _diacritize_strict_raw(text, backend, is_cancelled)
     finally:

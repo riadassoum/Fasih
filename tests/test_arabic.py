@@ -124,7 +124,10 @@ if lib and addon:
     import fasih.arabic_pipeline as ap
     ap.init_dictionaries(tempfile.mkdtemp())
     from fasih.arabic import ar_tashkeel as _at
-    _at.set_backend("rawi")          # the driver's default; the module default depends on which model files exist
+    # these expectations are Rawi's on short phrases: Rawi alone, without the short-text rule (tested below)
+    ap.options["diacritizer"] = "rawi"
+    os.environ["FASIH_SHORT_TEXT_BARQ"] = "0"
+    _at.set_backend("rawi")
     # 2.2: expectations brought to light case endings, the default since 1.x (a pause at a comma or colon, no case
     # ending mid-phrase); they only run with Rawi present, so they had not followed
     for src, want in [("أما بعد", "أَمَّا بَعْد"), ("من الصبر", "مِنَ ٱلصَّبْر"), ("شدّ الحبل", "شَدَّ ٱلحَبْل"),
@@ -140,6 +143,14 @@ if lib and addon:
         check("mixed " + src, want in ap.process(src), True)
     ap.options["mixed_priority"] = "arabic"
     check("mixed, Arabic first", "وَّل" in ap.process("أنا أحب اللعب: I like playing"), True)
+    # O-09: fewer than 8 Arabic words go to Barq when Rawi or Rawi + Barq is chosen, and only then
+    os.environ.pop("FASIH_SHORT_TEXT_BARQ", None)
+    if _at._Shams.available():
+        check("short text: one word to Barq", _at._short_text_backend("كتبت", "rawi"), "shams")
+        check("short text: hybrid too", _at._short_text_backend("الواجب كتبت", "rawi_barq"), "shams")
+        check("short text: 8 words stay with Rawi", _at._short_text_backend("ذهب الولد إلى المدرسة صباحا ثم عاد مساء", "rawi"), "rawi")
+    check("short text: Barq chosen stays Barq", _at._short_text_backend("كتبت", "shams"), "shams")
+    os.environ["FASIH_SHORT_TEXT_BARQ"] = "0"
     _polls = []
     ap.process("هذه جملة أولى. وهذه جملة ثانية. وهذه ثالثة.", is_cancelled=lambda: _polls.append(1) or False)
     check("diacritizer polls the cancel callback", len(_polls) > 0, True)
