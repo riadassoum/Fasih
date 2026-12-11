@@ -1085,19 +1085,91 @@ def _premium_voices():
 	return sorted(found, key=lambda x: x[0].lower())
 
 
+class LearnDialog(wx.Dialog):
+	"""2.2: a Premium voice learning its network now (trainer/bin/fasih-us-learn), with a progress bar and Cancel, like
+	downloading a voice. result: True when the network was learned and written."""
+
+	def __init__(self, parent, name, data):
+		super().__init__(parent, title=_("Fasih: learning {voice}").format(voice=name))
+		self.name, self.data, self.result, self.proc, self.cancelled = name, data, False, None, False
+		s = wx.BoxSizer(wx.VERTICAL)
+		self.status = wx.StaticText(self, label=_("{voice} is learning from its recordings. This takes one to three minutes; you can go on using NVDA.").format(voice=name))
+		s.Add(self.status, 0, wx.ALL, 8)
+		self.gauge = wx.Gauge(self, range=100, size=(360, -1))
+		s.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+		cancel = wx.Button(self, wx.ID_CANCEL, _("&Cancel"))
+		cancel.Bind(wx.EVT_BUTTON, self.onCancel)
+		self.Bind(wx.EVT_CLOSE, self.onCancel)
+		s.Add(cancel, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+		self.SetSizerAndFit(s)
+		self.CentreOnScreen()
+		cancel.SetFocus()
+		threading.Thread(target=self._run, daemon=True).start()
+
+	def _run(self):
+		exe = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "trainer", "bin", "fasih-us-learn.exe")
+		reason = ""
+		try:
+			import subprocess
+			self.proc = subprocess.Popen([exe, self.data], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+				creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), encoding="utf-8", errors="replace")
+			last = -1
+			for line in self.proc.stdout:
+				if line.startswith("progress "):
+					pct = int(float(line.split()[1]) * 100)
+					if pct != last:
+						last = pct
+						wx.CallAfter(self._progress, pct)
+				elif line.startswith("done"):
+					self.result = True
+				elif line.startswith("failed"):
+					reason = line[7:].strip()
+			self.proc.wait()
+			self.result = self.result and self.proc.returncode == 0
+		except Exception as e:
+			log.error("Fasih: learning a voice network", exc_info=True)
+			reason = str(e)
+		finally:
+			try:
+				os.remove(os.path.join(self.data, "join.fasihnet.part"))
+			except OSError:
+				pass
+		wx.CallAfter(self._finish, reason)
+
+	def _progress(self, pct):
+		if not self.cancelled:
+			self.gauge.SetValue(min(100, pct))
+
+	def _finish(self, reason):
+		if not self.cancelled and not self.result:
+			log.warning("Fasih: %s did not learn its network: %s" % (self.name, reason))
+			messageBox(_("{voice} could not learn its network. See NVDA's log for details.").format(voice=self.name), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+		if self.IsModal():
+			self.EndModal(wx.ID_OK if self.result else wx.ID_CANCEL)
+
+	def onCancel(self, evt):
+		self.cancelled = True
+		if self.proc and self.proc.poll() is None:
+			try:
+				self.proc.kill()
+			except Exception:
+				pass
+		else:
+			wx.CallAfter(self._finish, "")
+
+
 class VoiceNetworksDialog(wx.Dialog):
-	"""2.2: which Premium voices choose their recorded pieces with their neural network. A voice switched on learns from
-	its recordings the first time it speaks afterwards (in the background, once), and keeps what it learned next to
-	itself; switching it off again takes effect within two seconds and keeps what was learned."""
+	"""2.2: which Premium voices choose their recorded pieces with their neural network. Checking a voice that has not
+	learned yet learns now, in a window with a progress bar and Cancel; the voice keeps what it learned next to itself.
+	Switching a voice off takes effect within two seconds and keeps what was learned."""
 
 	def __init__(self, parent):
 		super().__init__(parent, title=_("Fasih: voice networks"))
 		self.voices = _premium_voices()
 		s = wx.BoxSizer(wx.VERTICAL)
 		s.Add(wx.StaticText(self, label=_("Checked Premium voices use a neural network, learned from the voice's own recordings, "
-			"to choose which recorded pieces to join, so joins follow the way the speaker talks. The first time a checked voice "
-			"speaks, it learns in the background (one to three minutes, once), while it already speaks; what it learned is kept "
-			"with the voice.")), 0, wx.ALL, 8)
+			"to choose which recorded pieces to join, so joins follow the way the speaker talks. A voice learns once, when you "
+			"first check it (one to three minutes); what it learned is kept with the voice.")), 0, wx.ALL, 8)
 		s.Add(wx.StaticText(self, label=_("&Premium voices:")), 0, wx.LEFT | wx.RIGHT, 8)
 		self.list = wx.CheckListBox(self, choices=[self._label(n, d) for n, d in self.voices])
 		for i, (n, d) in enumerate(self.voices):
@@ -1120,7 +1192,7 @@ class VoiceNetworksDialog(wx.Dialog):
 		if os.path.isfile(os.path.join(data, "join.fasihnet")):
 			state = _("learned")
 		else:
-			state = _("learns the first time it speaks")
+			state = _("not learned yet")
 		return "%s (%s)" % (name, state)
 
 	def onCheck(self, evt):
@@ -1129,6 +1201,15 @@ class VoiceNetworksDialog(wx.Dialog):
 		flag = os.path.join(data, "join.on")
 		try:
 			if self.list.IsChecked(i):
+				if not os.path.isfile(os.path.join(data, "join.fasihnet")):
+					d = LearnDialog(self, name, data)
+					ok = d.ShowModal() == wx.ID_OK
+					d.Destroy()
+					if not ok:
+						self.list.Check(i, False)
+						return
+					self.list.SetString(i, self._label(name, data))
+					self.list.Check(i, True)
 				open(flag, "w").close()
 				ui.message(_("Network on for {voice}").format(voice=name))
 			else:

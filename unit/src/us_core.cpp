@@ -1819,8 +1819,9 @@ namespace fasih_us
     }
   }
 
-  void join_net::build(const voice& v,const std::string& file)
+  void join_net::build(const voice& v,const std::string& file,const std::function<bool(double)>& progress)
   {
+    auto said=[&](double f)->bool{ return !progress||progress(f); };
     const auto& U=v.units();
     const size_t n=U.size();
     const int sr=v.sample_rate();
@@ -1837,6 +1838,7 @@ namespace fasih_us
       std::vector<float> buf;
       for(uint32_t ut=0;ut<v.utt_count();++ut)
         {
+          if(ut%20==0&&!said(0.6*ut/v.utt_count())) return;     // measuring: the first 60%
           const uint64_t a=v.utt_start(ut), b=v.utt_end(ut);
           buf.assign(size_t(b-a)+N,0.0f);
           v.read(ut,a,b,buf.data()+N/2);
@@ -1904,6 +1906,7 @@ namespace fasih_us
     int t=0;
     for(size_t step=0;step<steps_total;++step)
       {
+        if(step%4000==0&&!said(0.6+0.37*double(step)/steps_total)) return;   // learning: up to 97%
         uint32_t a=pairs[n_test+step%(pairs.size()-n_test)], b=a+1;
         uint32_t neg[K]; others(b,neg);
         float xa[NI], ha[NH], za[NZ];
@@ -1968,6 +1971,7 @@ namespace fasih_us
     const bool good=acc_net>acc_raw&&std::isfinite(scale);
     if(prof) std::fprintf(stderr,"join net: held-out, the real next unit ranked first among 8 of the same sound: %.1f%% by plain mel distance, %.1f%% by the network%s (%.0f s in all)\n",100*acc_raw,100*acc_net,good?"":" (not used)",std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count());
     if(!good) return;
+    if(!said(0.98)) return;
     // 5. keep it next to the voice (written to a temporary name, then renamed, so a half-written file is never read)
     try
       {
@@ -1996,6 +2000,7 @@ namespace fasih_us
 #endif
       }
     catch(...) {}
+    said(1.0);
     ok.store(true);
   }
 

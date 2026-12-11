@@ -1452,9 +1452,6 @@ msgstr "تتوفر إصدارات أحدث من أصوات فصيح: قائمة 
 msgid "Fasih: voice networks"
 msgstr "فصيح: شبكات الأصوات"
 
-msgid "Checked Premium voices use a neural network, learned from the voice's own recordings, to choose which recorded pieces to join, so joins follow the way the speaker talks. The first time a checked voice speaks, it learns in the background (one to three minutes, once), while it already speaks; what it learned is kept with the voice."
-msgstr "الأصوات الممتازة المحدَّدة تستعمل شبكة عصبية تعلّمت من تسجيلات الصوت نفسه، لتختار المقاطع المسجَّلة التي توصل بعضها ببعض، فيأتي الوصل على طريقة كلام المتحدث. وفي أول مرة يتكلم فيها صوت محدَّد يتعلّم في الخلفية (من دقيقة إلى ثلاث دقائق، مرة واحدة) وهو يتكلم، ويُحفظ ما تعلّمه مع الصوت."
-
 msgid "&Premium voices:"
 msgstr "الأصوات ال&ممتازة:"
 
@@ -1466,9 +1463,6 @@ msgstr "إ&غلاق"
 
 msgid "learned"
 msgstr "تعلَّم"
-
-msgid "learns the first time it speaks"
-msgstr "يتعلّم في أول مرة يتكلم فيها"
 
 msgid "Network on for {voice}"
 msgstr "الشبكة مفعَّلة لـ{voice}"
@@ -1490,3 +1484,18 @@ msgstr "الإنجليزية: أصوات فصيح"
 
 msgid "French: Fasih voices"
 msgstr "الفرنسية: أصوات فصيح"
+
+msgid "Checked Premium voices use a neural network, learned from the voice's own recordings, to choose which recorded pieces to join, so joins follow the way the speaker talks. A voice learns once, when you first check it (one to three minutes); what it learned is kept with the voice."
+msgstr "الأصوات الممتازة المحدَّدة تستعمل شبكة عصبية تعلّمت من تسجيلات الصوت نفسه، لتختار المقاطع المسجَّلة التي توصل بعضها ببعض، فيأتي الوصل على طريقة كلام المتحدث. ويتعلّم الصوت مرة واحدة عند أول تحديد له (من دقيقة إلى ثلاث دقائق)، ويُحفظ ما تعلّمه مع الصوت."
+
+msgid "not learned yet"
+msgstr "لم يتعلّم بعد"
+
+msgid "Fasih: learning {voice}"
+msgstr "فصيح: {voice} يتعلّم"
+
+msgid "{voice} is learning from its recordings. This takes one to three minutes; you can go on using NVDA."
+msgstr "{voice} يتعلّم من تسجيلاته. يستغرق ذلك من دقيقة إلى ثلاث دقائق، ويمكنك متابعة استعمال NVDA."
+
+msgid "{voice} could not learn its network. See NVDA's log for details."
+msgstr "تعذّر على {voice} أن يتعلّم شبكته. راجع سجل NVDA لمعرفة التفاصيل."

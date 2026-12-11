@@ -1,7 +1,7 @@
 #!/bin/bash
 # build_trainer_tools.sh: the Windows programs the voice trainer in the add-on needs (third_party/trainer-win-x64):
 # RHVoice-make-hts-labels.exe (labels from text, links to the add-on's libRHVoice_core.dll), fasih-us-encode.exe and
-# fasih-us-usage.exe (premium voices). Needs the Windows engine build of unit/build_engine.sh "" windows (zig).
+# fasih-us-usage.exe (premium voices), fasih-us-learn.exe (Voice networks). Needs the Windows engine build of unit/build_engine.sh "" windows (zig).
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 RH=${RH:-$REPO/build/rhvoice}; O=${OPUS:-$REPO/build/opus}; OUT=$REPO/third_party/trainer-win-x64
@@ -17,5 +17,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 "$Z/zcc" -O2 -c -o "$T/miniz.o" src/miniz/miniz.c
 "$Z/zc++" -O2 -std=c++17 -I"$O/include" -o "$OUT/fasih-us-encode.exe" src/us_encode.cpp "$O/bwin/libopus.a"
 "$Z/zc++" -O2 -std=c++17 -DFASIH_US_OPUS -Isrc -I"$O/include" -o "$OUT/fasih-us-usage.exe" src/us_usage.cpp src/us_core.cpp src/us_vocoder.cpp "$T/miniz.o" "$O/bwin/libopus.a"
+# fasih-us-learn.exe: a Premium voice's join network, learned when the user switches it on (Voice networks window)
+"$Z/zc++" -O2 -std=c++17 -DFASIH_US_OPUS -Isrc -I"$O/include" -o "$OUT/fasih-us-learn.exe" src/us_learn.cpp src/us_core.cpp src/us_vocoder.cpp "$T/miniz.o" "$O/bwin/libopus.a" -lshell32
 rm -f "$OUT"/*.pdb "$OUT"/*.lib
 ls -la "$OUT"

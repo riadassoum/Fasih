@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <list>
@@ -62,7 +63,8 @@ namespace fasih_us
     double scale{1.0};
     double acc_raw{0}, acc_net{0};      // held-out: real successor ranked first among 8, by plain mel distance / by the net
     bool load(const class voice& v,const std::string& file);
-    void build(const class voice& v,const std::string& file);
+    // progress(fraction) is called now and then; returning false stops the work (nothing is written)
+    void build(const class voice& v,const std::string& file,const std::function<bool(double)>& progress={});
   private:
     mlp pred;
     std::vector<float> phone_vec;       // phones x NP

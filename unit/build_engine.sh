@@ -91,6 +91,7 @@ if [ "$TARGET" = linux ]; then
   g++ -O2 -std=c++17 -I"$OPUS/include" -o "$HERE/bin/fasih-us-encode" "$HERE/src/us_encode.cpp" "$OPUS/bl/libopus.a" -lm
   g++ -O2 -std=c++17 -I"$OPUS/include" -o "$HERE/bin/fasih-us-decode" "$HERE/src/us_decode.cpp" "$OPUS/bl/libopus.a" -lm
   g++ -O2 -std=c++17 -DFASIH_US_OPUS -I"$HERE/src" -I"$OPUS/include" -o "$HERE/bin/fasih-us-usage" "$HERE/src/us_usage.cpp" "$HERE/src/us_core.cpp" "$HERE/src/us_vocoder.cpp" "$HERE/bin/miniz.o" "$OPUS/bl/libopus.a" -lm -ldl -lpthread
+  g++ -O2 -std=c++17 -DFASIH_US_OPUS -I"$HERE/src" -I"$OPUS/include" -o "$HERE/bin/fasih-us-learn" "$HERE/src/us_learn.cpp" "$HERE/src/us_core.cpp" "$HERE/src/us_vocoder.cpp" "$HERE/bin/miniz.o" "$OPUS/bl/libopus.a" -lm -ldl -lpthread
   echo "engine built: $RH/b (the training scripts find it there)"
   exit 0
 fi
