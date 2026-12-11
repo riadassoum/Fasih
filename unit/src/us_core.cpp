@@ -1159,15 +1159,25 @@ namespace fasih_us
           while(k+1<mk.size()&&std::fabs(mk[k+1]-t)<=std::fabs(mk[k]-t)) ++k;
           bool voiced=vo[k];
           int P=voiced?period(k):UV;
+          // 2.2: a voiced grain spans exactly from the previous pitch mark to the next one (each side its own half
+          // window), so two grains never mix parts of periods of different lengths, which was heard as a slight noise
+          int Pl=P, Pr=P;
+          if(voiced)
+            {
+              if(k>0&&vo[k-1]){ int64_t d=mk[k]-mk[k-1]; if(d>=sr/500&&d<=sr/50) Pl=int(d); }
+              if(k+1<mk.size()&&vo[k+1]){ int64_t d=mk[k+1]-mk[k]; if(d>=sr/500&&d<=sr/50) Pr=int(d); }
+            }
           int64_t src=voiced?mk[k]:int64_t(t);
           int64_t dst=int64_t(std::lround(t));
-          for(int j=-P;j<P;++j)
+          for(int j=-Pl;j<Pr;++j)
             {
               int64_t si=src+j, di=dst+j;
               if(si<0||si>=L||di<z0||di>=z1) continue;
-              float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/P));
+              const int H=j<0?Pl:Pr;
+              float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/H));
               o[di-z0]+=w*s.buf[si]; ws[di-z0]+=w;
             }
+          if(voiced) P=Pr;
           double g=voiced?sc(dst):1.0;
           if(g<0.5) g=0.5; if(g>2.0) g=2.0;
           t+=P/g;
