@@ -35,7 +35,6 @@ def ipa_tokens(s):
     for t in s.split():
         while t and t[0] in "ˈˌ":
             pending = 1 if t[0] == "ˈ" else 2; t = t[1:]
-        t = t.replace("̩", "̩")
         if not t: continue
         if t in ("ˈ", "ˌ", ".", "‿"): continue
         key = t if t in IPA else t.rstrip("̥̚ʰʲ̯")
@@ -99,9 +98,9 @@ for line in open(WP, encoding="utf-8"):
     w, p = line.rstrip("\n").split("\t")
     w = w.lower()
     if not WORD.fullmatch(w) or w in lex or w in seen: continue
-    seen.add(w)
     t = ipa_tokens(p)
     if not t: continue
+    seen.add(w)          # 2.2: after the check, so a later, readable transcription of the same word is still used
     # stress: from eSpeak's own reading of the word, vowel by vowel, when the vowel counts agree
     e = espeak_g2p.ipa(w)
     et = ipa_tokens(e) if "(" not in e else None

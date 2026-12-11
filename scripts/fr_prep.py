@@ -219,7 +219,9 @@ def _symbols(text):
         if d > calendar.monthrange(int(y), mo)[1]: return m.group(0)     # 2.2: 31/02/2026 n'est pas une date
         return ("1er" if d == 1 else str(d)) + " " + mois[mo - 1] + " " + y
     text = re.sub(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", date, text)
-    text = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", lambda m: date(type("M", (), {"group": lambda self, i: [m.group(0), m.group(3), m.group(2), m.group(1)][i]})()), text)
+    # ISO dates: the same reading, with the fields given in day, month, year order (no fake match object)
+    text = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b",
+                  lambda m: date(re.match(r"(\d+)/(\d+)/(\d+)", "%s/%s/%s" % (m.group(3), m.group(2), m.group(1)))) or m.group(0), text)
     # sigles : PDF, SNCF, USB épelés avec les noms des lettres
     text = re.sub(r"\b[A-Z]{2,5}\b", lambda m: m.group(0) if m.group(0) in WORD_ACRONYMS or m.group(0) in ("XXI",) else spell(m.group(0)), text)
     text = re.sub(r"(?<=\w)\s*&\s*(?=\w)", " et ", text)
@@ -323,7 +325,7 @@ def _homographs(toks):
             neg = any(x in ("ne", "n'", "non", "ni") or (x or "").startswith(("n'",)) for _, x in words[max(0, i - 4):i])
             if (n1 is None and not neg) or (p1 == "en" and not neg) or (p1 is None and n1 is None) or (p1 is None and toks[k][:1].isupper() is False and n1 is None):
                 toks[k] = "plusfin"
-            elif (p1 == "de" and n1 is None) or (p1 in (None,) and w == "plus" and n1 in ("de",) and False):
+            elif p1 == "de" and n1 is None:
                 toks[k] = "plusfin"
         elif w in ("l'est", "l'est-ce") and p1 in ("à", "de", "vers", "dans", "par", "depuis", "nord", "sud"):
             toks[k] = "l'estpoint"

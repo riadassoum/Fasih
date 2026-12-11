@@ -10,7 +10,9 @@ _lib.espeak_TextToPhonemes.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.c
 
 
 def voice(name):
-    _lib.espeak_SetVoiceByName(name.encode())
+    # 2.2: a voice eSpeak does not have stops the build, instead of transcribing with whatever voice was set
+    if _lib.espeak_SetVoiceByName(name.encode()) != 0:
+        raise RuntimeError("eSpeak has no voice " + name)
 
 
 def ipa(text):

@@ -13,12 +13,14 @@ for s in range(ns):
     a = [struct.unpack_from(">IHH", d, o + 8 * k) for k in range(na)]; o += 8 * na
     final.append(f); arcs.append(a)
 out = open(sys.argv[2], "w", encoding="utf-8")
-stack = [(0, "", ())]
+stack = [(0, "", (), 0)]
 count = 0
 while stack:
-    s, i, ph = stack.pop()
+    s, i, ph, depth = stack.pop()
+    if depth > ns:
+        sys.exit("the FST has a cycle (a path longer than its number of states); it is not a lexicon")
     if final[s]:
         out.write(i + "\t" + " ".join(ph) + "\n"); count += 1
     for dest, isy, osy in arcs[s]:
-        stack.append((dest, i + sym[isy], ph + ((sym[osy],) if osy else ())))
+        stack.append((dest, i + sym[isy], ph + ((sym[osy],) if osy else ()), depth + 1))
 print(count, "paths", file=sys.stderr)

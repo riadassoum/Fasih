@@ -12,13 +12,14 @@ def load(p):
         states.append((fin,arcs))
     return syms,states
 def paths(syms,states,limit=None):
-    out=[]; stack=[(0,"",[])]
+    out=[]; stack=[(0,"",[],0)]
     while stack:
-        s,inp,outp=stack.pop()
+        s,inp,outp,depth=stack.pop()
+        if depth>len(states): raise ValueError("the FST has a cycle")
         fin,arcs=states[s]
         if fin: out.append((inp,outp))
         if limit and len(out)>=limit: break
-        for d,i,o in arcs: stack.append((d,inp+syms[i],outp+([syms[o]] if syms[o] else [])))
+        for d,i,o in arcs: stack.append((d,inp+syms[i],outp+([syms[o]] if syms[o] else []),depth+1))
     return out
 if __name__=="__main__":
     syms,states=load(sys.argv[1]); print(len(states),"states;",len(syms),"symbols")

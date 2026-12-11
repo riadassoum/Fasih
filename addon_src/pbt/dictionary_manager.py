@@ -72,9 +72,12 @@ class EmojiTrie:
                 if result and not result[-1].endswith(" "):
                     result.append(" ")
                 result.append(match_repl)
-                if j < n and text[j] != " ":
+                end = i + match_len
+                while end < n and text[end] == "\ufe0f":     # 2.2: a variation selector after the match is not read raw
+                    end += 1
+                if end < n and text[end] != " ":              # 2.2: the character after the match, not after the scan
                     result.append(" ")
-                i += match_len
+                i = end
             else:
                 result.append(text[i])
                 i += 1
@@ -101,6 +104,8 @@ def is_genuine_emoji_or_flag(cp):
     for ch in cp:
         code = ord(ch)
         if 0x1F1E6 <= code <= 0x1F1FF:
+            return True
+        if code == 0x20E3:              # 2.2: keycaps (1️⃣ #️⃣) are emojis too
             return True
         if code in (0x1F3F4, 0x1F3F3):
             return True

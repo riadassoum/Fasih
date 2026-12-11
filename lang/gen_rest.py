@@ -28,7 +28,6 @@ regex [C | V]+ .o. MarkSyl .o. Stress ;
 """)
 
 # ---------------------------------------------------------------- tok.foma
-LATIN = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 AR_DIG = "٠١٢٣٤٥٦٧٨٩"
 w("tok.foma", f"""source alphabet.foma
 define NZDigit 1|2|3|4|5|6|7|8|9 ;
