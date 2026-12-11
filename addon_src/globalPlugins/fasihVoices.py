@@ -62,7 +62,12 @@ LANG_LABELS = {
 }
 # 2.2 (pull request #2, islambenmebarekdz-collab): Fasih's own voices listed under their language, so its English and
 # French voices are found under English and French
-FASIH_GROUPS = (("ar", _("Arabic: Fasih voices")), ("en", _("English: Fasih voices")), ("fr", _("French: Fasih voices")))
+FASIH_GROUPS = (("ar", _("Arabic: Fasih voices")), ("en", _("English: Fasih voices")), ("fr", _("French: Fasih voices")),
+                # 2.2: languages whose reading rules Fasih has, offered as language packs (for voices trained by the community)
+                ("de", _("German: Fasih language and voices")), ("nb", _("Norwegian: Fasih language and voices")),
+                ("tr", _("Turkish: Fasih language and voices")))
+# voices.json's language names for the languages above that are not Arabic
+FASIH_LANG_CODES = {"English": "en", "French": "fr", "German": "de", "Norwegian": "nb", "Turkish": "tr"}
 
 
 def _fasih_groups(voices):
@@ -71,7 +76,7 @@ def _fasih_groups(voices):
 	found = {}
 	for v in voices:
 		lang = str(v.get("language") or "Arabic")
-		code = "en" if lang.startswith("English") else "fr" if lang.startswith("French") else "ar"
+		code = next((c for name, c in FASIH_LANG_CODES.items() if lang.startswith(name)), "ar")
 		found.setdefault(code, []).append(v)
 	return [{"lang2code": code, "name": label, "fasih": True, "voices": found[code]} for code, label in FASIH_GROUPS if code in found]
 
@@ -161,6 +166,11 @@ class FasihVoiceBundle(addonHandler.AddonBundle):
 		self._conf["name"] = "RHVoice-voice-fasih-%s" % voice["id"]
 		# Translators: the summary of a downloaded voice in NVDA's add-on manager; %s is the voice's name
 		self._conf["summary"] = (_("Fasih %s (premium Arabic voice)") if voice.get("quality") == "premium" else _("Fasih %s (Arabic voice)")) % _localized(voice, "name")
+		if voice.get("kind") == "language":
+			# 2.2: a language pack (German, Norwegian, Turkish): the reading rules its voices and the trainer need
+			self._conf["name"] = "RHVoice-language-fasih-%s" % voice["id"]
+			# Translators: the summary of a downloaded language in NVDA's add-on manager; %s is the language's name
+			self._conf["summary"] = _("Fasih %s language") % _localized(voice, "name")
 		self._conf["description"] = _localized(voice, "description") or self._conf["summary"]
 		self._conf["author"] = voice.get("author", "Riad Assoum")
 		self._conf["version"] = voice["version"]
@@ -640,7 +650,10 @@ class VoicesDialog(wx.Dialog):
 			else:
 				status = _("Will be installed after restart") if b.isPendingInstall else _("Not installed")
 			label = voice["name"]
-			if lang.get("fasih"):
+			if lang.get("fasih") and voice.get("kind") == "language":
+				# Translators: a language pack in the download window; %s is the language's name
+				label = _("%s language (needed by its voices and to train one)") % _localized(voice, "name")
+			elif lang.get("fasih"):
 				label = "%s (%s, %s)" % (_localized(voice, "name"),
 					_("premium") if voice.get("quality") == "premium" else _("compact"),
 					_("female") if voice.get("gender") == "female" else _("male"))
@@ -692,6 +705,12 @@ class VoicesDialog(wx.Dialog):
 
 	def onInstall(self, evt):
 		todo = [(i, b) for i, b in self.targets() if self._installable(b)]
+		# 2.2: a voice in a language Fasih offers as a pack (German, Norwegian, Turkish) needs that language: it comes along
+		packs = [(j, b) for j, b in enumerate(self.bundles) if isinstance(b, FasihVoiceBundle) and b._voice.get("kind") == "language"]
+		if any(b._voice.get("kind") != "language" for _i, b in todo):
+			for j, p in packs:
+				if not p.isInstalled and not p.isPendingInstall and all(p is not b for _i, b in todo):
+					todo.insert(0, (j, p))
 		done = []
 		for n, (i, bundle) in enumerate(todo, 1):
 			res = self._installOne(bundle, n, len(todo))
@@ -702,7 +721,7 @@ class VoicesDialog(wx.Dialog):
 		if done:
 			self.restart = True
 			fasih = any(isinstance(b, FasihVoiceBundle) for _i, b in todo)
-			if fasih and len(done) == 1:
+			if fasih and len(done) == 1 and todo[0][1]._voice.get("kind") != "language":
 				# 2.2: one new Fasih voice: offered at once, with the restart it needs
 				profile = done[0]
 				if messageBox(_("{voice} is installed. Restart NVDA now and speak with {voice}?").format(voice=profile), _("Voices installed"),
@@ -953,8 +972,9 @@ def _installed_languages():
 	except Exception:
 		langs.update(("Arabic", "English", "French", "EnglishGB", "ArabicEnglish"))
 	for a in addonHandler.getRunningAddons():
-		if os.path.isfile(os.path.join(a.path, "langdata", "language.info")):
-			langs.add(_voice_info(open(os.path.join(a.path, "langdata", "language.info"), encoding="utf-8").read()).get("name", ""))
+		for sub in ("langdata", "data"):     # 2.2: Fasih's language packs keep the language in data/
+			if os.path.isfile(os.path.join(a.path, sub, "language.info")):
+				langs.add(_voice_info(open(os.path.join(a.path, sub, "language.info"), encoding="utf-8").read()).get("name", ""))
 	return langs
 
 

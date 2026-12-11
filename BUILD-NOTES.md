@@ -10,7 +10,7 @@ How Fasih is put together, for anyone rebuilding or retraining it. The README ex
 
 ## Engine
 
-RHVoice at the commit in `engine/RHVOICE_BASE_COMMIT` with six patches, applied in this order by `unit/build_engine.sh` (each is made against the ones before it; CI applies them to a fresh checkout):
+RHVoice at the commit in `engine/RHVOICE_BASE_COMMIT` with seven patches, applied in this order by `unit/build_engine.sh` (each is made against the ones before it; CI applies them to a fresh checkout):
 
 1. `rhvoice-portability.patch`: the old tclap headers' copy constructors written without `<T>`, which recent compilers refuse.
 2. `rhvoice-world-vocoder.patch` (plus `engine/world`, copied to `src/core/world`): the WORLD vocoder, used by voices whose label format contains `WORLD`, and the modulation spectrum postfilter (when a voice has `ms_gain.txt` next to its `voice.data`, each mel-cepstral trajectory of a generation window is filtered in the modulation-frequency domain with those gains; `tools/ms_estimate.py` measures them).
@@ -18,6 +18,7 @@ RHVoice at the commit in `engine/RHVOICE_BASE_COMMIT` with six patches, applied 
 4. `rhvoice-skip-bad-words.patch`: a word the rules cannot tokenize, pronounce or divide into syllables is left out instead of silencing the sentence, a sentence with no readable word is left out instead of silencing the message, and an invalid question pattern keeps the default sentence type.
 5. `rhvoice-bilingual.patch`: a data-only language whose folder holds `en/cmulex.fst` reads Latin words with that English dictionary (Fasih's bilingual voices).
 6. `rhvoice-question-intonation.patch`: question intonation for voices without a pitch key.
+7. `rhvoice-compounds.patch`: a data-only language with `compound.txt` (German, Norwegian) reads a word missing from its lexicon as a compound when it can: prefixes, then lexicon words longest first joined by the listed linking letters, then a suffix, each piece with its lexicon pronunciation and stress.
 
 `build_engine.sh` reapplies the patches on a clean tree whenever one of them changes, and stops when one does not apply.
 
@@ -45,3 +46,7 @@ Every other native program the add-on ships has its recipe in the repository, al
 For another language set `RHV_LANG`, `RHV_LANG_DIR`, `RHV_DATA`, and `RHV_F0_MIN`/`RHV_F0_MAX` for the voice's pitch range.
 
 `tools/freeze_stats.py` keeps only the statistics a finished voice needs to be written again. `tools/hts_edit.py` and `tools/prebuilt.py` match a voice delivered already built (rate, level, tone) without its training data.
+
+## German, Norwegian and Turkish (2.2)
+
+`lang_more/build_lang.sh de|nb|tr OUT` builds one of these data-only languages (lexicon, rules, compounds, syllables, numbers) from `lang_more/<code>.py`, fetching its pronunciation sources into `build/lexsrc`; `lang_more/README.md` lists them with their licences. `tools/make_lang_packs.py OUT` builds the three as downloads (`Fasih-language-<Name>.zip`) and keeps their catalogue entries in `tools/voice_versions.json`, so `make_packs.py` lists them in `voices.json`. Their text front ends are `scripts/de_prep.py`, `nb_prep.py` and `tr_prep.py`. `lang_more/eval_engine.py LANGDIR HELDOUT N` measures the engine's reading of held-out lexicon words.

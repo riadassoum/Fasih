@@ -383,13 +383,26 @@ def f0_range():
     return {"RHV_F0_MIN": str(cfg.get("f0_min") or lo), "RHV_F0_MAX": str(cfg.get("f0_max") or hi)}
 
 
-LANG_DIRS = {"Arabic": "lang/Arabic", "English": "third_party/rhvoice-english", "French": "lang_fr/French", "ArabicEnglish": "lang/ArabicEnglish"}
+LANG_DIRS = {"Arabic": "lang/Arabic", "English": "third_party/rhvoice-english", "French": "lang_fr/French", "ArabicEnglish": "lang/ArabicEnglish",
+             "German": "lang_more/German", "Norwegian": "lang_more/Norwegian", "Turkish": "lang_more/Turkish"}
+LANG_CODES = {"German": "de", "Norwegian": "nb", "Turkish": "tr"}
 
 
 def lang_dir():
+    # 2.2: a language Fasih downloads as a language pack (German, Norwegian, Turkish) is found among the installed
+    # packs' folders, which the trainer window passes in FASIH_EXTRA_LANGS
+    for d in os.environ.get("FASIH_EXTRA_LANGS", "").split(os.pathsep):
+        if d and exists(d, "language.info") and "name=%s\n" % LANG in open(os.path.join(d, "language.info"), encoding="utf-8").read() + "\n":
+            return d
+    if os.environ.get("FASIH_LANGS") and os.path.isdir(os.path.join(os.environ["FASIH_LANGS"], LANG)):
+        return os.path.join(os.environ["FASIH_LANGS"], LANG)
+    if os.environ.get("FASIH_LANGS") and LANG in LANG_CODES:
+        raise RuntimeError("the %s language is not installed: download it from Fasih's menu, Download voices" % LANG)
     if os.environ.get("FASIH_LANGS"):
         return os.path.join(os.environ["FASIH_LANGS"], LANG)
     d = os.path.join(CODE, LANG_DIRS[LANG])
+    if LANG in LANG_CODES and not exists(d, "lex.fst"):
+        run(["bash", os.path.join(CODE, "lang_more", "build_lang.sh"), LANG_CODES[LANG], d], env={"RH": os.path.join(CODE, "build", "rhvoice")}, cwd=CODE)
     if LANG == "ArabicEnglish" and not exists(d, "en", "cmulex.fst"):
         run(["bash", os.path.join(CODE, "lang", "build_bilingual.sh"), d], env={"RH": os.path.join(CODE, "build", "rhvoice")}, cwd=CODE)
     return d

@@ -1,0 +1,132 @@
+--- a/src/include/core/data_only_language.hpp
++++ b/src/include/core/data_only_language.hpp
+@@ -68,6 +68,11 @@
+ 
+     void before_g2p(utterance& u) const;
+     bool try_compound(const std::vector<std::string>& input, std::vector<std::string>& output) const;
++    // Fasih: compound words cut against the lexicon (compound.txt: "min N", then "link LETTERS PHONES...")
++    bool split_compound(const std::vector<std::string>& input, std::size_t pos, std::vector<std::string>& output, int parts, int affixes) const;
++    std::size_t compound_min{0};
++    typedef std::vector<std::pair<std::vector<std::string>, std::vector<std::string>>> affix_list;
++    affix_list compound_links, compound_prefixes, compound_suffixes;
+ 
+     const data_only_language_info& info;
+     const fst g2p_fst;
+--- a/src/core/data_only_language.cpp
++++ b/src/core/data_only_language.cpp
+@@ -23,6 +23,9 @@
+ #include "core/item.hpp"
+ #include "core/io.hpp"
+ #include "core/data_only_language.hpp"
++#include <sstream>
++#include <fstream>
++#include "core/io.hpp"
+ #include <cstring>
+ 
+ namespace RHVoice
+@@ -114,6 +117,31 @@
+       }
+     try
+       {
++        // Fasih: compound.txt turns on cutting an unknown word into words of the lexicon
++        std::ifstream cf;
++        io::open_ifstream(cf,path::join(info_.get_data_path(),"compound.txt"));
++        std::string line;
++        while(std::getline(cf,line))
++          {
++            std::istringstream ls(line);
++            std::string kind, letters, ph;
++            ls>>kind;
++            if(kind=="min") ls>>compound_min;
++            else if(kind=="link"||kind=="prefix"||kind=="suffix")
++              {
++                ls>>letters;
++                std::vector<std::string> l, p;
++                str::utf8explode(letters,std::back_inserter(l));
++                while(ls>>ph) p.push_back(ph);
++                (kind=="link"?compound_links:kind=="prefix"?compound_prefixes:compound_suffixes).emplace_back(l,p);
++              }
++          }
++      }
++    catch(const io::open_error& e)
++      {
++      }
++    try
++      {
+         sl_lex_fst.reset(new fst(path::join(info_.get_data_path(),"sl_lex.fst")));
+       }
+     catch(const io::open_error& e)
+@@ -211,6 +239,62 @@
+     return c_g2p_fst->translate(split_result.begin(), split_result.end(), std::back_inserter(output));
+   }
+ 
++  // Fasih: a word missing from the lexicon read from its pieces: prefixes (compound.txt "prefix", German ge-, ver-...),
++  // words of the lexicon (compound_min letters or more, the longest first, maybe joined by a "link" such as German -s-),
++  // and at the very end an ending ("suffix": -en, -ter, -ste...). Needs a word of the lexicon and at least one other
++  // piece; backs off to shorter words when the rest cannot be read. Only a word's first stress mark makes its stress.
++  bool data_only_language::split_compound(const std::vector<std::string>& input, std::size_t pos, std::vector<std::string>& output, int parts, int affixes) const
++  {
++    const std::size_t n=input.size();
++    auto starts=[&](const std::vector<std::string>& l, std::size_t at){ return at+l.size()<=n&&std::equal(l.begin(),l.end(),input.begin()+at); };
++    if(pos==n)
++      return parts>=1&&parts+affixes>=2;
++    if(parts+affixes>=7)
++      return false;
++    if(parts==0)
++      for(const auto& pf: compound_prefixes)
++        if(starts(pf.first,pos)&&pos+pf.first.size()<n)
++          {
++            const std::size_t keep=output.size();
++            output.insert(output.end(),pf.second.begin(),pf.second.end());
++            if(split_compound(input,pos+pf.first.size(),output,parts,affixes+1))
++              return true;
++            output.resize(keep);
++          }
++    if(parts>=1)
++      for(const auto& sf: compound_suffixes)
++        if(pos+sf.first.size()==n&&starts(sf.first,pos))
++          {
++            output.insert(output.end(),sf.second.begin(),sf.second.end());
++            return true;
++          }
++    if(n-pos<compound_min)
++      return false;
++    for(std::size_t end=n;end>=pos+compound_min;--end)
++      {
++        std::vector<std::string> ph;
++        if(!lex_fst->translate(input.begin()+pos,input.begin()+end,std::back_inserter(ph)))
++          continue;
++        const std::size_t keep=output.size();
++        output.insert(output.end(),ph.begin(),ph.end());
++        if(split_compound(input,end,output,parts+1,affixes))
++          return true;
++        for(const auto& lk: compound_links)
++          {
++            if(end+lk.first.size()<n&&starts(lk.first,end))
++              {
++                const std::size_t k2=output.size();
++                output.insert(output.end(),lk.second.begin(),lk.second.end());
++                if(split_compound(input,end+lk.first.size(),output,parts+1,affixes))
++                  return true;
++                output.resize(k2);
++              }
++          }
++        output.resize(keep);
++      }
++    return false;
++  }
++
+   std::vector<std::string> data_only_language::get_word_transcription(const item& word) const
+   {
+     std::vector<std::string> transcription;
+@@ -248,6 +332,10 @@
+ 	  if(try_compound(g2p_input, tmp)) {
+ 	    return tmp;
+ 	  }
++	  tmp.clear();
++	  if(compound_min>0&&g2p_input.size()>compound_min&&split_compound(g2p_input,0,tmp,0,0))
++	    return tmp;
++	  tmp.clear();
+ }
+ 	if(sl_lex_fst!=nullptr && sl_lex_fst->translate(g2p_input.begin(), g2p_input.end(), std::back_inserter(tmp)))
+ 	  return tmp;

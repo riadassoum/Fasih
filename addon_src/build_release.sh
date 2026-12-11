@@ -14,7 +14,7 @@ mkdir -p "$D/lib/x64" "$D/data/languages" "$D/data/voices" "$D/data/variants" "$
 
 # driver: RHVoice's official NVDA driver, patched for Fasih
 cp "$HERE/synthDrivers/fasih/__init__.py" "$D/__init__.py"
-cp "$HERE/arabic_pipeline.py" "$HERE/loudness.py" "$REPO/scripts/fr_prep.py" "$REPO/scripts/fr_h_aspire.txt" "$REPO/scripts/en_prep.py" "$REPO/scripts/en_homographs.py" "$REPO/tools/lexicons/en_homographs.tsv" "$D/"
+cp "$HERE/arabic_pipeline.py" "$HERE/loudness.py" "$REPO/scripts/fr_prep.py" "$REPO/scripts/fr_h_aspire.txt" "$REPO/scripts/en_prep.py" "$REPO/scripts/de_prep.py" "$REPO/scripts/nb_prep.py" "$REPO/scripts/tr_prep.py" "$REPO/scripts/en_homographs.py" "$REPO/tools/lexicons/en_homographs.tsv" "$D/"
 cp -r "$HERE/locale" "$B/"
 # Tools > Fasih > Download voices (catalogue of RHVoice Voice Manager, by Alexander Linkov)
 mkdir -p "$B/globalPlugins"; cp "$HERE/globalPlugins/fasihVoices.py" "$B/globalPlugins/"

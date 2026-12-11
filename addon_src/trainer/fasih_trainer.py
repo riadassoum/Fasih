@@ -52,7 +52,17 @@ NO_WINDOW = 0x08000000
 NEW_GROUP = 0x00000200
 BREAKAWAY = 0x01000000
 
-LANGS = [("Arabic", _("Arabic")), ("English", _("English")), ("French", _("French")), ("ArabicEnglish", _("Arabic and English (one bilingual voice)"))]
+LANGS = [("Arabic", _("Arabic")), ("English", _("English")), ("French", _("French")), ("ArabicEnglish", _("Arabic and English (one bilingual voice)")),
+         # 2.2: languages Fasih has the reading rules for but no voice yet; their language pack comes from Download voices
+         ("German", _("German")), ("Norwegian", _("Norwegian (Bokmål)")), ("Turkish", _("Turkish"))]
+PACK_LANGS = {"German": "de", "Norwegian": "nb", "Turkish": "tr"}
+
+
+def language_pack_dirs():
+	"""the data folders of the installed language packs (RHVoice-language-fasih-german...), for German, Norwegian and Turkish voices"""
+	import addonHandler
+	return [os.path.join(a.path, "data") for a in addonHandler.getRunningAddons()
+	        if a.name.startswith("RHVoice-language") and os.path.isdir(os.path.join(a.path, "data"))]
 QUALITIES = [("compact", _("Compact (statistical voice, a few megabytes; two hours of recordings or more)")),
              ("premium", _("Premium (made of the real recordings, about 20 MB per hour; five hours or more, ten is better)"))]
 LICENSES = [_("My own recordings, shared under CC BY 4.0"), "CC BY 4.0", "CC BY-SA 4.0", _("CC0 (public domain)"),
@@ -210,7 +220,7 @@ class Runtime:
 		"""job.py as a process of its own: it goes on when NVDA or this dialog is closed."""
 		env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8",
 		           FASIH_WORK=WORK, FASIH_CODE=os.path.join(HERE, "code"), FASIH_BIN=os.path.join(HERE, "bin"),
-		           FASIH_LANGS=os.path.join(ENGINE_DIR, "data", "languages"), FASIH_LIB=os.path.join(ENGINE_DIR, "lib", "x64", "RHVoice.dll"))
+		           FASIH_LANGS=os.path.join(ENGINE_DIR, "data", "languages"), FASIH_EXTRA_LANGS=os.pathsep.join(language_pack_dirs()), FASIH_LIB=os.path.join(ENGINE_DIR, "lib", "x64", "RHVoice.dll"))
 		env.pop("PYTHONHOME", None)
 		env.pop("PYTHONPATH", None)
 		os.makedirs(WORK, exist_ok=True)
@@ -316,6 +326,12 @@ def sample_text(lang, name, name_ar):
 		return "Hello, I'm %s, a new Fasih voice. I'm happy to read anything you like." % name
 	if lang == "French":
 		return "Bonjour, je m'appelle %s, une nouvelle voix de Fasih. Je lis volontiers tout ce que vous voulez." % name
+	if lang == "German":
+		return "Hallo, ich bin %s, eine neue Stimme von Fasih. Ich lese Ihnen gern alles vor, was Sie möchten." % name
+	if lang == "Norwegian":
+		return "Hei, jeg heter %s, en ny stemme fra Fasih. Jeg leser gjerne alt du vil for deg." % name
+	if lang == "Turkish":
+		return "Merhaba, ben %s, Fasih'in yeni sesiyim. İstediğiniz her şeyi seve seve okurum." % name
 	# a bilingual voice shows what it is for: both languages, switching inside one sentence, in one breath
 	return ("مَرْحَبًا، أَنَا %s، صَوْتٌ جَدِيدٌ مِنْ أَصْوَاتِ فَصِيحٍ، أَقْرَأُ العَرَبِيَّةَ وَالEnglish مَعًا. "
 	        "Hello, I'm %s, وَأَنْتَقِلُ بَيْنَ اللُّغَتَيْنِ in the same sentence دُونَ أَيِّ تَوَقُّفٍ.") % (ar, name)
@@ -335,6 +351,8 @@ def prepare_spoken(text, lang):
 			return _fasih_module("en_prep").prepare(text)
 		if lang == "French":
 			return _fasih_module("fr_prep").prepare(text)
+		if lang in PACK_LANGS:
+			return _fasih_module(PACK_LANGS[lang] + "_prep").prepare(text)
 	except Exception:
 		log.debugWarning("Fasih trainer: text not prepared", exc_info=True)
 	return text
@@ -824,6 +842,13 @@ class TrainerDialog(wx.Dialog):
 			messageBox(_("The lowest pitch must be below the highest pitch."), _("Train a voice"), wx.OK | wx.ICON_WARNING, self)
 			return
 		self._f0Touched = True
+		# 2.2: German, Norwegian and Turkish read with their language pack, which must be installed before training
+		if self.langKey() in PACK_LANGS and not any(os.path.isfile(os.path.join(d, "language.info")) and
+		                                            ("name=" + self.langKey()) in open(os.path.join(d, "language.info"), encoding="utf-8").read()
+		                                            for d in language_pack_dirs()):
+			messageBox(_("Training a {l} voice needs the {l} language. Install it from the Fasih menu, Download voices, then restart NVDA.").format(l=dict(LANGS)[self.langKey()]),
+			           _("Train a voice"), wx.OK | wx.ICON_WARNING, self)
+			return
 		_set_setting("trainerAuthor", self.author.GetValue().strip())
 		_set_setting("trainerAwake", self.awake.GetValue())
 		name = self.nameEn.GetValue().strip()

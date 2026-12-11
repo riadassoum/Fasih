@@ -22,6 +22,10 @@ MGC_DIR = os.environ.get("RHV_MGC_DIR", "feat")
 WINDOWS = [np.array([1.0]), np.array([-0.5, 0.0, 0.5]), np.array([1.0, -2.0, 1.0])]
 VOICELESS = ({"p", "t", "k", "f", "s", "sh", "th", "hh", "ch"} if os.environ.get("RHV_LANG") in ("English", "EnglishGB") else
              {"p", "t", "k", "f", "s", "sh"} if os.environ.get("RHV_LANG") == "French" else
+             # 2.2: German, Norwegian and Turkish phones are written in capitals
+             {"P", "T", "K", "F", "S", "SH", "C", "X", "H", "Q", "PF", "TS", "TSH"} if os.environ.get("RHV_LANG") == "German" else
+             {"P", "T", "K", "F", "S", "SJ", "RS", "KJ", "H", "RT"} if os.environ.get("RHV_LANG") == "Norwegian" else
+             {"P", "T", "K", "KY", "F", "S", "SH", "H", "TSH"} if os.environ.get("RHV_LANG") == "Turkish" else
              {"s", "S", "sh", "f", "th", "x", "H", "h", "t", "T", "k", "q", "Q", "p", "ch"})
 if os.environ.get("RHV_LANG") == "ArabicEnglish":   # bilingual: the English phones carry the prefix "e"
     VOICELESS |= {"e" + x for x in ("p", "t", "k", "f", "s", "sh", "th", "hh", "ch")}

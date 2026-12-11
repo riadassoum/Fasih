@@ -872,6 +872,20 @@ def _fr(text):
         return text
 
 
+
+def _other_prep(lang, text):
+    """2.2: German, Norwegian and Turkish voices: numbers, dates, times and abbreviations in words (de_prep, nb_prep, tr_prep)"""
+    code = lang.lower()[:2]
+    code = {"no": "nb", "nn": "nb"}.get(code, code)
+    if code not in ("de", "nb", "tr"):
+        return text
+    try:
+        import importlib
+        return importlib.import_module("." + code + "_prep", __package__).prepare(text)
+    except Exception:
+        log.error("Fasih: %s front end failed" % code, exc_info=True)
+        return text
+
 def _en(text, homographs=False, day_first=True):
     """2.2 (O-04): day_first follows the voice's own English: British and Arabic-accented voices read 04/12/2026 as
     4 December, an American voice as April 12."""
@@ -1660,7 +1674,7 @@ class SynthDriver(SynthDriver):
                     vl = self.__voice_languages.get(v, "").lower()
                     emit(v, _en(chunk, homographs="gb" not in vl, day_first="gb" in vl or vl.startswith("ar")))
                 else:
-                    emit(v, chunk)
+                    emit(v, _other_prep(self.__voice_languages.get(v, ""), chunk))
 
             for item in seq:
                 if cancel.is_set():

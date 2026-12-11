@@ -10,6 +10,10 @@ if BI:
     from bi_prep import training_text
 if FR:
     from fr_prep import prepare
+# 2.2: German, Norwegian and Turkish: their own text front ends and language tags
+OTHER = {"German": ("de", "de_prep"), "Norwegian": ("nb", "nb_prep"), "Turkish": ("tr", "tr_prep")}.get(os.environ.get("RHV_LANG"))
+if OTHER:
+    prepare = __import__(OTHER[1]).prepare
 
 tsv, out_ssml, out_ids = sys.argv[1:4]
 ids, sents = [], []
@@ -22,14 +26,14 @@ for line in open(tsv, encoding="utf-8"):
         sents.append(training_text(t))
     elif EN:
         sents.append(re.sub(r"[.!?]+(?=.*\w)", ",", t))
-    elif FR:
+    elif FR or OTHER:
         t = re.sub(r"[.!?]+(?=.*\w)", ",", t)
         sents.append(prepare(t))
     else:
         t = re.sub(r"[.!?\u061F\u06D4]+(?=.*[\u0621-\u064A])", "\u060C", t)
         sents.append(mark_wasl(t))
 with open(out_ssml, "w", encoding="utf-8") as f:
-    f.write('<speak xml:lang="%s">\n' % ("en" if EN else "fr" if FR else "ar"))   # the bilingual language answers to ar
+    f.write('<speak xml:lang="%s">\n' % ("en" if EN else "fr" if FR else OTHER[0] if OTHER else "ar"))   # the bilingual language answers to ar
     for s in sents:
         f.write("<s>" + escape(s) + "</s>\n")
     f.write("</speak>\n")

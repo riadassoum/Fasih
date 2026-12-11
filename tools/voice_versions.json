@@ -97,6 +97,27 @@
   "sha256": "8b6906e9046c1627a155053b376c237d9d9ed97e80355d5a5e9569d9d2073d71",
   "version": "1.3.1"
  },
+ "German language": {
+  "entry": {
+   "author": "Riad Assoum",
+   "dataMd5": "VvCZjjFRDSGlY41N9KmmYQ==",
+   "dataSha256": "4c76ad17ae4d8765aee9b92e24dd56b677e3b9908b86b9b3bd4608b5da398699",
+   "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-German.zip",
+   "description": "Reading rules for German voices: a pronunciation lexicon of about 660,000 words, compound splitting, letter-to-sound rules for other words, and numbers, dates and times in words. German pronunciations from ipa-dict (MIT) and WikiPron (CC BY-SA 4.0, from Wiktionary).",
+   "gender": "",
+   "id": "german",
+   "kind": "language",
+   "language": "German",
+   "name": "German",
+   "name_ar": "\u0627\u0644\u0623\u0644\u0645\u0627\u0646\u064a\u0629",
+   "name_native": "Deutsch",
+   "quality": "compact",
+   "size": 2154155,
+   "version": "1.0"
+  },
+  "sha256": "5f5438d034ee37504b5479d16cb32908d2efe65d0ad3f14c3e2d1d9ff7b499ec",
+  "version": "1.0"
+ },
  "Hadi": {
   "entry": {
    "dataMd5": "G4kK4AQJ6ySdlk9cBFdszQ==",
@@ -315,6 +336,27 @@
   "sha256": "20b996375e4cd3f2e51c8dc0b61d7b48eccf5b40a06963aeb58357ce9b51de5d",
   "version": "1.3.1"
  },
+ "Norwegian language": {
+  "entry": {
+   "author": "Riad Assoum",
+   "dataMd5": "v32/rkPjCbs6j20GyhaD5g==",
+   "dataSha256": "64408ce2617b420f9f271abcb73e5e94a3ef8c9138c104398ed9d31483e558d1",
+   "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-Norwegian.zip",
+   "description": "Reading rules for Norwegian (Bokm\u00e5l) voices: the National Library's pronunciation lexicon with its tonal accents, compound splitting, letter-to-sound rules, and numbers, dates and times in words. Norwegian pronunciations from NB Uttale, the National Library of Norway's pronunciation lexicon (CC0).",
+   "gender": "",
+   "id": "norwegian",
+   "kind": "language",
+   "language": "Norwegian",
+   "name": "Norwegian",
+   "name_ar": "\u0627\u0644\u0646\u0631\u0648\u064a\u062c\u064a\u0629",
+   "name_native": "Norsk",
+   "quality": "compact",
+   "size": 2578804,
+   "version": "1.0"
+  },
+  "sha256": "8bb73d034570f4fd1767399ecfd13a79f8b427206c4a02f0947b6976e10b2f26",
+  "version": "1.0"
+ },
  "Nour": {
   "entry": {
    "dataMd5": "0P6zjrYnNUl9M+y4XSGM8A==",
@@ -420,17 +462,17 @@
    "dataMd5": "l87OiUk64QI4GbJgVyLqdQ==",
    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Sami.zip",
    "description": "Modern Standard Arabic with a Damascene colour, trained on Nawar Halabi's Arabic Speech Corpus.",
+   "description_ar": "\u0639\u0631\u0628\u064a\u0629 \u0641\u0635\u062d\u0649 \u0645\u0639\u0627\u0635\u0631\u0629 \u0628\u0644\u0648\u0646 \u062f\u0645\u0634\u0642\u064a\u060c \u0645\u062f\u0631\u064e\u0651\u0628 \u0639\u0644\u0649 \u0645\u062f\u0648\u0651\u0646\u0629 \u0627\u0644\u0643\u0644\u0627\u0645 \u0627\u0644\u0639\u0631\u0628\u064a \u0644\u0646\u0648\u0651\u0627\u0631 \u062d\u0644\u0628\u064a.",
    "gender": "male",
    "id": "sami",
    "name": "Sami",
    "name_ar": "\u0633\u0627\u0645\u064a",
    "quality": "compact",
    "size": 6948975,
-   "version": "1.3.1",
-   "description_ar": "\u0639\u0631\u0628\u064a\u0629 \u0641\u0635\u062d\u0649 \u0645\u0639\u0627\u0635\u0631\u0629 \u0628\u0644\u0648\u0646 \u062f\u0645\u0634\u0642\u064a\u060c \u0645\u062f\u0631\u064e\u0651\u0628 \u0639\u0644\u0649 \u0645\u062f\u0648\u0651\u0646\u0629 \u0627\u0644\u0643\u0644\u0627\u0645 \u0627\u0644\u0639\u0631\u0628\u064a \u0644\u0646\u0648\u0651\u0627\u0631 \u062d\u0644\u0628\u064a."
+   "version": "1.3.1"
   },
-  "version": "1.3.1",
-  "sha256": "571bd77ed1740c5366b7b3268511944fef7e7911b805619e6e89b73c0015a46d"
+  "sha256": "571bd77ed1740c5366b7b3268511944fef7e7911b805619e6e89b73c0015a46d",
+  "version": "1.3.1"
  },
  "Shahrazad": {
   "entry": {
@@ -447,6 +489,27 @@
   },
   "sha256": "8985ebaa38d814e2ec48c3e157a5f211f32b7d0aee7e0d5452cf03341b3ce9ba",
   "version": "1.3.1"
+ },
+ "Turkish language": {
+  "entry": {
+   "author": "Riad Assoum",
+   "dataMd5": "nvojb5Yxf6AzOGfdijFxnQ==",
+   "dataSha256": "0e3cad45cce843419801528865b5d5e3a97f3430c7f1c6d15a195cf87c4732c7",
+   "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-language-Turkish.zip",
+   "description": "Reading rules for Turkish voices: Turkish spelling read by rule (soft g and long vowels included), word stress with its exceptions, and numbers, dates and suffixes after numbers in words. Turkish rules written for Fasih from the standard descriptions of Turkish phonology.",
+   "gender": "",
+   "id": "turkish",
+   "kind": "language",
+   "language": "Turkish",
+   "name": "Turkish",
+   "name_ar": "\u0627\u0644\u062a\u0631\u0643\u064a\u0629",
+   "name_native": "T\u00fcrk\u00e7e",
+   "quality": "compact",
+   "size": 12690,
+   "version": "1.0"
+  },
+  "sha256": "38eb07ca8fc3bfe932d57f15601b565f8d7b81374713a23753bf246bcfa42df2",
+  "version": "1.0"
  },
  "Zayd": {
   "entry": {
