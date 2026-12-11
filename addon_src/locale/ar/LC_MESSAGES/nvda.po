@@ -1412,3 +1412,39 @@ msgstr "تجري إزالة فصيح. هل تُزال معه أصوات فصيح
 
 msgid "Removing Fasih"
 msgstr "إزالة فصيح"
+
+msgid "Fasih's voices are also set up in other programs (JAWS, book readers...). They are updated with Fasih: Windows will ask for administrator permission. Update them now?"
+msgstr "أصوات فصيح مُعَدّة أيضًا في البرامج الأخرى (JAWS وقارئات الكتب...). وهي تُحدَّث مع فصيح، وسيطلب Windows إذن المسؤول. أتريد تحديثها الآن؟"
+
+msgid "A voice is being trained with the trainer's Python: update it once the training has ended."
+msgstr "يجري تدريب صوت باستخدام بايثون المدرِّب: حدِّثه بعد انتهاء التدريب."
+
+msgid "unknown (measured during the training)"
+msgstr "غير معروفة (تُقاس أثناء التدريب)"
+
+msgid "The lowest pitch must be below the highest pitch."
+msgstr "يجب أن تكون أدنى طبقة أقل من أعلى طبقة."
+
+msgid "Train a voice"
+msgstr "تدريب صوت"
+
+msgid "Clarity"
+msgstr "الوضوح"
+
+msgid "Livelier sound (modulation postfilter)"
+msgstr "صوت أكثر حيوية (مرشّح التعديل)"
+
+msgid "Proofreading: read the harakat exactly as written"
+msgstr "التدقيق: قراءة الحركات كما كُتبت"
+
+msgid "Fasih: download voices"
+msgstr "فصيح: تنزيل الأصوات"
+
+msgid "{voice} is installed. Restart NVDA now and speak with {voice}?"
+msgstr "ثُبِّت {voice}. أتريد إعادة تشغيل NVDA الآن والتحدث بصوت {voice}؟"
+
+msgid "Fasih {new} is available. To see what is new and install it: NVDA menu, Tools, Fasih, Check for updates."
+msgstr "فصيح {new} متاح. لمعرفة الجديد وتثبيته: قائمة NVDA، ثم أدوات، ثم فصيح، ثم البحث عن تحديثات."
+
+msgid "Newer versions of Fasih voices are available: NVDA menu, Tools, Fasih, Check for updates."
+msgstr "تتوفر إصدارات أحدث من أصوات فصيح: قائمة NVDA، ثم أدوات، ثم فصيح، ثم البحث عن تحديثات."
