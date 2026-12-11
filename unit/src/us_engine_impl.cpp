@@ -120,11 +120,10 @@ namespace RHVoice
   {
     db=open_db(data_path);
     sample_rate=static_cast<sample_rate_t>(db->sample_rate());
-    // 2.2: the voice's pitch network is learned from its recordings in the background (well under a second); until it
-    // is ready, speech goes on with the join bends alone
-    if(db->has_marks())
+    // 2.2: the voice's join network is learned from its recordings in the background; until it is ready, units are
+    // chosen with the plain spectral and pitch distance
       {
-        try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_pitch_net(); }).detach(); }
+        try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(); }).detach(); }
         catch(...) {}
       }
     // neural smoothing: on for voices that ask for it (weights.txt "vocoder 1"), when the vocoder is installed

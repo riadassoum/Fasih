@@ -42,20 +42,26 @@ namespace fasih_us
   // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
   struct seam {bool open_start{false}, open_end{false};};
 
-  // 2.2: a small network, learned from a voice's own recordings when the voice loads, that says how this speaker's
-  // pitch flows from one sound to the next. Given the pitch at the edges of a few chosen units (some of them from
-  // different recordings) it estimates the pitch the middle unit would have had in one natural recording; the engine
-  // then moves the unit's pitch there with PSOLA (timbre kept). One hidden layer, 24 inputs, 24 units, 2 outputs.
-  class pitch_net
+  // 2.2: a small network, learned from a voice's own recordings when the voice loads, that judges joins. A join's
+  // two sides match at the join point already (the old cost); the network judges where the sound goes next: given
+  // how the unit before the join ends, is the way the unit after it ends one this speaker would produce? Each unit is
+  // mapped to a short code as the unit before a join and as the unit after one; close codes mean a natural
+  // continuation. It learns from the voice's own recordings: the unit that really followed must come out closer than
+  // another recording's unit of the same sound. Unit selection adds the code distance to each join's cost.
+  class join_net
   {
   public:
-    static const int NI=24, NH=24, NO=2;
+    static const int NI=16, NH=24, NE=8;
     void train(const class voice& v);
-    void predict(const float* x,float* y) const;
+    // code of a unit's start (side 0) or end (side 1)
+    void embed(const class voice& v,uint32_t unit_id,int side,float* e) const;
     bool ready() const {return ok.load();}
-    double loss_before{0}, loss_after{0};   // held-out error (log F0, squared) without and with the network
+    double scale{1.0};                           // code distance -> the size of the join cost it replaces
+    double acc_before{0}, acc_after{0};          // held-out: how often the real successor comes out closer
   private:
-    std::vector<float> w1,b1,w2,b2;
+    int ni{0};
+    std::vector<float> mean,sd;                  // input normalisation
+    std::vector<float> w1[2],b1[2],w2[2],b2[2];  // one network per side
     std::atomic<bool> ok{false};
   };
 
@@ -65,7 +71,7 @@ namespace fasih_us
   {
     double scale{1.0};
     std::vector<float> d;        // 2 per selected unit
-    bool learned{false};         // the network smoothed the joins (the old join bends are then not added)
+    bool learned{false};         // reserved: the join bends are added unless a planner says it handled the joins
   };
 
   struct unit
@@ -179,13 +185,12 @@ namespace fasih_us
     std::vector<char> is_closure;
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
-    // 2.2: the voice's pitch network, learned on first use (train_pitch_net, normally on a background thread);
-    // null until it is ready
-    const pitch_net* pitch_model() const {return net.ready()?&net:nullptr;}
-    void train_pitch_net() const;
+    // 2.2: the voice's join network, learned once (train_join_net, normally on a background thread); null until ready
+    const join_net* join_model() const {return net.ready()?&net:nullptr;}
+    void train_join_net() const;
     float mean_lf0{0};
   private:
-    mutable pitch_net net;
+    mutable join_net net;
     mutable std::once_flag net_once;
     std::vector<uint32_t> mark_data;
     std::vector<uint64_t> mark_off;
@@ -238,8 +243,7 @@ namespace fasih_us
   // concatenate the selected units into 16-bit samples (pauses scaled by pause_scale); pr: the pitch to play them at
   void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale=1.0,std::vector<size_t>* joins=nullptr,seam sm=seam(),const prosody* pr=nullptr);
 
-  // 2.2: plan the pitch of the selected units: smoothed across joins by the voice's network (when ready), and the
-  // end of a phrase shaped by what ends it: ending 'q' (a question) rises, 's' (a statement) falls, 'c' (a pause
+  // 2.2: plan the pitch of the selected units: the pitch setting, and the end of a phrase shaped by what ends it: ending 'q' (a question) rises, 's' (a statement) falls, 'c' (a pause
   // inside the sentence) rises slightly, 0 (the phrase goes on in the next piece) nothing
   void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr);
 

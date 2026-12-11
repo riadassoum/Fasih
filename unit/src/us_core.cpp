@@ -199,7 +199,7 @@ namespace fasih_us
     }
     build_index();
     {
-      // 2.2: the speaker's average log F0, the centre the pitch network works around
+      // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
       double sum=0; size_t cnt=0;
       for(const auto& x: u){ if(x.lf0l>0){sum+=x.lf0l;++cnt;} if(x.lf0r>0){sum+=x.lf0r;++cnt;} }
       mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
@@ -984,7 +984,15 @@ namespace fasih_us
     // visited cheapest first, and since a join never costs less than nothing, the scan stops as soon as
     // a path is already dearer than the best one found: same result as the full search, much faster.
     const int jd=v.jdim();
-    struct step_feats {std::vector<float> l,r; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr;};
+    // 2.2: when the voice's join network is ready, it adds to each join's cost how unlike this speaker the sound
+    // after the join goes, from codes of each candidate as the unit before a join (er) and after it (el)
+    // (FASIH_JOIN_NET=0 leaves it out)
+    static const char* jenv=std::getenv("FASIH_JOIN_NET");
+    const join_net* jn=(jenv&&std::string(jenv)=="0")?nullptr:v.join_model();
+    const int NE=join_net::NE;
+    static const double jweight=std::getenv("FASIH_JOIN_NET_WEIGHT")?std::atof(std::getenv("FASIH_JOIN_NET_WEIGHT")):1.0;
+    const double jscale=jn?jn->scale*jweight:1.0;
+    struct step_feats {std::vector<float> l,r,el,er; std::vector<float> lf0l,lf0r,pace,reg; std::vector<uint32_t> utt; std::vector<uint8_t> half,stop,creakl,creakr;};
     std::vector<step_feats> F(n);
     auto unpack=[&](size_t i){
       step_feats& S=F[i]; size_t c=cand[i].size();
@@ -998,6 +1006,11 @@ namespace fasih_us
           S.stop[k]=(!v.is_stop.empty()&&x.phone<v.is_stop.size()&&v.is_stop[x.phone])?1:0;
           S.creakl[k]=(x.lf0l>0&&x.lf0l<v.creak_lf0)?1:0; S.creakr[k]=(x.lf0r>0&&x.lf0r<v.creak_lf0)?1:0;
           S.pace[k]=v.utt_pace[x.utt]; S.reg[k]=v.utt_lf0[x.utt];
+        }
+      if(jn)
+        {
+          S.el.resize(c*NE); S.er.resize(c*NE);
+          for(size_t k=0;k<c;++k){ jn->embed(v,uint32_t(cand[i][k]),0,&S.el[k*NE]); jn->embed(v,uint32_t(cand[i][k]),1,&S.er[k*NE]); }
         }
     };
     for(size_t i=0;i<n;++i) if(T[i].phone>=0) unpack(i);
@@ -1016,6 +1029,12 @@ namespace fasih_us
                 for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
                 if(x.lf0r>0&&Q.lf0l[b]>0) j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0; else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
+                if(jn)
+                  {
+                    float ea[join_net::NE]; jn->embed(v,uint32_t(prev_unit),1,ea);
+                    float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-Q.el[b*NE+k]; dn+=e*e; }
+                    j+=jscale*dn;
+                  }
                 j+=(Q.half[b]==1)?(Q.stop[b]?w.join_base_stop:w.join_base_mid):(Q.stop[b]?w.join_base_mid:w.join_base_edge);
                 j*=w.join;
               }
@@ -1048,10 +1067,18 @@ namespace fasih_us
                     if(contiguous(U,cand[prev][a],cand[i][b])) j=0;
                     else
                       {
-                        const float* xr=&P.r[a*jd];
-                        float d=0; for(int k=0;k<jd;++k){ float e=xr[k]-yl[k]; d+=e*e; }
-                        j=w.join_spec*std::sqrt(d*inv_jd);
                         bool va=P.lf0r[a]>0, vb=Q.lf0l[b]>0;
+                        {
+                          const float* xr=&P.r[a*jd];
+                          float d=0; for(int k=0;k<jd;++k){ float e=xr[k]-yl[k]; d+=e*e; }
+                          j=w.join_spec*std::sqrt(d*inv_jd);
+                        }
+                        if(jn)
+                          {
+                            const float* ea=&P.er[a*NE]; const float* eb=&Q.el[b*NE];
+                            float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-eb[k]; dn+=e*e; }
+                            j+=jscale*dn;
+                          }
                         if(va&&vb)
                           {
                             j+=w.join_f0*std::fabs(P.lf0r[a]-Q.lf0l[b])*10.0;
@@ -1342,7 +1369,7 @@ namespace fasih_us
     // not heard
     const bool cont_start=sm.open_start&&n>0&&!segs[0].after_pause;
     const bool cont_end=sm.open_end&&n>0&&tail_pause<=0;
-    // pitch meeting points (2.2: unless the voice's pitch network already planned the joins)
+    // pitch meeting points (2.2: unless a pitch plan says it handled the joins)
     const bool planned=pr&&pr->learned&&pr->d.size()==2*sel.units.size();
     for(size_t i=1;i<n&&!planned;++i)
       {
@@ -1365,41 +1392,62 @@ namespace fasih_us
         if(!v.has_marks()) continue;
         int64_t la=int64_t(s.a-s.A), lb=int64_t(s.b-s.A), nb=int64_t(s.buf.size());
         int64_t r=std::min<int64_t>(R,(lb-la)/2);
-        // 2.2: the planned pitch (the pitch setting, the network's smoothing, the end of the phrase) and the join
-        // bends, all in one PSOLA pass over the piece, so the timbre stays the speaker's
+        // 2.2: the planned pitch. A pitch setting other than the voice's own moves the whole piece (with the join bends
+        // in the same pass); otherwise the recording is left exactly as it is except the few milliseconds of each join
+        // bend (below) and the end of a phrase, where the intonation bends it
+        int64_t span_a=-1, span_b=-1;
+        struct span{double a,b,dl,dr;};
+        std::vector<span> sp;
+        double base=0;
         if(pr&&pr->d.size()==2*sel.units.size())
           {
-            struct span{double a,b,dl,dr;};
-            std::vector<span> sp;
-            bool any=std::fabs(std::log(pr->scale))>0.003||s.ga!=1.0||s.gb!=1.0;
+            base=std::log(pr->scale);
             for(const auto& e: s.us)
               {
                 const unit& x=U[e.second];
                 span z{double(int64_t(x.start)-int64_t(s.A)),double(int64_t(x.end)-int64_t(s.A)),pr->d[2*e.first],pr->d[2*e.first+1]};
-                if(std::fabs(z.dl)>0.003||std::fabs(z.dr)>0.003) any=true;
+                if(std::fabs(z.dl)>0.003||std::fabs(z.dr)>0.003)
+                  {
+                    if(span_a<0) span_a=int64_t(z.a);
+                    span_b=int64_t(z.b);
+                  }
                 sp.push_back(z);
               }
-            if(!any||sp.empty()) continue;
-            const double base=std::log(pr->scale);
+            if(sp.empty()) span_a=-1;
+          }
+        size_t j=0;
+        auto contour=[&](int64_t i)->double{
+          double c;
+          if(i<=sp.front().a) c=sp.front().dl;
+          else if(i>=sp.back().b) c=sp.back().dr;
+          else
+            {
+              while(j+1<sp.size()&&i>=sp[j].b) ++j;
+              while(j>0&&i<sp[j].a) --j;
+              const span& z=sp[j];
+              c=z.b>z.a?z.dl+(z.dr-z.dl)*(double(i)-z.a)/(z.b-z.a):z.dl;
+            }
+          return std::exp(base+c);
+        };
+        if(!sp.empty()&&std::fabs(base)>0.003)
+          {
             const bool bends=r>=sr/200;
-            size_t j=0;
             psola(v,s,0,nb,[&](int64_t i)->double{
-              double c;
-              if(i<=sp.front().a) c=sp.front().dl;
-              else if(i>=sp.back().b) c=sp.back().dr;
-              else
-                {
-                  while(j+1<sp.size()&&i>=sp[j].b) ++j;
-                  while(j>0&&i<sp[j].a) --j;
-                  const span& z=sp[j];
-                  c=z.b>z.a?z.dl+(z.dr-z.dl)*(double(i)-z.a)/(z.b-z.a):z.dl;
-                }
-              double g=std::exp(base+c);
+              double g=contour(i);
               if(bends&&s.ga!=1.0){ if(i<=la) g*=s.ga; else if(i<la+r) g*=std::pow(s.ga,double(la+r-i)/r); }
               if(bends&&s.gb!=1.0){ if(i>=lb) g*=s.gb; else if(i>lb-r) g*=std::pow(s.gb,double(i-(lb-r))/r); }
               return g;
             });
             continue;
+          }
+        if(span_a>=0)
+          {
+            // the end of the phrase only, from 10 ms before the first bent unit
+            const int64_t pad=sr/100;
+            j=0;
+            const int64_t za=std::max<int64_t>(0,span_a-pad), zb=std::min<int64_t>(nb,span_b+pad);
+            psola(v,s,za,zb,contour);
+            if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"intonation: %.0f ms redrawn of a %.0f ms piece\n",1000.0*(zb-za)/sr,1000.0*nb/sr);
           }
         if(r<sr/200) continue;
         if(s.ga!=1.0)
@@ -1593,119 +1641,137 @@ namespace fasih_us
     concatenate(v,s,out,pause_scale);
   }
 
-  // ---------------------------------------------------------------- 2.2: pitch network and pitch planning
+  // ---------------------------------------------------------------- 2.2: join network
   namespace
   {
-    // the 24 inputs for the middle unit c of a window: for units c-2..c+2, the log F0 at both edges around the voice's
-    // mean (0 when unvoiced or absent) and whether it is there (10 + 10); then, for the 4 boundaries in the window,
-    // whether the two sides follow each other in one recording
-    void pitch_features(const voice& v,const int64_t* ids,float* x)
+    // a unit side's raw inputs: its join features (spectrum, energy first) and its log F0 around the speaker's mean
+    // with a voicing flag
+    int side_inputs(const voice& v,const unit& q,int side,float* x)
     {
-      const auto& U=v.units();
-      for(int j=0;j<5;++j)
-        {
-          int64_t id=ids[j];
-          float l=0,r=0,ml=0,mr=0;
-          if(id>=0){ const unit& q=U[id]; if(q.lf0l>0){l=q.lf0l-v.mean_lf0;ml=1;} if(q.lf0r>0){r=q.lf0r-v.mean_lf0;mr=1;} }
-          x[2*j]=l; x[2*j+1]=r; x[10+2*j]=ml; x[10+2*j+1]=mr;
-        }
-      for(int j=0;j<4;++j) x[20+j]=contiguous(U,ids[j],ids[j+1])?1.0f:0.0f;
+      const int jd=v.jdim();
+      const uint16_t* f=side?q.jr:q.jl;
+      for(int d=0;d<jd;++d) x[d]=half_to_float(f[d]);
+      const float lf=side?q.lf0r:q.lf0l;
+      x[jd]=lf>0?lf-v.mean_lf0:0.0f; x[jd+1]=lf>0?1.0f:0.0f;
+      return jd+2;
     }
   }
 
-  void pitch_net::predict(const float* x,float* y) const
+  void join_net::embed(const voice& v,uint32_t id,int side,float* e) const
   {
-    float h[NH];
-    for(int i=0;i<NH;++i){ float a=b1[i]; for(int j=0;j<NI;++j) a+=w1[i*NI+j]*x[j]; h[i]=std::tanh(a); }
-    for(int o=0;o<NO;++o){ float a=b2[o]; for(int i=0;i<NH;++i) a+=w2[o*NH+i]*h[i]; y[o]=a; }
+    float x[NI], h[NH];
+    side_inputs(v,v.units()[id],1,x);     // a unit's end: where the sound has gone by the end of the unit
+    for(int j=0;j<ni;++j) x[j]=(x[j]-mean[j])/sd[j];
+    const std::vector<float>& W1=w1[side]; const std::vector<float>& B1=b1[side];
+    const std::vector<float>& W2=w2[side]; const std::vector<float>& B2=b2[side];
+    for(int i=0;i<NH;++i){ float a=B1[i]; for(int j=0;j<ni;++j) a+=W1[i*ni+j]*x[j]; h[i]=std::tanh(a); }
+    for(int o=0;o<NE;++o){ float a=B2[o]; for(int i=0;i<NH;++i) a+=W2[o*NH+i]*h[i]; e[o]=a; }
   }
 
-  void pitch_net::train(const voice& v)
+  void join_net::train(const voice& v)
   {
-    // Training material is the voice's own recordings: a window of five units that follow each other, in which some
-    // units are swapped for another recording's unit of the same sound (the joins unit selection makes); the network
-    // learns the pitch the middle unit had in the real recording. Deterministic: the same voice gives the same net.
+    // Material: every pair of units that follow each other in one recording (a, a+1), against the same a followed by
+    // another recording's unit of the same sound as a+1. The end of a and the start of a+1 should map to close codes,
+    // the swapped one to farther codes. Deterministic: the same voice gives the same network.
     const auto& U=v.units();
-    if(U.size()<1000) return;
-    std::unordered_map<uint32_t,std::vector<uint32_t>> same;   // phone*2+half -> voiced units
-    for(uint32_t i=0;i<U.size();++i) if(U[i].lf0l>0&&U[i].lf0r>0) same[uint32_t(U[i].phone)*2+U[i].half].push_back(i);
-    std::vector<uint32_t> centres;
-    for(uint32_t i=2;i+2<U.size();++i)
-      if(U[i].lf0l>0&&U[i].lf0r>0&&contiguous(U,i-2,i-1)&&contiguous(U,i-1,i)&&contiguous(U,i,i+1)&&contiguous(U,i+1,i+2)) centres.push_back(i);
-    if(centres.size()<500) return;
+    ni=v.jdim()+2;
+    if(ni>NI||U.size()<2000) return;
+    std::unordered_map<uint32_t,std::vector<uint32_t>> same;   // phone*2+half -> units
+    for(uint32_t i=0;i<U.size();++i) same[uint32_t(U[i].phone)*2+U[i].half].push_back(i);
+    std::vector<uint32_t> pairs;
+    for(uint32_t i=0;i+1<U.size();++i) if(contiguous(U,i,i+1)&&same[uint32_t(U[i+1].phone)*2+U[i+1].half].size()>1) pairs.push_back(i);
+    if(pairs.size()<1000) return;
+    // input normalisation
+    mean.assign(ni,0); sd.assign(ni,0);
+    {
+      float x[NI]; size_t n=0;
+      for(uint32_t i=0;i<U.size();i+=7){ side_inputs(v,U[i],1,x); for(int j=0;j<ni;++j){ mean[j]+=x[j]; sd[j]+=x[j]*x[j]; } ++n; }
+      for(int j=0;j<ni;++j){ mean[j]/=n; sd[j]=std::sqrt(std::max(1e-6f,sd[j]/n-mean[j]*mean[j])); }
+    }
     std::mt19937 rng(20261211);
-    std::uniform_real_distribution<float> uni(0.0f,1.0f);
-    auto swap_for=[&](uint32_t id)->int64_t{
-      auto it=same.find(uint32_t(U[id].phone)*2+U[id].half);
-      if(it==same.end()||it->second.size()<2) return id;
-      return it->second[std::uniform_int_distribution<size_t>(0,it->second.size()-1)(rng)];
-    };
-    struct sample{float x[NI]; float y[NO];};
-    auto make=[&](uint32_t c,sample& sm)->bool{
-      int64_t ids[5]; for(int j=0;j<5;++j) ids[j]=int64_t(c)-2+j;
-      const bool swap_c=uni(rng)<0.6f;
-      for(int j=0;j<5;++j) if(j==2?swap_c:uni(rng)<0.35f) ids[j]=swap_for(uint32_t(ids[j]));
-      const unit& got=U[ids[2]];
-      if(got.lf0l<=0||got.lf0r<=0) return false;
-      pitch_features(v,ids,sm.x);
-      sm.y[0]=U[c].lf0l-got.lf0l; sm.y[1]=U[c].lf0r-got.lf0r;    // the change that puts it where the recording had it
-      return std::fabs(sm.y[0])<0.7f&&std::fabs(sm.y[1])<0.7f;
-    };
-    std::shuffle(centres.begin(),centres.end(),rng);
-    const size_t n_test=std::min<size_t>(3000,centres.size()/10);
-    std::vector<sample> test, trainv;
-    for(size_t i=0;i<centres.size()&&test.size()<n_test;++i){ sample sm; if(make(centres[i],sm)) test.push_back(sm); }
-    const size_t pool=centres.size()-n_test, want=std::min<size_t>(60000,pool*3);
-    while(trainv.size()<want){ sample sm; if(make(centres[n_test+std::uniform_int_distribution<size_t>(0,pool-1)(rng)],sm)) trainv.push_back(sm); }
     std::normal_distribution<float> gauss(0.0f,1.0f);
-    w1.resize(NH*NI); b1.assign(NH,0); w2.resize(NO*NH); b2.assign(NO,0);
-    for(auto& a: w1) a=gauss(rng)*0.3f;
-    for(auto& a: w2) a=gauss(rng)*0.05f;
-    std::vector<float> m1(w1.size(),0), mb1(NH,0), m2(w2.size(),0), mb2(NO,0);
-    const int epochs=6;
-    float lr=0.02f;
-    for(int ep=0;ep<epochs;++ep,lr*=0.6f)
+    for(int side=0;side<2;++side)
+      {
+        w1[side].resize(NH*ni); b1[side].assign(NH,0); w2[side].resize(NE*NH); b2[side].assign(NE,0);
+        for(auto& a: w1[side]) a=gauss(rng)*0.3f;
+        for(auto& a: w2[side]) a=gauss(rng)*0.2f;
+      }
+    auto other=[&](uint32_t b)->uint32_t{
+      const auto& L=same[uint32_t(U[b].phone)*2+U[b].half];
+      for(int t=0;t<8;++t){ uint32_t c=L[std::uniform_int_distribution<size_t>(0,L.size()-1)(rng)]; if(c!=b&&U[c].utt!=U[b].utt) return c; }
+      return L[0]==b?L.back():L[0];
+    };
+    auto inputs=[&](uint32_t id,int,float* x){ side_inputs(v,U[id],1,x); for(int j=0;j<ni;++j) x[j]=(x[j]-mean[j])/sd[j]; };
+    struct fw{float x[NI],h[NH],e[NE];};
+    auto forward=[&](int side,const float* x,fw& f){
+      std::copy(x,x+ni,f.x);
+      for(int i=0;i<NH;++i){ float a=b1[side][i]; for(int j=0;j<ni;++j) a+=w1[side][i*ni+j]*x[j]; f.h[i]=std::tanh(a); }
+      for(int o=0;o<NE;++o){ float a=b2[side][o]; for(int i=0;i<NH;++i) a+=w2[side][o*NH+i]*f.h[i]; f.e[o]=a; }
+    };
+    std::vector<float> mw1[2],mb1[2],mw2[2],mb2[2];
+    for(int side=0;side<2;++side){ mw1[side].assign(w1[side].size(),0); mb1[side].assign(NH,0); mw2[side].assign(w2[side].size(),0); mb2[side].assign(NE,0); }
+    auto backward=[&](int side,const fw& f,const float* ge,float lr){
+      const float mu=0.9f; float gh[NH];
+      for(int i=0;i<NH;++i){ float g=0; for(int o=0;o<NE;++o) g+=ge[o]*w2[side][o*NH+i]; gh[i]=g*(1-f.h[i]*f.h[i]); }
+      for(int o=0;o<NE;++o){ for(int i=0;i<NH;++i){ float& m=mw2[side][o*NH+i]; m=mu*m+ge[o]*f.h[i]; w2[side][o*NH+i]-=lr*m; } mb2[side][o]=mu*mb2[side][o]+ge[o]; b2[side][o]-=lr*mb2[side][o]; }
+      for(int i=0;i<NH;++i){ for(int j=0;j<ni;++j){ float& m=mw1[side][i*ni+j]; m=mu*m+gh[i]*f.x[j]; w1[side][i*ni+j]-=lr*m; } mb1[side][i]=mu*mb1[side][i]+gh[i]; b1[side][i]-=lr*mb1[side][i]; }
+    };
+    std::shuffle(pairs.begin(),pairs.end(),rng);
+    const size_t n_test=std::min<size_t>(4000,pairs.size()/10);
+    std::vector<std::array<uint32_t,3>> test, trainv;   // a, real successor, swapped successor
+    for(size_t i=0;i<n_test;++i) test.push_back({pairs[i],pairs[i]+1,other(pairs[i]+1)});
+    const size_t pool=pairs.size()-n_test, want=std::min<size_t>(80000,pool*2);
+    for(size_t i=0;i<want;++i){ uint32_t a=pairs[n_test+(i%pool)]; trainv.push_back({a,a+1,other(a+1)}); }
+    float lr=0.002f;
+    for(int ep=0;ep<5;++ep,lr*=0.6f)
       {
         std::shuffle(trainv.begin(),trainv.end(),rng);
-        for(const auto& sm: trainv)
+        for(const auto& t: trainv)
           {
-            float h[NH], y[NO], gy[NO], gh[NH];
-            for(int i=0;i<NH;++i){ float a=b1[i]; for(int j=0;j<NI;++j) a+=w1[i*NI+j]*sm.x[j]; h[i]=std::tanh(a); }
-            for(int o=0;o<NO;++o){ float a=b2[o]; for(int i=0;i<NH;++i) a+=w2[o*NH+i]*h[i]; y[o]=a; gy[o]=y[o]-sm.y[o]; }
-            for(int i=0;i<NH;++i){ float g=0; for(int o=0;o<NO;++o) g+=gy[o]*w2[o*NH+i]; gh[i]=g*(1-h[i]*h[i]); }
-            const float mu=0.9f;
-            for(int o=0;o<NO;++o)
-              {
-                for(int i=0;i<NH;++i){ float& m=m2[o*NH+i]; m=mu*m+gy[o]*h[i]; w2[o*NH+i]-=lr*m; }
-                mb2[o]=mu*mb2[o]+gy[o]; b2[o]-=lr*mb2[o];
-              }
-            for(int i=0;i<NH;++i)
-              {
-                if(gh[i]==0) continue;
-                for(int j=0;j<NI;++j){ float& m=m1[i*NI+j]; m=mu*m+gh[i]*sm.x[j]; w1[i*NI+j]-=lr*m; }
-                mb1[i]=mu*mb1[i]+gh[i]; b1[i]-=lr*mb1[i];
-              }
+            float xa[NI],xp[NI],xn[NI]; fw fa,fp,fn;
+            inputs(t[0],1,xa); inputs(t[1],0,xp); inputs(t[2],0,xn);
+            forward(1,xa,fa); forward(0,xp,fp); forward(0,xn,fn);
+            float dp=0,dn=0; for(int o=0;o<NE;++o){ float a=fa.e[o]-fp.e[o], b=fa.e[o]-fn.e[o]; dp+=a*a; dn+=b*b; }
+            // logistic loss on (dp - dn): the real successor closer than the swapped one
+            float z=dp-dn, g=1.0f/(1.0f+std::exp(-std::max(-30.0f,std::min(30.0f,z))));
+            float ga[NE],gp[NE],gn[NE];
+            for(int o=0;o<NE;++o){ float a=fa.e[o]-fp.e[o], b=fa.e[o]-fn.e[o]; ga[o]=g*2*(a-b); gp[o]=-g*2*a; gn[o]=g*2*b; }
+            // a little weight on keeping real joins close in absolute terms, so distances stay comparable across joins
+            for(int o=0;o<NE;++o){ float a=fa.e[o]-fp.e[o]; ga[o]+=0.05f*2*a; gp[o]-=0.05f*2*a; }
+            for(int o=0;o<NE;++o){ ga[o]=std::max(-1.0f,std::min(1.0f,ga[o])); gp[o]=std::max(-1.0f,std::min(1.0f,gp[o])); gn[o]=std::max(-1.0f,std::min(1.0f,gn[o])); }
+            if(!std::isfinite(z)) continue;
+            backward(1,fa,ga,lr); backward(0,fp,gp,lr); backward(0,fn,gn,lr);
           }
       }
-    double e0=0,e1=0;
-    for(const auto& sm: test){ float y[NO]; predict(sm.x,y); for(int o=0;o<NO;++o){ e0+=sm.y[o]*sm.y[o]; e1+=(y[o]-sm.y[o])*(y[o]-sm.y[o]); } }
-    loss_before=test.empty()?0:e0/(2*test.size()); loss_after=test.empty()?0:e1/(2*test.size());
-    // a network that does not beat leaving the pitch alone is not used
-    bool good=std::isfinite(loss_after)&&loss_after<loss_before;
-    if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"pitch net: %zu windows, held-out error %.4f -> %.4f%s, speaker mean %.0f Hz\n",trainv.size(),loss_before,loss_after,good?"":" (not used)",std::exp(v.mean_lf0));
+    // held-out: how often the unit that really followed comes out closer than a swapped one (chance: 50%), and the
+    // average size of the old join cost on swapped joins, which the network's cost is scaled to half of
+    const weights& w=v.get_weights();
+    const int jd=v.jdim();
+    auto base_cost=[&](uint32_t a,uint32_t b)->double{
+      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(U[a].jr[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
+      double j=w.join_spec*std::sqrt(d/jd);
+      if(U[a].lf0r>0&&U[b].lf0l>0) j+=w.join_f0*std::fabs(U[a].lf0r-U[b].lf0l)*10.0;
+      return j;
+    };
+    auto nn=[&](uint32_t a,uint32_t b)->double{ float ea[NE],eb[NE]; embed(v,a,1,ea); embed(v,b,0,eb); double d=0; for(int o=0;o<NE;++o) d+=(ea[o]-eb[o])*(ea[o]-eb[o]); return d; };
+    size_t okn=0; double sb=0,sn=0;
+    for(const auto& t: test){ double np_=nn(t[0],t[1]), nn_=nn(t[0],t[2]); okn+=np_<nn_; sb+=base_cost(t[0],t[2]); sn+=nn_; }
+    if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: mean code distance on swapped joins %.3f\n",test.empty()?0.0:sn/test.size());
+    acc_before=0.5; acc_after=test.empty()?0:double(okn)/test.size();
+    scale=sn>0?0.5*sb/sn:1.0;
+    bool good=acc_after>0.6&&std::isfinite(scale);
+    if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: %zu pairs; held-out, the real next sound judged more natural than a swapped one: %.1f%% (chance 50%%)%s\n",trainv.size(),100*acc_after,good?"":" (not used)");
     ok.store(good);
   }
 
-  void voice::train_pitch_net() const
+  void voice::train_join_net() const
   {
     std::call_once(net_once,[this]{
       auto t0=std::chrono::steady_clock::now();
       try { net.train(*this); } catch(...) {}
-      if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"pitch net learned in %.0f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count());
+      if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net learned in %.0f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count());
     });
   }
-
-  namespace { double sr_ms(const voice& v){ return 1000.0/v.sample_rate(); } }
 
   void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr)
   {
@@ -1713,69 +1779,7 @@ namespace fasih_us
     const size_t n=sel.units.size();
     pr.scale=scale; pr.d.assign(2*n,0.0f); pr.learned=false;
     if(!v.has_marks()) return;
-    static const char* nenv=std::getenv("FASIH_PITCH_NET");
-    const pitch_net* net=(nenv&&std::string(nenv)=="0")?nullptr:v.pitch_model();
-    // 1. the network. A run of units that follow each other in one recording keeps its own melody and is moved as a
-    // whole: the network says where its start and its end would sit in one natural recording, the run's pitch is
-    // shifted from the one to the other across its length, and where two runs meet both end at the same pitch. The
-    // change is kept slow (at most 0.25% of the pitch per millisecond across a run), so no new glide is heard.
-    if(net)
-      {
-        pr.learned=true;
-        auto at=[&](int64_t k)->int64_t{ if(k==-1) return prev_unit; if(k<0||k>=int64_t(n)) return -1; return sel.units[size_t(k)]; };
-        auto guess=[&](size_t k,int side)->float{
-          int64_t id=sel.units[k];
-          const unit& q=U[id];
-          if(q.lf0l<=0||q.lf0r<=0) return 0.0f;
-          int64_t ids[5]={at(int64_t(k)-2),at(int64_t(k)-1),id,at(int64_t(k)+1),at(int64_t(k)+2)};
-          float x[pitch_net::NI], y[pitch_net::NO];
-          pitch_features(v,ids,x); net->predict(x,y);
-          return std::max(-0.3f,std::min(0.3f,y[side]));
-        };
-        struct run{size_t a,b; float oa,ob; double len;};   // units [a,b], offsets at its start and end
-        std::vector<run> runs;
-        for(size_t k=0;k<n;)
-          {
-            if(sel.units[k]<0){ ++k; continue; }
-            size_t e=k; while(e+1<n&&sel.units[e+1]>=0&&contiguous(U,sel.units[e],sel.units[e+1])) ++e;
-            run r{k,e,0,0,0};
-            for(size_t j=k;j<=e;++j) r.len+=double(U[sel.units[j]].end-U[sel.units[j]].start);
-            // the run that carries straight on from the unit spoken before this piece starts where it was
-            const bool cont_prev=(k==0&&contiguous(U,prev_unit,sel.units[0]));
-            r.oa=cont_prev?0.0f:guess(k,0); r.ob=guess(e,1);
-            runs.push_back(r); k=e+1;
-          }
-        const double max_slope=0.0025*sr_ms(v);   // log F0 per sample
-        for(int it=0;it<3;++it)
-          {
-            for(size_t r=0;r+1<runs.size();++r)
-              {
-                run& p=runs[r]; run& q=runs[r+1];
-                if(q.a!=p.b+1) continue;                   // a pause between them
-                const unit& ua=U[sel.units[p.b]]; const unit& ub=U[sel.units[q.a]];
-                if(ua.lf0r<=0||ub.lf0l<=0) continue;
-                double m=0.5*((ua.lf0r+p.ob)+(ub.lf0l+q.oa));
-                p.ob=float(m-ua.lf0r); q.oa=float(m-ub.lf0l);
-              }
-            for(auto& r: runs)
-              {
-                double lim=max_slope*r.len, dlt=r.ob-r.oa;
-                if(std::fabs(dlt)>lim){ double mid=0.5*(r.oa+r.ob), h=0.5*lim*(dlt>0?1:-1); r.oa=float(mid-h); r.ob=float(mid+h); }
-              }
-          }
-        for(const auto& r: runs)
-          {
-            double pos=0;
-            for(size_t j=r.a;j<=r.b;++j)
-              {
-                double l=double(U[sel.units[j]].end-U[sel.units[j]].start);
-                double fa=r.len>0?pos/r.len:0, fb=r.len>0?(pos+l)/r.len:1;
-                pr.d[2*j]=float(r.oa+(r.ob-r.oa)*fa); pr.d[2*j+1]=float(r.oa+(r.ob-r.oa)*fb);
-                pos+=l;
-              }
-          }
-      }
-    // 2. the end of the phrase: a question rises to about 4 semitones over the phrase's level on its last two
+    // the end of the phrase: a question rises to about 4 semitones over the phrase's level on its last two
     // vowels, a statement ends at least a semitone under it, a pause inside the sentence rises a little. Only what
     // the chosen units do not already do is added, so a recorded rise is not doubled.
     static const char* ienv=std::getenv("FASIH_INTONATION");
