@@ -120,12 +120,10 @@ namespace RHVoice
   {
     db=open_db(data_path);
     sample_rate=static_cast<sample_rate_t>(db->sample_rate());
-    // 2.2: the voice's join network is learned from its recordings in the background; until it is ready, units are
-    // chosen with the plain spectral and pitch distance
-      {
-        try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(); }).detach(); }
-        catch(...) {}
-      }
+    // 2.2: the voice's join network, when the user switched it on for this voice (Fasih menu, Voice networks):
+    // loaded, or learned from its recordings in the background the first time; until it is ready, units are chosen
+    // with the plain spectral and pitch distance
+    start_net_if_wanted();
     // neural smoothing: on for voices that ask for it (weights.txt "vocoder 1"), when the vocoder is installed
     if(db->get_weights().vocoder>0||db->has_mel())
       {
@@ -143,6 +141,13 @@ namespace RHVoice
   {
   }
 
+  void us_engine_impl::start_net_if_wanted()
+  {
+    if(!db||!db->update_net_switch()) return;
+    try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(); }).detach(); }
+    catch(...) {}
+  }
+
   bool us_engine_impl::vocoder_off() const
   {
     if(const char* e=std::getenv("FASIH_VOCODER")) return std::string(e)=="0";
@@ -152,6 +157,7 @@ namespace RHVoice
 
   void us_engine_impl::do_synthesize()
   {
+    start_net_if_wanted();       // 2.2: the switch can change while the voice is loaded
     const auto& utt=input->lbegin()->get_segment().get_relation().get_utterance();
     const std::string& ut=utt.get_utt_type();
     char type=(ut.find('q')!=std::string::npos&&ut!="whq")?'q':(ut=="e"?'e':'s');

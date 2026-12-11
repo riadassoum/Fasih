@@ -1043,6 +1043,86 @@ class EntryDialog(wx.Dialog):
 		self.original.SetFocus()
 
 
+def _premium_voices():
+	"""2.2: installed Premium voices: (name, data folder), alphabetical."""
+	base = os.path.join(globalVars.appArgs.configPath, "addons")
+	found = []
+	try:
+		names = os.listdir(base)
+	except OSError:
+		return found
+	for n in names:
+		folder = os.path.join(base, n)
+		data = os.path.join(folder, "data")
+		if n.endswith(".pendingInstall") or os.path.exists(os.path.join(folder, "pendingRemove")):
+			continue
+		if not os.path.isfile(os.path.join(data, "units.bin")):
+			continue
+		name = n
+		try:
+			name = _voice_info(open(os.path.join(data, "voice.info"), encoding="utf-8").read()).get("name", n)
+		except Exception:
+			pass
+		found.append((name, data))
+	return sorted(found, key=lambda x: x[0].lower())
+
+
+class VoiceNetworksDialog(wx.Dialog):
+	"""2.2: which Premium voices choose their recorded pieces with their neural network. A voice switched on learns from
+	its recordings the first time it speaks afterwards (in the background, once), and keeps what it learned next to
+	itself; switching it off again takes effect within two seconds and keeps what was learned."""
+
+	def __init__(self, parent):
+		super().__init__(parent, title=_("Fasih: voice networks"))
+		self.voices = _premium_voices()
+		s = wx.BoxSizer(wx.VERTICAL)
+		s.Add(wx.StaticText(self, label=_("Checked Premium voices use a neural network, learned from the voice's own recordings, "
+			"to choose which recorded pieces to join, so joins follow the way the speaker talks. The first time a checked voice "
+			"speaks, it learns in the background (one to three minutes, once), while it already speaks; what it learned is kept "
+			"with the voice.")), 0, wx.ALL, 8)
+		s.Add(wx.StaticText(self, label=_("&Premium voices:")), 0, wx.LEFT | wx.RIGHT, 8)
+		self.list = wx.CheckListBox(self, choices=[self._label(n, d) for n, d in self.voices])
+		for i, (n, d) in enumerate(self.voices):
+			self.list.Check(i, os.path.isfile(os.path.join(d, "join.on")))
+		self.list.Bind(wx.EVT_CHECKLISTBOX, self.onCheck)
+		s.Add(self.list, 1, wx.EXPAND | wx.ALL, 8)
+		if not self.voices:
+			s.Add(wx.StaticText(self, label=_("No Premium voice is installed. Premium voices can be downloaded from the Fasih menu, Download voices.")), 0, wx.ALL, 8)
+		close = wx.Button(self, wx.ID_CLOSE, _("&Close"))
+		close.Bind(wx.EVT_BUTTON, lambda e: self.Destroy())
+		self.Bind(wx.EVT_CLOSE, lambda e: self.Destroy())
+		self.SetEscapeId(wx.ID_CLOSE)
+		s.Add(close, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+		self.SetSizerAndFit(s)
+		self.CentreOnScreen()
+		(self.list if self.voices else close).SetFocus()
+
+	@staticmethod
+	def _label(name, data):
+		if os.path.isfile(os.path.join(data, "join.fasihnet")):
+			state = _("learned")
+		else:
+			state = _("learns the first time it speaks")
+		return "%s (%s)" % (name, state)
+
+	def onCheck(self, evt):
+		i = evt.GetInt()
+		name, data = self.voices[i]
+		flag = os.path.join(data, "join.on")
+		try:
+			if self.list.IsChecked(i):
+				open(flag, "w").close()
+				ui.message(_("Network on for {voice}").format(voice=name))
+			else:
+				if os.path.exists(flag):
+					os.remove(flag)
+				ui.message(_("Network off for {voice}").format(voice=name))
+		except OSError:
+			log.error("Fasih: voice network switch", exc_info=True)
+			messageBox(_("The setting could not be changed: the voice's folder cannot be written."), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+			self.list.Check(i, os.path.isfile(flag))
+
+
 class DictionaryDialog(wx.Dialog):
 
 	def __init__(self, parent):
@@ -1718,6 +1798,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self.menu = wx.Menu()
 		item = self.menu.Append(wx.ID_ANY, _("&Download voices..."), _("Download more Fasih voices and voices in other languages"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onVoices, item)
+		item = self.menu.Append(wx.ID_ANY, _("Voice &networks..."), _("Choose which Premium voices use their neural network to join their recordings more naturally"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onNetworks, item)
 		item = self.menu.Append(wx.ID_ANY, _("&Pronunciation dictionary..."), _("Words Fasih should say differently"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onDictionary, item)
 		item = self.menu.Append(wx.ID_ANY, _("Dia&critize text..."), _("Add harakat to Arabic text of any length, with the diacritizer you choose"))
@@ -1871,6 +1953,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				_trainer()._monitor.start()
 		except Exception:
 			log.error("Fasih: trainer monitor", exc_info=True)
+
+	def onNetworks(self, evt=None):
+		gui.mainFrame.prePopup()
+		try:
+			VoiceNetworksDialog(gui.mainFrame).Show()
+		except Exception:
+			log.error("Fasih: voice networks", exc_info=True)
+		finally:
+			gui.mainFrame.postPopup()
 
 	def onTrainer(self, evt=None):
 		try:

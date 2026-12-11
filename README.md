@@ -118,6 +118,10 @@ These are in NVDA's voice settings. The secondary voice, Full case endings, Mixe
 - **Full case endings (classical reading)**: off by default, so case endings are dropped in the middle of a phrase as most people read (a comma is a pause too); turn it on for full i'rab, the last word of a sentence included (the pausal ending is not applied then).
 - **Mixed Arabic and Latin text**: Automatic (Latin text goes to the secondary voice exactly as written, with a number just before a Latin word, as in 5 PM), Arabic first (numbers, symbols and Roman numerals read in Arabic, as in 1.0), or Secondary voice first (numbers too).
 
+## Voice networks (Premium voices)
+
+Tools, Fasih, Voice networks lists the installed Premium voices. Check a voice to give it a small neural network that has learned, from that voice's own recordings, how its sounds really follow one another; Fasih then uses it to choose which recorded pieces to join, so the joins follow the way the speaker talks. The recordings themselves are still played as they are. The first time a checked voice speaks, it learns in the background, once (one to three minutes, while it already speaks), and keeps what it learned in its folder (join.fasihnet, about 25 MB for a large voice). Uncheck it to switch the network off: it takes effect within two seconds and what was learned is kept, so checking it again is immediate. Updating a voice pack replaces its folder, so the voice learns again the next time it speaks.
+
 ## Pronunciation dictionary
 
 In NVDA's Tools menu, **Fasih > Pronunciation dictionary** lists the words you want said differently. Add a word as it is written and how it should be said (diacritize it as much as you need), press Listen to hear it, and OK applies it at once. A word matches however it is diacritized and also with و ف ب ل ك attached (an entry for جبران also fixes لجبران), but never inside a longer word. The entries are kept in `%APPDATA%\nvda\Fasih-config\user-dic.json`.

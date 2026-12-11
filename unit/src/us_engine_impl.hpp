@@ -22,6 +22,7 @@ namespace RHVoice
     bool supports_quality(quality_t q) const override;
 
   private:
+    void start_net_if_wanted();
     pointer do_create() const override;
     void do_initialize() override;
     void do_synthesize() override;

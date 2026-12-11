@@ -194,11 +194,17 @@ namespace fasih_us
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
     // 2.2: the voice's join network, learned once (train_join_net, normally on a background thread); null until ready
-    const join_net* join_model() const {return net.ready()?&net:nullptr;}
-    void train_join_net() const;      // loads join.fasihnet, or builds it (about a minute, once)
+    // used only when the user has switched it on for this voice (a file "join.on" in the voice's folder, set from
+    // Fasih's menu); null otherwise or until ready
+    const join_net* join_model() const {return (net_on.load()&&net.ready())?&net:nullptr;}
+    void train_join_net() const;
+    // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
+    bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)
     float mean_lf0{0};
   private:
     mutable join_net net;
+    mutable std::atomic<bool> net_on{false}, net_started{false};
+    mutable std::atomic<long long> net_checked{-100000};
     mutable std::once_flag net_once;
     std::vector<uint32_t> mark_data;
     std::vector<uint64_t> mark_off;

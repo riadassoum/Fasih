@@ -1999,6 +1999,17 @@ namespace fasih_us
     ok.store(true);
   }
 
+  bool voice::update_net_switch() const
+  {
+    const long long now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if(now-net_checked.load()<2000) return false;
+    net_checked.store(now);
+    const bool on=file_exists(join_path(folder,"join.on"));
+    net_on.store(on);
+    if(on&&!net_started.exchange(true)) return true;
+    return false;
+  }
+
   void voice::train_join_net() const
   {
     std::call_once(net_once,[this]{
