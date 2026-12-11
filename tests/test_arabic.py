@@ -116,12 +116,16 @@ if lib and addon:
     pkg = types.ModuleType("fasih"); pkg.__path__ = [addon]; sys.modules["fasih"] = pkg
     import fasih.arabic_pipeline as ap
     ap.init_dictionaries(tempfile.mkdtemp())
+    from fasih.arabic import ar_tashkeel as _at
+    _at.set_backend("rawi")          # the driver's default; the module default depends on which model files exist
+    # 2.2: expectations brought to light case endings, the default since 1.x (a pause at a comma or colon, no case
+    # ending mid-phrase); they only run with Rawi present, so they had not followed
     for src, want in [("أما بعد", "أَمَّا بَعْد"), ("من الصبر", "مِنَ ٱلصَّبْر"), ("شدّ الحبل", "شَدَّ ٱلحَبْل"),
-                      ("مصدراً ومنبعاً،", "مَصْدَرًا وَمُنْبَعًا،"), ("السلام عليكم", "السَّلَامُ عَلَيْكُم"),
-                      ("ّ", "شَدَّة"), ("ش", "شِين"), ("ل", "لَام"), ("45", "خَمْسَةٌ وَ أَرْبَعُون"), ("فتًى.", "فَتَى.")]:
+                      ("مصدراً ومنبعاً،", "مَصْدَرًا وَمَنْبَعَا،"), ("السلام عليكم", "السَّلَام عَلَيْكُمْ"),
+                      ("ّ", "شَدَّة"), ("ش", "شِين"), ("ل", "لَام"), ("45", "خَمْسَةٌ وَأَرْبَعُون"), ("فتًى.", "فَتَى.")]:
         check("pipeline " + src, ap.process(src), want)
-    for src, want in [("لتاريخ الأمة الإسلامية، كما", "ٱلْإِسْلَامِيَّةِ،"), ("رأيت كتابا جميلا: كما", "جَمِيلًا:"),
-                      ("هذا حق. ثم", "حَقّ."), ("قبل أن يصبحوا", "قَبْلَ"), ("السلام عليكم", "السَّلَامُ"),
+    for src, want in [("لتاريخ الأمة الإسلامية، كما", "ٱلْإِسْلَامِيَّة،"), ("رأيت كتابا جميلا: كما", "جَمِيلَا:"),
+                      ("هذا حق. ثم", "حَقّ."), ("قبل أن يصبحوا", "قَبْلَ"), ("السلام عليكم", "السَّلَام "),
                       ("الشاشة الرئيسية، ثم", "ثُمّ")]:
         check("context " + src, want in ap.process(src), True)
     for src, want in [("أنا أحب اللعب: I like playing", "I like playing"), ("اضغط Ctrl+C للنسخ", "Ctrl+C"),
@@ -137,6 +141,7 @@ if lib and addon:
     check("ZWNJ inside a word", "\u200c" not in ap.process("مر\u200cحبا بكم"), True)
     check("ZWNJ alone named", ap.process("\u200c", diacritize=False), "مَانِعُ ٱلْوَصْل")
     check("tatweel alone named", ap.process("ـ", diacritize=False), "تَطْوِيل")
+    check("a lone letter keeps its authored vowel", "\u064e" in ap.process("بَّ"), True)
     check("tatweel inside a word dropped", "\u0640" not in ap.process("مـحـمـد رسول الله"), True)
     ap.options["mixed_priority"] = "auto"
 else:

@@ -705,7 +705,10 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
         out = _step(_phrase_breaks, out)
     if not options.get("full_case", False) and not vowelled and not proofing:
         out = _step(ar_prep.light_case, out)     # everyday reading: no case endings mid-phrase
-    if options.get("pausal_ending", True) and not options.get("full_case", False) and not proofing:
+    # 2.2 (L-23): one letter with its marks, said on its own (a grapheme the user is inspecting, بَّ), keeps the marks
+    # the writer gave it; the pause would take its vowel away
+    lone = re.fullmatch("\\s*[\u0621-\u064A][\u064B-\u0652\u0670]+\\s*", out) is not None
+    if options.get("pausal_ending", True) and not options.get("full_case", False) and not proofing and not lone:
         # our own waqf (PBT's dropped teh marbuta). 2.2: not with Full case endings, which is chosen to hear every final
         # vowel, the last word's included
         out = _step(ar_prep.pausal_ending, out)
