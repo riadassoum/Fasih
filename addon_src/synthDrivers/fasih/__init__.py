@@ -1546,15 +1546,20 @@ class SynthDriver(SynthDriver):
             arabic_pipeline.set_diacritizer(v)
 
     def terminate(self):
-        self.cancel()
-        self.__tts_queue.put(None)
-        self.__tts_thread.join(1.0)        # never hang NVDA if the worker is stuck; it is a daemon thread
-        if self.__tts_thread.is_alive():
-            log.error("Fasih: speech thread did not stop; leaving the engine to it")
-            return
-        self.__player.close()
-        self.__lib.RHVoice_delete_tts_engine(self.__tts_engine)
-        self.__tts_engine = None
+        # 2.2: the base terminate() is now always called, as NVDA 2027.1 requires: it unregisters the driver from NVDA's
+        # configuration events and, before 2027.1, saves its settings (NVDA 2027.1 saves them itself, at the right time).
+        try:
+            self.cancel()
+            self.__tts_queue.put(None)
+            self.__tts_thread.join(1.0)        # never hang NVDA if the worker is stuck; it is a daemon thread
+            if self.__tts_thread.is_alive():
+                log.error("Fasih: speech thread did not stop; leaving the engine to it")
+                return
+            self.__player.close()
+            self.__lib.RHVoice_delete_tts_engine(self.__tts_engine)
+            self.__tts_engine = None
+        finally:
+            super().terminate()
 
     def speak(self, speechSequence):
         seq = _attach_lone_numbers(list(speechSequence),

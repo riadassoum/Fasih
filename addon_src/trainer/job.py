@@ -16,7 +16,7 @@ and reads from it what this script writes:
   Fasih-voice-NAME.zip and sample.wav when the voice is ready
 Writing a file named "cancel" into JOB_DIR stops the training; running job.py again continues where it stopped
 (every stage keeps its results). The heavy work lives in FASIH_WORK/ID (the add-on sets it to the trainer's own folder in
-%LOCALAPPDATA%\Fasih\Trainer; /root/fasih-jobs when the variable is not set).
+%LOCALAPPDATA%/Fasih/Trainer; /root/fasih-jobs when the variable is not set).
 Author: Riad Assoum (Fasih), GPL-3.0."""
 import json, os, signal, subprocess, sys, time, shutil, zipfile, re
 

@@ -126,6 +126,8 @@ class _SynthDriverBase:
 	def PitchSetting(cls): return _Setting("pitch")
 	@classmethod
 	def VolumeSetting(cls): return _Setting("volume")
+	def terminate(self): pass          # the driver calls the base terminate() (2.2, for NVDA 2027.1)
+	def saveSettings(self): pass
 
 
 class _VoiceInfo:

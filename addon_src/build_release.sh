@@ -92,7 +92,7 @@ author = "Riad Assoum"
 url = https://github.com/riadassoum/Fasih
 version = $VER
 minimumNVDAVersion = 2026.1
-lastTestedNVDAVersion = 2026.3
+lastTestedNVDAVersion = 2027.1
 docFileName = readme.html
 EOF
 rm -f "$OUT"; (cd "$B" && zip -qr "$OUT" .)
