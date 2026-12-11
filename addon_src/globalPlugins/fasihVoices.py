@@ -1665,7 +1665,12 @@ class _UpdateChecker(object):
 			return
 		rel, packs = res
 		newer = rel is not None and (_vkey(current) is None or rel["key"] > _vkey(current))
-		if newer and (manual or _setting("skippedVersion") != rel["version"]):
+		if newer and not manual:
+			# 2.2: the automatic check no longer opens a dialog unasked over whatever the user is doing; it says so once
+			if _setting("skippedVersion") != rel["version"]:
+				ui.message(_("Fasih {new} is available. To see what is new and install it: NVDA menu, Tools, Fasih, Check for updates.").format(new=rel["version"]))
+			return
+		if newer:
 			gui.mainFrame.prePopup()
 			try:
 				d = UpdateDialog(gui.mainFrame, rel, current, packs)
@@ -1678,6 +1683,9 @@ class _UpdateChecker(object):
 				_UpdateDownloader(rel).start()
 			elif choice == "skip":
 				_set_setting("skippedVersion", rel["version"])
+			return
+		if packs and not manual:
+			ui.message(_("Newer versions of Fasih voices are available: NVDA menu, Tools, Fasih, Check for updates."))
 			return
 		if packs:
 			names = ", ".join("%s %s" % (n, v) for n, _o, v in packs)
