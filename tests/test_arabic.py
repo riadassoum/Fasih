@@ -88,6 +88,13 @@ for _t in [_t, "كلمة " * 2000, "سطر قصير هنا\n" * 800, "ب" * 1000
 check("speech groups cut at line breaks", ns["_sentence_groups"]("سطر قصير هنا\n" * 800)[0].endswith("\n"), True)
 check("split mixed", ns["_split_by_script"]("افتح ملف README الآن"), [(True, "افتح ملف "), (False, "README "), (True, "الآن")])
 check("split number before Latin", ns["_split_by_script"]("السَّاعَةُ 5 PM"), [(True, "السَّاعَةُ "), (False, "5 PM")])
+class _CMC:
+    def __init__(self, state): self.state = state
+ns.setdefault("CharacterModeCommand", _CMC)
+check("list number joined to its English item (issue #3)", ns["_attach_lone_numbers"](["list", "1. ", "Open the file menu.", " Next."]), ["list", "1. Open the file menu.", " Next."])
+check("list number kept apart before Arabic", ns["_attach_lone_numbers"](["1. ", "افتح الملف"]), ["1. ", "افتح الملف"])
+check("list number kept apart when Arabic is chosen first", ns["_attach_lone_numbers"](["1. ", "Open"], arabic_first=True), ["1. ", "Open"])
+check("list number kept apart in character mode", ns["_attach_lone_numbers"]([ns["CharacterModeCommand"](True), "1", "a"])[1:], ["1", "a"])
 check("split number inside Arabic", ns["_split_by_script"]("عندي 45 كتابا"), [(True, "عندي 45 كتابا")])
 for _src, _want in [(': "كان أمة', ' "كان أمة'), ("... السلام عليكم", " السلام عليكم"), ("». يا", " يا"),
                      ("). قال", " قال"), ("الرجل . . ثم ذهب", "الرجل.. ثم ذهب"), ("الرجل.\n. ثم", "الرجل.. ثم"),
@@ -239,6 +246,14 @@ _fv["__file__"] = os.path.join(REPO, "addon_src", "globalPlugins", "fasihVoices.
 check("sample shipped (or online) for each pack voice", all(os.path.isfile(os.path.join(REPO, "addon_src", "samples", n + ".wav"))
       or os.path.isfile(os.path.join(REPO, "samples_online", n + ".wav")) for n in ["Jamal", "Nour", "Sami", "Faris", "Huda", "Karim", "Rima", "Lamees", "Zayd", "Reem", "Amjad", "Shahrazad", "Nabil", "Evan", "Aisha", "Hadi", "Bassel", "Rana", "Haytham"]), True)
 check("sample found for a Fasih voice", bool(_fv["_sample"](_vb)), True)
+# the download window lists Fasih's voices under their own language (pull request #2)
+_g = _fv["_fasih_groups"]([{"name": "Nour"}, {"name": "Bassam", "language": "ArabicEnglish"}, {"name": "Gilles Premium", "language": "French"},
+                           {"name": "Arthur", "language": "EnglishGB"}, {"name": "Evan", "language": "English"}, {"name": "Sami", "language": "Arabic"}])
+check("Fasih voices by language: Arabic first, then English, then French", [g["lang2code"] for g in _g], ["ar", "en", "fr"])
+check("Fasih voices by language: no language means Arabic, bilingual voices are Arabic", [v["name"] for v in _g[0]["voices"]], ["Nour", "Bassam", "Sami"])
+check("Fasih voices by language: British and American English together", [v["name"] for v in _g[1]["voices"]], ["Arthur", "Evan"])
+check("Fasih voices by language: every group is Fasih's", all(g["fasih"] for g in _g), True)
+check("Fasih voices by language: a list without languages is all Arabic, as before", [g["lang2code"] for g in _fv["_fasih_groups"]([{"name": "Nour"}])], ["ar"])
 _vb2 = _fv["FasihVoiceBundle"].__new__(_fv["FasihVoiceBundle"]); _vb2._voice = {"name": "Haytham", "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Haytham.wav"}
 check("online sample used when none is bundled", _fv["_sample"](_vb2), _vb2._voice["sampleUrl"])
 for _m, _v in _stubs.items():

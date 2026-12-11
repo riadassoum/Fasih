@@ -769,6 +769,34 @@ def _is_ar(ch):
     return any(a <= o <= b for a, b in _AR_RANGES)
 
 
+def _attach_lone_numbers(seq, arabic_first=False):
+    """2.2 (issue #3, a2hsh): NVDA sends a list item's number as its own piece ('1. ', then 'Open file.'); a piece with
+    no letters went to the Arabic voice, so English list items were read «واحد. Open file». A piece that is only a
+    number is joined to the piece right after it when that one starts with Latin text. Left alone in character mode,
+    when a command sits between them, when the next piece is Arabic, and when Arabic is chosen first for mixed text."""
+    if arabic_first:
+        return seq
+    out, char_mode = [], False
+    for item in seq:
+        if isinstance(item, CharacterModeCommand):
+            char_mode = item.state
+        elif isinstance(item, str) and not char_mode and out and isinstance(out[-1], str) \
+                and _is_lone_number(out[-1]) and _starts_latin(item):
+            prev = out.pop()
+            item = prev + ("" if prev[-1:].isspace() or item[:1].isspace() else " ") + item
+        out.append(item)
+    return out
+
+
+def _is_lone_number(text):
+    return any(c.isdigit() for c in text) and not any(c.isalpha() for c in text)
+
+
+def _starts_latin(text):
+    first = next((c for c in text if c.isalpha()), None)
+    return first is not None and not _is_ar(first)
+
+
 _SENT_END = re.compile("[.!?\u061f\u06d4]+[\"'\u00bb\u201d)\\]]*(?:\\s+|$)|\n\\s*")
 _SOFT_CUT = re.compile("[,;:\u060c\u061b]\\s+|\\s+")
 _SENT_END_RUN = re.compile("[.!?\u061f\u06d4](?:\\s*[.!?\u061f\u06d4])*[\"'\u00bb\u201d)\\]]*(?:\\s+|$)|\n\\s*")
@@ -1513,7 +1541,8 @@ class SynthDriver(SynthDriver):
         self.__tts_engine = None
 
     def speak(self, speechSequence):
-        seq = list(speechSequence)
+        seq = _attach_lone_numbers(list(speechSequence),
+                                   arabic_first=arabic_pipeline.options.get("mixed_priority", "auto") == "arabic")
         primary = self.__profile.split("+")[0]
         secondary = self._secondary_profile()
         # a French secondary voice: liaison and abbreviations written for it (fr_prep)

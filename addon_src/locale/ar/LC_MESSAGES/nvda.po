@@ -1484,3 +1484,9 @@ msgstr "&شبكات الأصوات..."
 
 msgid "Choose which Premium voices use their neural network to join their recordings more naturally"
 msgstr "اختر الأصوات الممتازة التي تستعمل شبكتها العصبية لتصل تسجيلاتها وصلًا أكثر طبيعية"
+
+msgid "English: Fasih voices"
+msgstr "الإنجليزية: أصوات فصيح"
+
+msgid "French: Fasih voices"
+msgstr "الفرنسية: أصوات فصيح"
