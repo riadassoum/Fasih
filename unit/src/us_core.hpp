@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <list>
+#include <atomic>
 
 namespace fasih_us
 {
@@ -40,6 +41,32 @@ namespace fasih_us
   // 2.2: how a streamed piece meets its neighbours: open_start, it carries straight on from the previous piece (no
   // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
   struct seam {bool open_start{false}, open_end{false};};
+
+  // 2.2: a small network, learned from a voice's own recordings when the voice loads, that says how this speaker's
+  // pitch flows from one sound to the next. Given the pitch at the edges of a few chosen units (some of them from
+  // different recordings) it estimates the pitch the middle unit would have had in one natural recording; the engine
+  // then moves the unit's pitch there with PSOLA (timbre kept). One hidden layer, 24 inputs, 24 units, 2 outputs.
+  class pitch_net
+  {
+  public:
+    static const int NI=24, NH=24, NO=2;
+    void train(const class voice& v);
+    void predict(const float* x,float* y) const;
+    bool ready() const {return ok.load();}
+    double loss_before{0}, loss_after{0};   // held-out error (log F0, squared) without and with the network
+  private:
+    std::vector<float> w1,b1,w2,b2;
+    std::atomic<bool> ok{false};
+  };
+
+  // 2.2: the pitch a stretch of chosen units is played at: per selected unit, the wanted change of log F0 at its
+  // start and at its end (0 = as recorded), and the pitch setting as a factor (1 = the voice's own)
+  struct prosody
+  {
+    double scale{1.0};
+    std::vector<float> d;        // 2 per selected unit
+    bool learned{false};         // the network smoothed the joins (the old join bends are then not added)
+  };
 
   struct unit
   {
@@ -152,7 +179,14 @@ namespace fasih_us
     std::vector<char> is_closure;
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
+    // 2.2: the voice's pitch network, learned on first use (train_pitch_net, normally on a background thread);
+    // null until it is ready
+    const pitch_net* pitch_model() const {return net.ready()?&net:nullptr;}
+    void train_pitch_net() const;
+    float mean_lf0{0};
   private:
+    mutable pitch_net net;
+    mutable std::once_flag net_once;
     std::vector<uint32_t> mark_data;
     std::vector<uint64_t> mark_off;
 
@@ -201,8 +235,13 @@ namespace fasih_us
   // prev_unit: the unit already spoken just before t[0] (chunked streaming), or -1
   select_result select_units(const voice& v,const std::vector<target>& t,int64_t exclude_utt=-1,int64_t prev_unit=-1);
 
-  // concatenate the selected units into 16-bit samples (pauses scaled by pause_scale)
-  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale=1.0,std::vector<size_t>* joins=nullptr,seam sm=seam());
+  // concatenate the selected units into 16-bit samples (pauses scaled by pause_scale); pr: the pitch to play them at
+  void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale=1.0,std::vector<size_t>* joins=nullptr,seam sm=seam(),const prosody* pr=nullptr);
+
+  // 2.2: plan the pitch of the selected units: smoothed across joins by the voice's network (when ready), and the
+  // end of a phrase shaped by what ends it: ending 'q' (a question) rises, 's' (a statement) falls, 'c' (a pause
+  // inside the sentence) rises slightly, 0 (the phrase goes on in the next piece) nothing
+  void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr);
 
   // spectrum voices: the selected units as 100-band log-mel frames (hop 256) for the vocoder;
   // joins gets the frame index of every join

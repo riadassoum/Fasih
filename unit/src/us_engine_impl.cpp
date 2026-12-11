@@ -1,4 +1,5 @@
 #include <chrono>
+#include <thread>
 #include <cstdio>
 /* Fasih unit-selection backend for RHVoice.
    Copyright (C) 2026 Riad Assoum.  GPL-2.0-or-later, like RHVoice. */
@@ -119,6 +120,13 @@ namespace RHVoice
   {
     db=open_db(data_path);
     sample_rate=static_cast<sample_rate_t>(db->sample_rate());
+    // 2.2: the voice's pitch network is learned from its recordings in the background (well under a second); until it
+    // is ready, speech goes on with the join bends alone
+    if(db->has_marks())
+      {
+        try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_pitch_net(); }).detach(); }
+        catch(...) {}
+      }
     // neural smoothing: on for voices that ask for it (weights.txt "vocoder 1"), when the vocoder is installed
     if(db->get_weights().vocoder>0||db->has_mel())
       {
@@ -148,6 +156,9 @@ namespace RHVoice
     const auto& utt=input->lbegin()->get_segment().get_relation().get_utterance();
     const std::string& ut=utt.get_utt_type();
     char type=(ut.find('q')!=std::string::npos&&ut!="whq")?'q':(ut=="e"?'e':'s');
+    // 2.2: what ends the sentence, for the pitch of its last phrase: every question rises, whq included
+    const char sentence_end=(ut.find('q')!=std::string::npos)?'q':'s';
+    static const bool prosody_on=!(std::getenv("FASIH_PROSODY")&&std::string(std::getenv("FASIH_PROSODY"))=="0");
     std::vector<fasih_us::target> T;
     std::vector<int> first_target;  // per label
     std::size_t nlab=0;
@@ -181,7 +192,11 @@ namespace RHVoice
     for(auto it=input->lbegin();it!=input->lend();++it) labs.push_back(it);
     // the voice's own rate factor (weights.txt "rate"), so premium voices speak at the same pace as the others
     const double speed=((rate>0)?rate:1.0)*(db->get_weights().rate>0?db->get_weights().rate:1.0);
-    const double pitch=std::exp(pitch_shift);
+    // 2.2: a voice with pitch marks changes pitch by PSOLA, period by period, so its timbre stays the speaker's;
+    // the speed changer then only changes the speed (it resampled, moving the timbre with the pitch)
+    const bool psola_pitch=prosody_on&&db->has_marks()&&!db->has_mel();
+    const double pitch_setting=std::exp(pitch_shift);
+    const double pitch=psola_pitch?1.0:pitch_setting;
     const bool mod=std::fabs(speed-1.0)>1e-3||std::fabs(pitch-1.0)>1e-3;
     sonic_owner sonic;
     sonicStream& sn=sonic.s;
@@ -263,6 +278,7 @@ namespace RHVoice
             sel.units.resize(a1-a0); sel.pause_ms.resize(a1-a0);
             int64_t first_new=-1; for(auto id: sel.units) if(id>=0){ first_new=id; break; }
             const bool carries_on=ci>0&&!held.empty()&&fasih_us::contiguous(db->units(),spoken,first_new)&&sel.units.size()&&sel.units[0]>=0;
+            const int64_t prev_spoken=spoken;
             for(auto id: sel.units) if(id>=0) spoken=id;
             const bool more=ci+2<cuts.size();
             std::vector<float> out; std::vector<size_t> jn;
@@ -281,7 +297,17 @@ namespace RHVoice
             else
               {
                 fasih_us::seam sm; sm.open_start=carries_on; sm.open_end=more;
-                fasih_us::concatenate(*db,sel,out,1.0,&jn,sm);
+                if(psola_pitch)
+                  {
+                    // the end of this piece: the phrase goes on (0), a pause inside the sentence ('c'), or its end
+                    bool last_phrase=true;
+                    for(std::size_t z=c1;z<T.size();++z) if(T[z].phone>=0){ last_phrase=false; break; }
+                    const char end=more?0:(last_phrase?sentence_end:'c');
+                    fasih_us::prosody pr;
+                    fasih_us::plan_pitch(*db,sel,ci>0?prev_spoken:-1,end,pitch_setting,pr);
+                    fasih_us::concatenate(*db,sel,out,1.0,&jn,sm,&pr);
+                  }
+                else fasih_us::concatenate(*db,sel,out,1.0,&jn,sm);
               }
             if(std::getenv("FASIH_PROFILE")){ auto tp2=std::chrono::steady_clock::now(); std::fprintf(stderr,"piece %zu units: select %.1f ms, join %.1f ms\n",a1-a0,std::chrono::duration<double,std::milli>(tp1-tp0).count(),std::chrono::duration<double,std::milli>(tp2-tp1).count()); }
             // neural smoothing (can be switched off without restarting: a file named "off" in the vocoder folder)
