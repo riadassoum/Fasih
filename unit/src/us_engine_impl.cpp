@@ -280,7 +280,8 @@ namespace RHVoice
             const int64_t prev_spoken=spoken;
             for(auto id: sel.units) if(id>=0) spoken=id;
             const bool more=ci+2<cuts.size();
-            std::vector<float> out; std::vector<size_t> jn;
+            std::vector<float> out; std::vector<size_t> jn, nat;
+            if(std::getenv("FASIH_JOINLOG")) fasih_us::natural_boundaries=&nat;
             // spectrum frames only with the vocoder; a voice that also has its recordings uses them otherwise (2.2)
             const bool use_mel=db->has_mel()&&(voc||!db->has_audio());
             if(use_mel)
@@ -334,6 +335,28 @@ namespace RHVoice
                 pos+=len[k]*scale;
               }
             out_pos+=out.size();
+            {
+              // 2.2: FASIH_JOINLOG=file appends where every join lands in the emitted audio (sample index), to measure
+              // what can be heard at joins (tools/join_jumps.py)
+              static std::FILE* jl=std::getenv("FASIH_JOINLOG")?std::fopen(std::getenv("FASIH_JOINLOG"),"a"):nullptr;
+              static uint64_t emitted=0;
+              if(jl)
+                {
+                  // the mismatch each join was chosen with: pitch (semitones) and energy (log units) between the two sides
+                  const auto& U=db->units();
+                  for(std::size_t k=0;k+1<sel.units.size();++k)
+                    {
+                      int64_t a=sel.units[k], b=sel.units[k+1];
+                      if(a<0||b<0||fasih_us::contiguous(U,a,b)) continue;
+                      double st=(U[a].lf0r>0&&U[b].lf0l>0)?12.0/std::log(2.0)*(U[b].lf0l-U[a].lf0r):999;
+                      double en=fasih_us::half_to_float(U[b].jl[0])-fasih_us::half_to_float(U[a].jr[0]);
+                      std::fprintf(jl,"m %.3f %.3f %d %d\n",st,en,int(U[a].phone),int(U[b].phone));
+                    }
+                }
+              if(jl){ for(auto x: jn) std::fprintf(jl,"%llu\n",(unsigned long long)(emitted+x)); for(auto x: nat) std::fprintf(jl,"n%llu\n",(unsigned long long)(emitted+x)); std::fflush(jl); }
+              fasih_us::natural_boundaries=nullptr;
+              emitted+=out.size();
+            }
             if(!use_mel)
               {
                 if(!held.empty()&&!carries_on)

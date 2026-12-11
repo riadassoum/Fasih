@@ -42,26 +42,32 @@ namespace fasih_us
   // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
   struct seam {bool open_start{false}, open_end{false};};
 
-  // 2.2: a small network, learned from a voice's own recordings when the voice loads, that judges joins. A join's
-  // two sides match at the join point already (the old cost); the network judges where the sound goes next: given
-  // how the unit before the join ends, is the way the unit after it ends one this speaker would produce? Each unit is
-  // mapped to a short code as the unit before a join and as the unit after one; close codes mean a natural
-  // continuation. It learns from the voice's own recordings: the unit that really followed must come out closer than
-  // another recording's unit of the same sound. Unit selection adds the code distance to each join's cost.
+  // 2.2: the join network (after Google's unit embeddings and Apple's learned join costs, trained the way recent
+  // contrastive methods are). Once per voice, the engine measures each unit's real sound (log-mel spectra 12 ms in
+  // from its start, at its middle and 12 ms before its end, with its pitch at the edges). Two small encoders turn a
+  // unit into a code of 12 numbers as the unit before a join (from its middle and end) and as the unit after one (from
+  // its start and middle); a predictor takes the first code and which sound comes next, and says where the code of a
+  // natural continuation lies. Trained on the voice's own recordings: the unit that really followed must score
+  // better than 7 other recordings' units of the same sound. The unit codes and the predictor are kept in a file
+  // next to the voice (join.fasihnet), so this happens once.
   class join_net
   {
   public:
-    static const int NI=16, NH=24, NE=8;
-    void train(const class voice& v);
-    // code of a unit's start (side 0) or end (side 1)
-    void embed(const class voice& v,uint32_t unit_id,int side,float* e) const;
+    static const int NM=24, NZ=12, NH=48, NP=6;     // mel bands, code size, hidden units, phone vector size
+    struct mlp { int ni{0},nh{0},no{0}; std::vector<float> w1,b1,w2,b2; };
+    // ready to use: the predictor's guess for what follows unit a when the next sound is (phone, half)
+    void predict(uint32_t a,int phone,int half,float* z) const;
+    const float* start_code(uint32_t b) const {return &zs[size_t(b)*NZ];}
     bool ready() const {return ok.load();}
-    double scale{1.0};                           // code distance -> the size of the join cost it replaces
-    double acc_before{0}, acc_after{0};          // held-out: how often the real successor comes out closer
+    double scale{1.0};
+    double acc_raw{0}, acc_net{0};      // held-out: real successor ranked first among 8, by plain mel distance / by the net
+    bool load(const class voice& v,const std::string& file);
+    void build(const class voice& v,const std::string& file);
   private:
-    int ni{0};
-    std::vector<float> mean,sd;                  // input normalisation
-    std::vector<float> w1[2],b1[2],w2[2],b2[2];  // one network per side
+    mlp pred;
+    std::vector<float> phone_vec;       // phones x NP
+    std::vector<float> ze, zs;          // per unit: code as the unit before a join, and after one
+    int nphones{0};
     std::atomic<bool> ok{false};
   };
 
@@ -116,6 +122,8 @@ namespace fasih_us
   {
   public:
     explicit voice(const std::string& dir);
+    std::string folder;                 // 2.2: where the voice's files are
+    uint32_t utt_count() const {return uint32_t(utts.size());}
     int phone_id(const std::string& p) const;
     // label string -> target features; returns false for pauses
     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
@@ -187,7 +195,7 @@ namespace fasih_us
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
     // 2.2: the voice's join network, learned once (train_join_net, normally on a background thread); null until ready
     const join_net* join_model() const {return net.ready()?&net:nullptr;}
-    void train_join_net() const;
+    void train_join_net() const;      // loads join.fasihnet, or builds it (about a minute, once)
     float mean_lf0{0};
   private:
     mutable join_net net;
@@ -245,6 +253,9 @@ namespace fasih_us
 
   // 2.2: plan the pitch of the selected units: the pitch setting, and the end of a phrase shaped by what ends it: ending 'q' (a question) rises, 's' (a statement) falls, 'c' (a pause
   // inside the sentence) rises slightly, 0 (the phrase goes on in the next piece) nothing
+  // 2.2 (measuring): when set, concatenate adds where the units' own boundaries inside pieces land in its output
+  extern thread_local std::vector<size_t>* natural_boundaries;
+
   void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr);
 
   // spectrum voices: the selected units as 100-band log-mel frames (hop 256) for the vocoder;
