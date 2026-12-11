@@ -39,14 +39,18 @@ def on_speech(samples, n, ud):
     buf.append(np.ctypeslib.as_array(samples, (n,)).copy()); return 1
 cbs = Callbacks(SR_CB(lambda *a: 1), SPEECH_CB(on_speech), MARK_CB(lambda *a: 1), WORD_CB(lambda *a: 1), WORD_CB(lambda *a: 1),
                 WORD_CB(lambda *a: 1), WORD_CB(lambda *a: 1), AUDIO_CB(lambda *a: 1), DONE_CB(lambda *a: None))
-eng = lib.RHVoice_new_tts_engine(byref(Init(os.path.join(root, "data").encode(), __import__("tempfile").mkdtemp().encode(), (c_char_p * 1)(None), cbs, 0)))
-assert eng
+import tempfile, atexit, shutil
+_cfg = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, _cfg, True)          # 2.2: the empty config folder is removed afterwards
+eng = lib.RHVoice_new_tts_engine(byref(Init(os.path.join(root, "data").encode(), _cfg.encode(), (c_char_p * 1)(None), cbs, 0)))
+if not eng:
+    sys.exit("engine did not start")
 
 def synth(text):
     buf.clear()
     p = Params(voice.encode(), 0, 0, 0, 1, 1, 1, 0, None, 0, 0); b = text.encode()
     m = lib.RHVoice_new_message(eng, b, len(b), 0, byref(p), None); lib.RHVoice_speak(m); lib.RHVoice_delete_message(m)
-    return np.concatenate(buf).astype(np.float64)
+    return np.concatenate(buf).astype(np.float64) if buf else np.zeros(1)
 
 @njit(cache=True)
 def dtw(D):
