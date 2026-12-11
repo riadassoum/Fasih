@@ -24,6 +24,7 @@
 - **Premium voice files are checked**: a damaged or incomplete Premium voice is refused when it loads, instead of producing noise or stopping speech; voice folders with non-Latin names (an Arabic Windows user name) load.
 - **English list items**: in a numbered list whose items are in English (web pages, Word, Outlook), the number is read in English with its item, instead of «واحد. Open file» (reported by a2hsh). When Arabic is chosen first for mixed text, numbers stay Arabic as before.
 - **Downloading voices**: Fasih's English and French voices are listed under English and French («English: Fasih voices», «French: Fasih voices») instead of under Arabic, and the window opens on Fasih's voices in NVDA's language when there are some (contributed by islambenmebarekdz-collab).
+- **English dates**: with an American English voice, a date like 04/12/2026 is read month first (April twelfth); British and Arabic-accented English voices still read it day first.
 - **Proofreading**: a new voice setting, «Proofreading: read the harakat exactly as written», for checking vowelled text (a lesson, a poem, the Qur'an in Uthmani script): Fasih changes none of the harakat you wrote and applies no pausal ending, the mushaf's pause signs are pauses and a verse number is read apart.
 - **Lines that start with punctuation**: a line beginning with «:» or «...» is read instead of being silent.
 - **Footnote marks**: superscript footnote numbers (word¹) are read apart from the word.

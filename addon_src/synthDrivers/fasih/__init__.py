@@ -872,10 +872,12 @@ def _fr(text):
         return text
 
 
-def _en(text, homographs=False):
+def _en(text, homographs=False, day_first=True):
+    """2.2 (O-04): day_first follows the voice's own English: British and Arabic-accented voices read 04/12/2026 as
+    4 December, an American voice as April 12."""
     try:
         from . import en_prep
-        return en_prep.prepare(text, homographs=homographs)
+        return en_prep.prepare(text, day_first=day_first, homographs=homographs)
     except Exception:
         log.error("Fasih: English front end failed", exc_info=True)
         return text
@@ -1655,7 +1657,8 @@ class SynthDriver(SynthDriver):
                     emit(v, _fr(chunk))
                 elif self.__voice_languages.get(v, "").lower().startswith("en"):
                     # homograph keys exist only in the American English lexicon (not British English's)
-                    emit(v, _en(chunk, homographs="gb" not in self.__voice_languages.get(v, "").lower()))
+                    vl = self.__voice_languages.get(v, "").lower()
+                    emit(v, _en(chunk, homographs="gb" not in vl, day_first="gb" in vl or vl.startswith("ar")))
                 else:
                     emit(v, chunk)
 
