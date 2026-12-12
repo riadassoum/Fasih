@@ -120,5 +120,14 @@ for f in $(find CMakeFiles/RHVoice_core.dir -name "*.obj"); do nm -g --defined-o
   | awk '$2 ~ /^[TW]$/ {print $3} $2 ~ /^[DBR]$/ {print $3" DATA"}' | grep -v '^\.\|^__\|^\.refptr' | sort -u -k1,1 | sed '1i EXPORTS' > core.def   # data (vtables, statics) as DATA, not as functions
 grep -q core.def CMakeFiles/RHVoice_core.dir/link.txt || sed -i "s|-Wl,--out-implib|$PWD/core.def -Wl,--out-implib|" CMakeFiles/RHVoice_core.dir/link.txt
 rm -f libRHVoice_core.dll; cd ../..
+make -j"$(nproc)" RHVoice_core
+# 2.2: zig's libunwind marks its functions for export, so the core DLL also exports the C++ unwinder (_Unwind_*), and
+# RHVoice.dll linked to the core's unwinder instead of its own: its exceptions then went through another runtime's
+# unwinder and every message crashed on Windows (access violation in RHVoice_speak). The core's import library is
+# made again from core.def alone, which leaves the unwinder out, so RHVoice.dll keeps its own as in 2.1.
+python3 -m ziglang dlltool -m i386:x86-64 -d src/core/core.def -D libRHVoice_core.dll -l src/core/libRHVoice_core.dll.a
 make -j"$(nproc)" RHVoice
+if objdump -p src/lib/libRHVoice.dll | awk '/DLL Name: libRHVoice_core/,/^$/' | grep -q "_Unwind_\|_GCC_specific"; then
+  echo "RHVoice.dll imports the C++ unwinder from the core: it would crash on Windows"; exit 1
+fi
 ls -la src/core/libRHVoice_core.dll src/lib/libRHVoice.dll
