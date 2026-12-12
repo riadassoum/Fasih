@@ -1499,3 +1499,204 @@ msgstr "{voice} يتعلّم من تسجيلاته. يستغرق ذلك من د�
 
 msgid "{voice} could not learn its network. See NVDA's log for details."
 msgstr "تعذّر على {voice} أن يتعلّم شبكته. راجع سجل NVDA لمعرفة التفاصيل."
+
+msgid "German: Fasih language and voices"
+msgstr "الألمانية: لغة فصيح وأصواتها"
+
+msgid "Norwegian: Fasih language and voices"
+msgstr "النرويجية: لغة فصيح وأصواتها"
+
+msgid "Turkish: Fasih language and voices"
+msgstr "التركية: لغة فصيح وأصواتها"
+
+msgid "Converting..."
+msgstr "جارٍ التحويل..."
+
+msgid "Converting"
+msgstr "جارٍ التحويل"
+
+msgid "Conversion finished"
+msgstr "انتهى التحويل"
+
+msgid "Con&vert text to audio..."
+msgstr "&تحويل النص إلى ملف صوتي..."
+
+msgid "Make an MP3, WAV or Opus file of a book, a document or pasted text, with the Fasih voice you choose"
+msgstr "اصنع ملف MP3 أو WAV أو Opus من كتاب أو مستند أو نص ملصق، بصوت فصيح الذي تختاره"
+
+msgid "Fasih %s language"
+msgstr "لغة فصيح %s"
+
+msgid "Books and documents"
+msgstr "الكتب والمستندات"
+
+msgid "Word documents"
+msgstr "مستندات Word"
+
+msgid "Convert text to audio"
+msgstr "تحويل النص إلى ملف صوتي"
+
+msgid "&Open a book or document..."
+msgstr "&فتح كتاب أو مستند..."
+
+msgid "&Rate:"
+msgstr "ال&سرعة:"
+
+msgid "P&itch:"
+msgstr "&طبقة الصوت:"
+
+msgid "Vol&ume:"
+msgstr "ارتفا&ع الصوت:"
+
+msgid "Rate &boost"
+msgstr "م&ضاعفة السرعة"
+
+msgid "&Browse..."
+msgstr "است&عراض..."
+
+msgid "&Convert"
+msgstr "&تحويل"
+
+msgid "S&top"
+msgstr "إي&قاف"
+
+msgid "The clipboard has no text"
+msgstr "لا يوجد نص في الحافظة"
+
+msgid "Open a book or document"
+msgstr "فتح كتاب أو مستند"
+
+msgid "Save the audio as"
+msgstr "حفظ الملف الصوتي باسم"
+
+msgid "There is no text to convert. Type or paste it, or open a book or document."
+msgstr "لا يوجد نص لتحويله. اكتبه أو الصقه، أو افتح كتابًا أو مستندًا."
+
+msgid "Stopped; nothing was saved."
+msgstr "أُوقف التحويل، ولم يُحفظ شيء."
+
+msgid "Conversion stopped"
+msgstr "أُوقف التحويل"
+
+msgid "%s language (needed by its voices and to train one)"
+msgstr "اللغة %s (تحتاجها أصواتها ويحتاجها تدريب صوت بها)"
+
+msgid "&Text to convert (type or paste it here, or open a book or document):"
+msgstr "ال&نص المراد تحويله (اكتبه أو الصقه هنا، أو افتح كتابًا أو مستندًا):"
+
+msgid "&Voice:"
+msgstr "ال&صوت:"
+
+msgid "Loading the voices..."
+msgstr "جارٍ تحميل الأصوات..."
+
+msgid "Voice for &other languages:"
+msgstr "صوت الل&غات الأخرى:"
+
+msgid "&Format:"
+msgstr "ال&صيغة:"
+
+msgid "&Quality:"
+msgstr "ال&جودة:"
+
+msgid "&Save as:"
+msgstr "&حفظ باسم:"
+
+msgid "Fasih could not start"
+msgstr "تعذّر تشغيل فصيح"
+
+msgid "Uncompressed (largest files)"
+msgstr "غير مضغوط (أكبر الملفات حجمًا)"
+
+msgid "Reading {name}..."
+msgstr "جارٍ قراءة {name}..."
+
+msgid "Reading {name}"
+msgstr "جارٍ قراءة {name}"
+
+msgid "{name}: {words} words"
+msgstr "{name}: {words} كلمة"
+
+msgid "{name} loaded, {words} words"
+msgstr "فُتح {name}، {words} كلمة"
+
+msgid "{h} h {m} min"
+msgstr "{h} ساعة و{m} دقيقة"
+
+msgid "{m} min {s} s"
+msgstr "{m} دقيقة و{s} ثانية"
+
+msgid "Saved {name} ({length})."
+msgstr "حُفظ {name} ({length})."
+
+msgid "A conversion is under way. Stop it and close?"
+msgstr "التحويل جارٍ. هل تريد إيقافه والإغلاق؟"
+
+msgid "Fasih could not start: {reason}"
+msgstr "تعذّر تشغيل فصيح: {reason}"
+
+msgid "{name} could not be read: {reason}"
+msgstr "تعذّرت قراءة {name}: {reason}"
+
+msgid "{name} has no text that can be read."
+msgstr "لا يحتوي {name} على نص يمكن قراءته."
+
+msgid "The folder {folder} does not exist."
+msgstr "المجلد {folder} غير موجود."
+
+msgid "{pct}% done, about {min} minutes left"
+msgstr "أُنجز {pct}%، ويبقى نحو {min} دقيقة"
+
+msgid "{pct}% done, less than a minute left"
+msgstr "أُنجز {pct}%، ويبقى أقل من دقيقة"
+
+msgid "The conversion failed: {reason}"
+msgstr "فشل التحويل: {reason}"
+
+msgid "{name} is saved ({length}) in {folder}.\n\nOpen the folder?"
+msgstr "حُفظ {name} ({length}) في {folder}.\n\nهل تريد فتح المجلد؟"
+
+msgid "{kbps} kbps"
+msgstr "{kbps} كيلوبت في الثانية"
+
+msgid "{name} already exists. Replace it?"
+msgstr "الملف {name} موجود. هل تريد استبداله؟"
+
+msgid "Preparing {n} voices..."
+msgstr "جارٍ تجهيز {n} أصوات..."
+
+msgid "Fasih audio"
+msgstr "صوت فصيح"
+
+msgid "Make numbers agree with the counted noun (2 رسالة read رسالتان)"
+msgstr "مطابقة العدد للمعدود (تُقرأ 2 رسالة: رسالتان)"
+
+msgid "Read dates in words"
+msgstr "قراءة التواريخ بالكلمات"
+
+msgid "Add the Hijri date after a date"
+msgstr "إضافة التاريخ الهجري بعد التاريخ"
+
+msgid "Read times in words (14:30 as the time of day)"
+msgstr "قراءة الأوقات بالكلمات (14:30 وقتًا من اليوم)"
+
+msgid "Read prices with their currency in words"
+msgstr "قراءة الأسعار مع عملتها بالكلمات"
+
+msgid "Read abbreviations in full (د. as دكتور, ص 45 as صفحة)"
+msgstr "قراءة الاختصارات كاملة (د. دكتور، ص 45 صفحة)"
+
+msgid "Read honorific signs in full (ﷺ, (ص), (رض))"
+msgstr "قراءة رموز التعظيم كاملة (ﷺ، (ص)، (رض))"
+
+msgid "Read codes and phone numbers digit by digit"
+msgstr "قراءة الرموز وأرقام الهواتف رقمًا رقمًا"
+
+msgid "German"
+msgstr "الألمانية"
+
+msgid "Norwegian (Bokmål)"
+msgstr "النرويجية (بوكمول)"
+
+msgid "Training a {l} voice needs the {l} language. Install it from the Fasih menu, Download voices, then restart NVDA."
+msgstr "يحتاج تدريب صوت {l} إلى اللغة {l}. ثبّتها من قائمة فصيح، تنزيل الأصوات، ثم أعد تشغيل NVDA."

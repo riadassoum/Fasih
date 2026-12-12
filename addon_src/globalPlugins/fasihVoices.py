@@ -1457,7 +1457,7 @@ class ConvertDialog(wx.Dialog):
 		super().__init__(parent, title=_("Convert text to audio"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 		from synthDrivers.fasih import audio_out, convert
 		self.audio_out, self.convert = audio_out, convert
-		self.target = convert.Target()
+		self.pairs = []             # (driver instance, its Target): the first lists the voices, the others are added to convert
 		self.synth = None
 		self._cancel = threading.Event()
 		self._busy = False
@@ -1489,6 +1489,10 @@ class ConvertDialog(wx.Dialog):
 			sl = wx.Slider(self, value=int(_setting("convert_" + key, 50)), minValue=0, maxValue=100)
 			self.sliders[key] = sl
 			grid.Add(sl, 1, wx.EXPAND)
+		grid.Add((0, 0))
+		self.boost = wx.CheckBox(self, label=_("Rate &boost"))
+		self.boost.SetValue(bool(_setting("convert_boost", False)))
+		grid.Add(self.boost, 0)
 		grid.Add(wx.StaticText(self, label=_("&Format:")), 0, wx.ALIGN_CENTER_VERTICAL)
 		self.formats = [f for f, _n in audio_out.FORMATS]
 		self.format = wx.Choice(self, choices=[n for _f, n in audio_out.FORMATS])
@@ -1536,7 +1540,9 @@ class ConvertDialog(wx.Dialog):
 
 	def _start_voice(self):
 		try:
-			s = self.convert.new_synth(self.target)
+			t = self.convert.Target()
+			s = self.convert.new_synth(t)
+			self.pairs.append((s, t))
 			voices = [(k, v.displayName) for k, v in s._get_availableVoices().items()]
 			sec = [(k, v.displayName) for k, v in s._get_availableSecondaryvoices().items()]
 			wx.CallAfter(self._voices_ready, s, voices, sec, None)
@@ -1548,6 +1554,7 @@ class ConvertDialog(wx.Dialog):
 		if not self:
 			if s:
 				s.terminate()
+				self.pairs = []
 			return
 		self.synth = s
 		if err:
@@ -1683,6 +1690,7 @@ class ConvertDialog(wx.Dialog):
 		vals = {k: sl.GetValue() for k, sl in self.sliders.items()}
 		for k, v in (("convert_format", fmt), ("convert_voice", voice), ("convert_secondary", sec), ("convert_folder", folder)):
 			_set_setting(k, v)
+		vals["boost"] = self.boost.GetValue()
 		for k, v in vals.items():
 			_set_setting("convert_" + k, v)
 		if kbps:
@@ -1704,17 +1712,34 @@ class ConvertDialog(wx.Dialog):
 		secs = 0.0
 		writer = None
 		try:
-			self.convert.configure(self.synth, voice, sec, vals["rate"], vals["pitch"], vals["volume"])
+			# 2.2: several voices speak at once, one per processor core but one (left for NVDA): about a second or two
+			# per minute of speech
+			want = self.convert.workers_wanted()
+			wx.CallAfter(self.status.SetLabel, _("Preparing {n} voices...").format(n=want) if want > 1 else _("Converting..."))
+			extra = []
+
+			def add():
+				try:
+					t = self.convert.Target()
+					extra.append((self.convert.new_synth(t), t))
+				except Exception:
+					log.debugWarning("Fasih: one more voice for the converter could not start", exc_info=True)
+			starters = [threading.Thread(target=add, daemon=True) for _i in range(want - len(self.pairs))]
+			for th in starters:
+				th.start()
+			for th in starters:
+				th.join()
+			self.pairs.extend(extra)
+			for s, _t in self.pairs:
+				self.convert.configure(s, voice, sec, vals["rate"], vals["pitch"], vals["volume"], vals["boost"])
 			writer = self.audio_out.open_writer(fmt, part, kbps, title)
-			self.target.writer = writer
 			t0 = time.time()
 
 			def progress(done, total):
 				pct = done * 100 // total
 				left = (time.time() - t0) / done * (total - done)
 				wx.CallAfter(self._progress, pct, left)
-			secs = self.convert.run(self.synth, text, writer, synthDriverHandler.synthDoneSpeaking, progress, self._cancel)
-			self.target.writer = None
+			secs = self.convert.run(self.pairs[:max(1, want)], text, writer, synthDriverHandler.synthDoneSpeaking, progress, self._cancel)
 			writer.close()
 			writer = None
 			os.replace(part, path)
@@ -1724,7 +1749,6 @@ class ConvertDialog(wx.Dialog):
 			log.error("Fasih: converting text to audio", exc_info=True)
 			err = str(e) or type(e).__name__
 		finally:
-			self.target.writer = None
 			if writer is not None:
 				try:
 					writer.close()
@@ -1776,17 +1800,18 @@ class ConvertDialog(wx.Dialog):
 			if messageBox(_("A conversion is under way. Stop it and close?"), _("Convert text to audio"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent=self) != wx.YES:
 				return
 			self._cancel.set()
-		s, self.synth = self.synth, None
-		if s is not None:
+		pairs, self.pairs, self.synth = self.pairs, [], None
+		if pairs:
 			def end():
 				for _i in range(100):           # let a stopped conversion finish its clean-up first
 					if not self._busy:
 						break
 					time.sleep(0.1)
-				try:
-					s.terminate()
-				except Exception:
-					log.debugWarning("Fasih: the converter's voice did not stop cleanly", exc_info=True)
+				for s, _t in pairs:
+					try:
+						s.terminate()
+					except Exception:
+						log.debugWarning("Fasih: a converter voice did not stop cleanly", exc_info=True)
 			threading.Thread(target=end, daemon=True).start()
 		ConvertDialog._open = None
 		self.Destroy()

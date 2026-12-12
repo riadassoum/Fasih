@@ -242,7 +242,7 @@ def read(path):
         if ext in THROUGH_WORD:
             raise ValueError("this kind of file is opened through Microsoft Word, which is not installed or could not open it")
         raise ValueError(str(e))
-    t = t.replace("\u00a0", " ")
+    t = t.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
     t = re.sub(r"[ \t]+\n", "\n", t)
     t = re.sub(r"\n{3,}", "\n\n", t)
     return t.strip()

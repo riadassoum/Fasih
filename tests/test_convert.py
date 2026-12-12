@@ -123,36 +123,46 @@ if rl and ad and os.path.isfile(os.environ["FASIH_AUDIO_LIB"]):
     fasih.getLibraryPaths = lambda: [rl]
     fasih._apply_quality = lambda st, packs_only=False: None
     convert = importlib.import_module("synthDrivers.fasih.convert")
-    target = convert.Target()
-    s = convert.new_synth(target)
+    pairs = []
+    for _k in range(2):
+        t_ = convert.Target()
+        pairs.append((convert.new_synth(t_), t_))
+    s = pairs[0][0]
     voices = list(s._get_availableVoices())
-    check("the converter's voice starts and lists voices: %s" % voices[:4], bool(voices))
-    convert.configure(s, voices[0], "auto", 60, 50, 80)
+    check("the converter's voices start and list voices: %s" % voices[:4], bool(voices))
+    for s_, _t in pairs:
+        convert.configure(s_, voices[0], "auto", 60, 50, 80, boost=False)
     text = ("الفصل الأول\n\nذهب الطالب إلى المدرسة صباحا وقرأ 3 كتب. ثم عاد إلى البيت.\n\n"
             "وفي المساء كتب رسالة إلى صديقه، وقال: Hello, my friend!\n\n") * 3
+    lengths = {}
     for fmt in ("mp3", "opus", "wav"):
         out = os.path.join(tmp, "book." + fmt)
         w = audio_out.open_writer(fmt, out, None, "book")
-        target.writer = w
         seen = []
-        secs = convert.run(s, text, w, done, progress=lambda d, n: seen.append((d, n)))
-        target.writer = None
+        secs = convert.run(pairs if fmt != "wav" else pairs[:1], text, w, done, progress=lambda d, n: seen.append((d, n)))
         w.close()
+        lengths[fmt] = secs
         pr = probe(out)
         check("%s book: %.1f s of speech, progress to the end %s" % (fmt, secs, seen[-1:]), secs > 15 and seen[-1][0] == seen[-1][1])
         if pr:
             check("%s book file: %s, %.1f s" % (fmt, pr[0], pr[2]), abs(pr[2] - secs) < 0.2 and decoded(out)[0], pr)
+    check("two voices at once give the same speech as one: %s" % lengths, abs(lengths["mp3"] - lengths["wav"]) < 0.01)
+    for s_, _t in pairs:
+        convert.configure(s_, voices[0], "auto", 60, 50, 80, boost=True)
+    w = audio_out.open_writer("wav", os.path.join(tmp, "fast.wav"))
+    fast = convert.run(pairs, text, w, done)
+    w.close()
+    check("rate boost makes it faster: %.1f s against %.1f s" % (fast, lengths["wav"]), fast < lengths["wav"] * 0.8)
     cancel = threading.Event()
     w = audio_out.open_writer("wav", os.path.join(tmp, "stop.wav"))
-    target.writer = w
     try:
-        convert.run(s, text * 5, w, done, progress=lambda d, n: d >= 2 and cancel.set(), cancel=cancel)
+        convert.run(pairs, text * 5, w, done, progress=lambda d, n: d >= 2 and cancel.set(), cancel=cancel)
         check("a stop ends the conversion", False)
     except convert.Cancelled:
         check("a stop ends the conversion", True)
-    target.writer = None
     w.close()
-    s.terminate()
+    for s_, _t in pairs:
+        s_.terminate()
 else:
     print("skip the conversion (FASIH_TEST_RHVOICE_LIB, FASIH_TEST_ADDON or libfasih_audio.so missing)")
 

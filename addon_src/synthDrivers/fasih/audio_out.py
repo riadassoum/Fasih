@@ -14,7 +14,7 @@ OPUS_BITRATES = (16, 24, 32, 48, 64)             # kbps
 
 def _lib():
     here = os.path.dirname(os.path.abspath(__file__))
-    for p in (os.path.join(here, "lib", "x64", "fasih_audio.dll"), os.environ.get("FASIH_AUDIO_LIB", "")):
+    for p in (os.environ.get("FASIH_AUDIO_LIB", ""), os.path.join(here, "lib", "x64", "fasih_audio.dll")):
         if p and os.path.isfile(p):
             L = ctypes.CDLL(p)
             L.fa_mp3_open.restype = ctypes.c_void_p
