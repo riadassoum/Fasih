@@ -2015,20 +2015,21 @@ namespace fasih_us
     return false;
   }
 
-  void voice::train_join_net() const
+  void voice::train_join_net(bool may_build) const
   {
-    std::call_once(net_once,[this]{
-      const std::string file=join_path(folder,"join.fasihnet");
-      try
-        {
-          if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
+    std::lock_guard<std::mutex> lock(net_mutex);
+    if(net.ready()) return;
+    const std::string file=join_path(folder,"join.fasihnet");
+    try
+      {
+        if(net.load(*this,file)) { if(std::getenv("FASIH_PROFILE")) std::fprintf(stderr,"join net: loaded (%.1f%% vs %.1f%%)\n",100*net.acc_net,100*net.acc_raw); return; }
+        if(!may_build) return;
 #ifdef _WIN32
-          SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
 #endif
-          net.build(*this,file);
-        }
-      catch(...) {}
-    });
+        net.build(*this,file);
+      }
+    catch(...) {}
   }
 
   void plan_pitch(const voice& v,const select_result& sel,int64_t prev_unit,char phrase_end,double scale,prosody& pr)

@@ -47,6 +47,8 @@ jobs:
   # 2.2 (P-08): every native artifact the add-on ships is built from source here; a release needs this job to pass
   native:
     runs-on: ubuntu-latest
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"   # CMake 4 refuses old cmake_minimum_required in bundled third-party code
     steps:
       - uses: actions/checkout@v4
         with:

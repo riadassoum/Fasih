@@ -144,7 +144,11 @@ namespace RHVoice
   void us_engine_impl::start_net_if_wanted()
   {
     if(!db||!db->update_net_switch()) return;
-    try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(); }).detach(); }
+    // 2.2: a network already learned (the Voice networks window learns it) is loaded here, so the sentence being
+    // said already uses it; only a missing one is learned in the background
+    db->train_join_net(false);
+    if(db->join_ready()) return;
+    try { std::shared_ptr<const fasih_us::voice> d=db; std::thread([d]{ d->train_join_net(true); }).detach(); }
     catch(...) {}
   }
 

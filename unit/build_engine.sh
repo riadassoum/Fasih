@@ -11,6 +11,8 @@
 #   windows -> RHVOICE_SRC/bw  (RHVoice.dll + libRHVoice_core.dll)
 #   OPUS_SRC: an Opus checkout (default build/opus, fetched at v1.5.2)
 set -e
+# CMake 4 (GitHub's runners) refuses RHVoice's bundled third-party CMake files that ask for versions before 3.5
+export CMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM:-3.5}
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/.." && pwd)
 TARGET=${2:-linux}
 RHDIR=${1:-$REPO/build/rhvoice}

@@ -199,7 +199,10 @@ namespace fasih_us
     // used only when the user has switched it on for this voice (a file "join.on" in the voice's folder, set from
     // Fasih's menu); null otherwise or until ready
     const join_net* join_model() const {return (net_on.load()&&net.ready())?&net:nullptr;}
-    void train_join_net() const;
+    bool join_ready() const {return net.ready();}
+    // 2.2: may_build false only loads join.fasihnet (quick), so a network that was already learned is used from the
+    // first sentence after it is switched on; true also learns it when it is missing (about a minute, once)
+    void train_join_net(bool may_build=true) const;
     // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
     bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)
     float mean_lf0{0};
@@ -207,7 +210,7 @@ namespace fasih_us
     mutable join_net net;
     mutable std::atomic<bool> net_on{false}, net_started{false};
     mutable std::atomic<long long> net_checked{-100000};
-    mutable std::once_flag net_once;
+    mutable std::mutex net_mutex;
     std::vector<uint32_t> mark_data;
     std::vector<uint64_t> mark_off;
 
