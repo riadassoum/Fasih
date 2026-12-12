@@ -76,6 +76,9 @@ DEFAULTS = {
     "abbrev": True,         # د. -> دكتور ، ص -> صفحة (context aware)
     "math": True,           # 3+2 -> ثلاثة زائد اثنان
     "roman": True,          # القرن XXI -> الحادي والعشرون
+    # Fasih 2.2: switchable from the voice settings
+    "counted": True,        # number and counted noun agree: 2 رسالة -> رسالتان, 3 رسائل -> ثلاث رسائل, منذ 2 ساعة -> منذ ساعتين
+    "honorifics": True,     # ﷺ (ص) (رض) (ع) -> صلى الله عليه وسلم, رضي الله عنه, عليه السلام
 }
 
 
@@ -731,10 +734,10 @@ def _x_numbers(t, opts):
         if (len(s) > 1 and s[0] == "0") or len(s) >= 10:
             return before + _spell_digits(s) + after
         prev = re.findall("[\u0621-\u064A]+", before)
-        gen = bool(prev) and prev[-1] in _GEN_BEFORE
+        gen = bool(prev) and prev[-1] in _GEN_BEFORE and opts.get("counted", True)
         noun = re.match(r"\s*([\u0621-\u064A\u064B-\u0652]+)", follow)
         # one and two follow their noun (كتاب واحد), so the next word says nothing
-        fem = _noun_gender(noun.group(1), int(s)) if noun and int(s) % 100 not in (1, 2) else False
+        fem = _noun_gender(noun.group(1), int(s)) if noun and int(s) % 100 not in (1, 2) and opts.get("counted", True) else False
         return before + _cardinal(s, fem=fem, gen=gen) + after
 
     _NOT_DUAL = {"بستان", "فستان", "كتان", "سلطان", "شيطان", "بركان", "عنوان", "إنسان", "ديوان", "ميدان", "لسان",
@@ -787,7 +790,8 @@ def _x_numbers(t, opts):
         if sing.endswith(("ى", "ا", "ء")):
             return m.group(0)
         return (m.group(1) or "") + sing + ("ين" if gen else "ان")
-    t = re.sub(r"((?:^|[\u0621-\u064A]+)\s*)?(?<![\d.,])([12])\s+([\u0621-\u064A][\u0621-\u064A\u064B-\u0652]+)", _one_two, t)
+    if opts.get("counted", True):     # off: the number is read as written, 2 رسالة -> اثنان رسالة
+        t = re.sub(r"((?:^|[\u0621-\u064A]+)\s*)?(?<![\d.,])([12])\s+([\u0621-\u064A][\u0621-\u064A\u064B-\u0652]+)", _one_two, t)
     # look at the word before (case) and the word after (gender)
     t = re.sub(r"((?:^|[\u0621-\u064A]+)\s*)?(?<!\d)(\d+)(?!\d)(?=(\s*[\u0621-\u064A\u064B-\u0652]*))", _int_repl, t)
     return t
@@ -845,7 +849,7 @@ def normalize(text, opts=None):
         t = _to_ascii_digits(text)
         t = t.replace("\u066B", ".").replace("\u066C", ",")
         # honorifics written as one sign or as a bracketed letter
-        for a, b in (("\uFDFA", " صلى الله عليه وسلم "), ("\uFDFB", " جل جلاله "), ("\uFDFD", " بسم الله الرحمن الرحيم "),
+        for a, b in () if not o.get("honorifics") else (("\uFDFA", " صلى الله عليه وسلم "), ("\uFDFB", " جل جلاله "), ("\uFDFD", " بسم الله الرحمن الرحيم "),
                      ("(ص)", " صلى الله عليه وسلم "), ("(صلعم)", " صلى الله عليه وسلم "), ("(رض)", " رضي الله عنه "),
                      ("(رضي)", " رضي الله عنه "), ("(ع)", " عليه السلام "), ("(عليه السلام)", " عليه السلام "),
                      ("(رحمه الله)", " رحمه الله "), ("(تعالى)", " تعالى ")):
@@ -861,10 +865,11 @@ def normalize(text, opts=None):
         t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])", r"\3/\2/\1", t)
         t = re.sub(r"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])", r"\1/\2/\3", t)
         # codes and phone numbers are read digit by digit: رمز التحقق 482913, 71-234567, 03 123 456
-        t = re.sub(r"((?:رمز|الرمز|كود|الكود|رقم الهاتف|رقم الجوال|رقم الموبايل|الهاتف|هاتف|جوال|موبايل|رقم الحساب|رمز التحقق|"
+        if o.get("phone"):
+          t = re.sub(r"((?:رمز|الرمز|كود|الكود|رقم الهاتف|رقم الجوال|رقم الموبايل|الهاتف|هاتف|جوال|موبايل|رقم الحساب|رمز التحقق|"
                    r"كلمة المرور|الرقم السري|PIN|OTP|code)\s*:?\s*)(\d[\d\s-]{2,}\d)",
                    lambda m: m.group(1) + _spell_digits(re.sub(r"\D", "", m.group(2))), t)
-        t = re.sub(r"(?<![\d-])(\d{2,3})-(\d{6,7})(?![\d-])", lambda m: _spell_digits(m.group(1) + m.group(2)), t)
+          t = re.sub(r"(?<![\d-])(\d{2,3})-(\d{6,7})(?![\d-])", lambda m: _spell_digits(m.group(1) + m.group(2)), t)
         # degrees and fractions
         t = re.sub(r"(\d)\s*°\s*(?:م|C|س)(?![\u0621-\u064Aa-zA-Z])", r"\1 درجة مئوية", t)
         t = re.sub(r"(\d)\s*°\s*F(?![a-zA-Z])", r"\1 درجة فهرنهايت", t)
@@ -875,7 +880,8 @@ def normalize(text, opts=None):
         # -5 at the start of a number (not a range like 3-5)
         t = re.sub(r"(?:(?<=^)|(?<=[\s(:=]))[-−](?=\d)", "سالب ", t)
         # ص 45 / ج 2 / ع 3 before a number
-        t = re.sub(r"(?<![\u0600-\u06FF\w])(ص|ج|ع|ط)\.?\s*(\d{1,4})(?!\d)",
+        if o.get("abbrev"):
+          t = re.sub(r"(?<![\u0600-\u06FF\w])(ص|ج|ع|ط)\.?\s*(\d{1,4})(?!\d)",
                    lambda m: {"ص": "صفحة", "ج": "الجزء", "ع": "العدد", "ط": "الطبعة"}[m.group(1)] + " " + _cardinal(m.group(2)), t)
         # "و 11" -> "و11": the waw belongs to the number
         t = re.sub(r"(?<![\u0621-\u064A])و\s+(?=\d)", "و", t)

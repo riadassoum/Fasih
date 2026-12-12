@@ -468,3 +468,13 @@ for _src, _want in {"مدة الاجتماع من 10:00 إلى 11:30": "مدة �
 
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)
+
+# 2.2: the Arabic reading switches (Speech settings): each one off reads the text as written
+sys.path.insert(0, os.path.join(REPO, "third_party", "claritysynth"))
+import ar_textnorm as _tn
+for src, opts, want in [("وصلت 2 رسالة", {}, "وصلت رسالتان"), ("وصلت 2 رسالة", {"counted": False}, "وصلت اثنان رسالة"),
+                        ("منذ 2 ساعة", {"counted": False}, "منذ اثنان ساعة"), ("5 دقائق", {"counted": False}, "خمسة دقائق"),
+                        ("5 دقائق", {}, "خمس دقائق"), ("1 رسالة", {"counted": False}, "واحد رسالة"),
+                        ("قال (رض)", {"honorifics": False}, "قال (رض)"), ("ص 45", {"abbrev": False}, "ص خمسة وأربعون"),
+                        ("الرمز 4829", {"phone": False}, "الرمز أربعة آلاف وثمانمئة وتسعة وعشرون")]:
+    check("switch %s %s" % (opts, src), _tn.normalize(src, opts), want)

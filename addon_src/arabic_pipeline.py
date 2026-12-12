@@ -21,7 +21,7 @@ _boot_lock = threading.Lock()
 _ready = None
 
 # user-adjustable (set by the driver)
-options = {"read_emojis": True, "pausal_ending": True, "full_case": False, "mixed_priority": "auto"}
+options = {"textnorm": {}, "read_emojis": True, "pausal_ending": True, "full_case": False, "mixed_priority": "auto"}
 
 
 def _log_error(msg):
@@ -315,7 +315,7 @@ def process(text, diacritize=True, is_cancelled=None):
         if re.search(r"[0-9\u0660-\u0669]", out) and not re.search(r"[A-Za-z]", out):
             try:
                 from .arabic import ar_textnorm
-                num = ar_textnorm.normalize(out)
+                num = ar_textnorm.normalize(out, options.get("textnorm"))
             except Exception:
                 num = out
             if not _AR.search(num):
@@ -671,7 +671,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None):
     out = _ABD.sub("\\1 ", out)        # names written joined: عبدالله -> عبد الله
     try:
         from .arabic import ar_textnorm
-        out = _step(ar_textnorm.normalize, out)
+        out = _step(lambda t: ar_textnorm.normalize(t, options.get("textnorm")), out)
     except Exception:
         pass
     if pt.is_pre_diacritized_spelling(out):

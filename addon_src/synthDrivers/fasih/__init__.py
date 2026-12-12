@@ -1249,6 +1249,36 @@ def _migrate_diacritizer(v):
     return "rawi_barq"
 
 
+# 2.2: Arabic reading switches: (setting, ar_textnorm option, label, default)
+_TEXTNORM_SETTINGS = (
+    # Translators: a voice setting; when off, a number is read as written before its noun (2 رسالة, not رسالتان)
+    ("countedNouns", "counted", _("Make numbers agree with the counted noun (2 رسالة read رسالتان)"), True),
+    ("datesInWords", "dates", _("Read dates in words"), True),
+    ("hijriDates", "hijri", _("Add the Hijri date after a date"), False),
+    ("timesInWords", "times", _("Read times in words (14:30 as the time of day)"), True),
+    ("currencyInWords", "currency", _("Read prices with their currency in words"), True),
+    ("expandAbbreviations", "abbrev", _("Read abbreviations in full (د. as دكتور, ص 45 as صفحة)"), True),
+    ("expandHonorifics", "honorifics", _("Read honorific signs in full (ﷺ, (ص), (رض))"), True),
+    ("codesDigitByDigit", "phone", _("Read codes and phone numbers digit by digit"), True),
+)
+
+
+def _textnorm_get(key, default):
+    return arabic_pipeline.options.setdefault("textnorm", {}).get(key, default)
+
+
+def _textnorm_set(key, value):
+    arabic_pipeline.options.setdefault("textnorm", {})[key] = bool(value)
+
+
+def _tn_get(key, default):
+    return lambda self: _textnorm_get(key, default)
+
+
+def _tn_set(key):
+    return lambda self, v: _textnorm_set(key, v)
+
+
 class SynthDriver(SynthDriver):
     name = "fasih"
     description = "Fasih (فصيح)"          # 2.2: the name people know, without the engine's
@@ -1275,6 +1305,9 @@ class SynthDriver(SynthDriver):
         DriverSetting("mixedPriority", _("Mixed Arabic and Latin text"), defaultVal="auto", availableInSettingsRing=True),
         DriverSetting("diacritizer", _("Diacritizer"), defaultVal="rawi_barq", availableInSettingsRing=True),
         BooleanDriverSetting("trimSilence", _("Start speaking without leading silence"), defaultVal=True),
+    ] + [
+        # 2.2: how numbers, dates and the like are read in Arabic, each switchable (Speech settings only, not the ring)
+        BooleanDriverSetting(sid, label, defaultVal=default, availableInSettingsRing=False) for sid, _key, label, default in _TEXTNORM_SETTINGS
     ]
     # Sharpening only when its variants were built in (they are left out of the released add-on)
     supportedSettings = [st for st in supportedSettings if st.id != "sharpening" or _fasih_has_sharp()]
@@ -1492,6 +1525,24 @@ class SynthDriver(SynthDriver):
 
     def _set_modulationPostfilter(self, v):
         self._quality_set("ms", bool(v))
+
+    # 2.2: the Arabic reading switches (_TEXTNORM_SETTINGS)
+    _get_countedNouns = _tn_get("counted", True)
+    _set_countedNouns = _tn_set("counted")
+    _get_datesInWords = _tn_get("dates", True)
+    _set_datesInWords = _tn_set("dates")
+    _get_hijriDates = _tn_get("hijri", False)
+    _set_hijriDates = _tn_set("hijri")
+    _get_timesInWords = _tn_get("times", True)
+    _set_timesInWords = _tn_set("times")
+    _get_currencyInWords = _tn_get("currency", True)
+    _set_currencyInWords = _tn_set("currency")
+    _get_expandAbbreviations = _tn_get("abbrev", True)
+    _set_expandAbbreviations = _tn_set("abbrev")
+    _get_expandHonorifics = _tn_get("honorifics", True)
+    _set_expandHonorifics = _tn_set("honorifics")
+    _get_codesDigitByDigit = _tn_get("phone", True)
+    _set_codesDigitByDigit = _tn_set("phone")
 
     def _get_readEmojis(self):
         return arabic_pipeline.options["read_emojis"]
@@ -1936,3 +1987,4 @@ class SynthDriver(SynthDriver):
 
     def _set_rateBoost(self, flag):
         self.__rate_boost = flag
+
