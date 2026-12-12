@@ -142,7 +142,7 @@ grep -q lib.def CMakeFiles/RHVoice.dir/link.txt || sed -i "s|-Wl,--out-implib|$P
 rm -f libRHVoice.dll; cd ../..
 make -j"$(nproc)" RHVoice
 for fn in RHVoice_get_version RHVoice_new_tts_engine RHVoice_speak RHVoice_new_message RHVoice_delete_message; do
-  objdump -p src/lib/libRHVoice.dll | grep -q "\] $fn\$" || { echo "RHVoice.dll does not export $fn"; exit 1; }
+  objdump -p src/lib/libRHVoice.dll | sed -n '/Export Table/,/Import Tables/p' | grep -qw "$fn" || { echo "RHVoice.dll does not export $fn"; head -5 src/lib/lib.def; exit 1; }
 done
 grep -q " DATA$" src/core/core.def || { echo "core.def exports no data: vtables would be exported as functions"; exit 1; }
 if objdump -p src/lib/libRHVoice.dll | awk '/DLL Name: libRHVoice_core/,/^$/' | grep -q "_Unwind_\|_GCC_specific"; then
