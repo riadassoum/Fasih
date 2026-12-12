@@ -126,7 +126,18 @@ make -j"$(nproc)" RHVoice_core
 # unwinder and every message crashed on Windows (access violation in RHVoice_speak). The core's import library is
 # made again from core.def alone, which leaves the unwinder out, so RHVoice.dll keeps its own as in 2.1.
 python3 -m ziglang dlltool -m i386:x86-64 -d src/core/core.def -D libRHVoice_core.dll -l src/core/libRHVoice_core.dll.a
+# RHVoice.dll exports its C API from a .def file too: with its own unwinder linked in (whose functions are marked for
+# export), the linker no longer exports everything by itself, and NVDA found no RHVoice_* function
+make -j"$(nproc)" RHVoice || true
+cd src/lib
+for f in $(find CMakeFiles/RHVoice.dir -name "*.obj"); do nm -g --defined-only "$f" 2>/dev/null; done \
+  | awk '$2 ~ /^[TW]$/ && $3 ~ /^RHVoice_/ {print $3}' | sort -u | sed '1i EXPORTS' > lib.def
+grep -q lib.def CMakeFiles/RHVoice.dir/link.txt || sed -i "s|-Wl,--out-implib|$PWD/lib.def -Wl,--out-implib|" CMakeFiles/RHVoice.dir/link.txt
+rm -f libRHVoice.dll; cd ../..
 make -j"$(nproc)" RHVoice
+for fn in RHVoice_get_version RHVoice_new_tts_engine RHVoice_speak RHVoice_new_message RHVoice_delete_message; do
+  objdump -p src/lib/libRHVoice.dll | grep -q "\] $fn\$" || { echo "RHVoice.dll does not export $fn"; exit 1; }
+done
 if objdump -p src/lib/libRHVoice.dll | awk '/DLL Name: libRHVoice_core/,/^$/' | grep -q "_Unwind_\|_GCC_specific"; then
   echo "RHVoice.dll imports the C++ unwinder from the core: it would crash on Windows"; exit 1
 fi
