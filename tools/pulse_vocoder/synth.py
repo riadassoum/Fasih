@@ -98,3 +98,71 @@ if __name__ == "__main__":
     write_wav(sys.argv[2] + "-original.wav", x)
     write_wav(sys.argv[2] + "-oracle.wav", y)
     print("copy-synthesis with the recording's own pulses: log-spectral distance %.2f dB" % lsd(x, y))
+
+
+# --- 2nd recipe: steady pulses where voiced, noise from the measured aperiodicity, pulse instants from F0 -------------
+
+def marks_from_f0(f0, n):
+    """Pulse instants from the F0 track alone (as text-to-speech will have them): one per period inside each voiced
+    stretch, the period following F0 sample by sample. No pulses where unvoiced (that is noise)."""
+    T = len(f0)
+    fs = np.interp(np.arange(n), np.arange(T) * HOP, f0)
+    vs = np.interp(np.arange(n), np.arange(T) * HOP, (f0 > 0).astype(float)) > 0.5
+    out = []
+    t = 0.0
+    while t < n - 1:
+        i = int(t)
+        if vs[i] and fs[i] > 40:
+            out.append(i)
+            t += SR / fs[i]
+        else:
+            t += 1
+    return np.array(out, dtype=np.int64)
+
+
+AP_BANDS = ((0, 1000), (1000, 2000), (2000, 4000), (4000, 6000), (6000, 12000))
+
+
+OUT_EQ = None            # (amplitude per band, bands) from train.output_eq
+NOISE_CAL = None         # (k per band, bands) from train.noise_calibration; scales the voiced noise
+
+
+def mixed_excitation(pulse_exc, ap5, f0, n, seed=3):
+    """The pulse excitation plus white noise scaled, band by band and frame by frame, to the measured energy of what is
+    not periodic (ap5, relative to unit white noise). Mixed in the short-time spectrum."""
+    from scipy.signal import stft, istft
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(n)
+    nper = 480
+    f, _t, V = stft(pulse_exc, nperseg=nper, noverlap=nper - HOP, boundary="even", padded=True)
+    _f, _t, N = stft(noise, nperseg=nper, noverlap=nper - HOP, boundary="even", padded=True)
+    T = V.shape[1]
+    a5 = np.asarray(ap5, dtype=np.float64)
+    a5 = np.pad(a5, ((0, max(0, T - len(a5))), (0, 0)), mode="edge")[:T]
+    centres = np.array([(lo + hi) / 2 for lo, hi in AP_BANDS])
+    ap = np.array([np.interp(f, centres, row) for row in a5]).T          # [F, T]
+    fv = np.pad(np.asarray(f0, float), (0, max(0, T - len(f0))), mode="edge")[:T] > 0
+    V[:, ~fv] = 0
+    if NOISE_CAL is not None:
+        k, bands = NOISE_CAL
+        kf = np.ones(len(f))
+        for kb, (lo, hi) in zip(k, bands):
+            kf[(f >= lo) & (f < hi)] = kb
+        ap[:, fv] = ap[:, fv] * kf[:, None]
+    M = V + N * np.sqrt(np.clip(ap, 0, 16))
+    _t2, y = istft(M, nperseg=nper, noverlap=nper - HOP, boundary=True)
+    return y[:n]
+
+
+def synthesize_mixed(feats, a, marks, pulses, n, f0, ap5):
+    gain = 2.0 ** feats[:, 0]
+    pe = overlap_add(marks, pulses, n)
+    exc = mixed_excitation(pe, ap5, f0, n)
+    y = all_pole(exc, a.astype(np.float64), gain.astype(np.float64))
+    if OUT_EQ is not None:
+        g, bands = OUT_EQ
+        f = np.fft.rfftfreq(n, 1 / SR)
+        centres = np.array([(lo + hi) / 2 for lo, hi in bands])
+        Y = np.fft.rfft(y) * np.interp(f, centres, g)
+        y = np.fft.irfft(Y, n)
+    return y

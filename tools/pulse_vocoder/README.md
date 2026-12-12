@@ -8,3 +8,14 @@ A test of the vocoder design described in PlanetBlindTech's G22 study, trained o
 4. `vocode.py FEATURE_DIR MODEL OUT_DIR` writes original, oracle and network versions of the held-out recordings.
 
 First result (Khaled, 300 recordings, about 1.2 hours; 45 minutes of training on two CPU cores): copy-synthesis 1.09 dB log-spectral distance from the recordings, the network 6.75 dB; band levels within 1.3 dB of the recordings, voiced harmonics a little noisier (spectral flatness 0.038 against 0.026); 33 times faster than real time in Python. The front end (durations, pitch and spectrum from text) is the next step.
+
+## Second recipe (MIXED=1)
+
+The first network's vowels were noisy above 3 kHz (spectral flatness 0.369 against 0.275 in the recordings): it was trying to reproduce noise that differs from one period to the next, and what it made sounded like hiss. The second recipe splits the excitation the way the G22 features suggest:
+
+- the network learns only the steady pulse of voiced sounds: each target is the weighted mean of a pulse and its two neighbours on each side, so it no longer chases noise;
+- the noise is added at synthesis, white noise scaled band by band (0-1, 1-2, 2-4, 4-6, 6-12 kHz) to the measured energy of what the steady pulse does not account for (`train.residual_aperiodicity`), all of the excitation where unvoiced;
+- the pulse instants come from the F0 track, as they will in text-to-speech, not from the recording's glottal closures, so their spacing follows the pitch smoothly;
+- two fixed calibrations measured on training recordings (`noise_calibration`, `output_eq`) put each band back at the recordings' level.
+
+Khaled, same 300 recordings, 45 minutes of training: voiced flatness 3-8 kHz 0.288 (recordings 0.275, first recipe 0.369), 0-3 kHz 0.033 (0.026, first recipe 0.038); every band within 1.3 dB of the recordings; 28 times faster than real time in Python. (The log-spectral distance is no longer a fair measure here: random noise never matches the recording's noise sample by sample.)

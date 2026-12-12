@@ -29,9 +29,21 @@ def main():
         feats, fidx, extra, e = pulse_inputs(d, norm, sc)
         with torch.no_grad():
             p, _ = net(torch.from_numpy(feats)[None], torch.from_numpy(fidx)[None], torch.from_numpy(extra)[None])
-        g = np.stack([e[m + 136:m + 376] for m in d["marks"]])
-        num += float((g ** 2).sum()); den += float(((p[0].numpy()[:, 136:376] / sc) ** 2).sum())
+        if ck.get("mixed"):
+            from train import periodic_targets
+            tg, vv = periodic_targets(d)
+            g = tg[vv][:, 136:376]; pp = p[0].numpy()[vv][:, 136:376]
+        else:
+            g = np.stack([e[m + 136:m + 376] for m in d["marks"]]); pp = p[0].numpy()[:, 136:376]
+        num += float((g ** 2).sum()); den += float(((pp / sc) ** 2).sum())
     level = np.sqrt(num / den)
+    if ck.get("mixed"):
+        from train import noise_calibration
+        synth.NOISE_CAL = noise_calibration(load(fdir, "train")[:12])
+        print("voiced noise calibration", np.round(synth.NOISE_CAL[0], 2), flush=True)
+        from train import output_eq
+        synth.OUT_EQ = output_eq(load(fdir, "train")[:12])
+        print("output equalizer", np.round(synth.OUT_EQ[0], 2), flush=True)
     print("level correction %.2f (%+.1f dB)" % (level, 20 * np.log10(level)), flush=True)
     rows = []
     for d in load(fdir, "test"):
@@ -39,6 +51,15 @@ def main():
         n = len(x)
         mk = d["marks"]
         oracle = synth.synthesize(d["feats"], d["a"], mk, synth.pulses_from(d["exc"], mk), n)
+        if ck.get("mixed"):
+            # instants from F0, as in text-to-speech; the oracle keeps the recording's own pulses and instants but
+            # gets its steady part plus noise, so it shows this recipe's ceiling
+            from train import periodic_targets, residual_aperiodicity
+            tg, vv = periodic_targets(d)
+            ap5 = residual_aperiodicity(d, tg, vv)
+            oracle = synth.synthesize_mixed(d["feats"], d["a"], mk[vv], tg[vv].astype(np.float64), n, d["f0"], ap5)
+            mk = synth.marks_from_f0(d["f0"], n)
+            d = dict(d); d["marks"] = mk
         feats, fidx, extra, _e = pulse_inputs(d, norm, sc)
         t0 = time.time()
         with torch.no_grad():
@@ -46,7 +67,7 @@ def main():
         pulses = p[0].numpy().astype(np.float64) / sc * level
         tn = time.time() - t0
         t1 = time.time()
-        y = synth.synthesize(d["feats"], d["a"], mk, pulses, n)
+        y = synth.synthesize_mixed(d["feats"], d["a"], mk, pulses, n, d["f0"], ap5) if ck.get("mixed") else synth.synthesize(d["feats"], d["a"], mk, pulses, n)
         td = time.time() - t1
         base = os.path.join(odir, d["name"])
         synth.write_wav(base + "-1-original.wav", x)
