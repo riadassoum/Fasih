@@ -281,12 +281,21 @@ class AudioPlayer:
         self.__lock = threading.Lock()
         self.__closed = False
 
+    def _pf(self):
+        # 2.2: the converter's driver instance has an output filter of its own, so its state never mixes with NVDA's speech
+        return getattr(self.__synth, "__dict__", {}).get("_post_filter", _post_filter)
+
     def do_get_player(self):
         if self.__closed:
             return None
         if self.__sample_rate == 0:
             return None
         player = self.__players.get(self.__sample_rate, None)
+        sink = getattr(self.__synth, "_audio_sink", None)
+        if player is None and sink is not None:
+            # 2.2: Convert text to audio: an instance of the driver of its own whose sound goes to a file, not the speakers
+            player = sink(self.__sample_rate)
+            self.__players[self.__sample_rate] = player
         if player is None:
             player = nvwave.WavePlayer(channels=1, samplesPerSec=self.__sample_rate, bitsPerSample=16, outputDevice=self.__synth.outputDeviceSection["outputDevice"])
             self.__players[self.__sample_rate] = player
@@ -321,9 +330,9 @@ class AudioPlayer:
     def do_play(self, data, index=None):
         player = self.get_player()
         if player is not None and not self.__cancel_flag.is_set():
-            if _post_filter is not None and data:
+            if self._pf() is not None and data:
                 try:
-                    data = _post_filter.process(data)
+                    data = self._pf().process(data)
                 except Exception:
                     pass
             if index is not None:
@@ -407,14 +416,14 @@ class AudioPlayer:
 
     def _flush_output(self):
         player = self.get_player()
-        if _post_filter is None:
+        if self._pf() is None:
             if player is not None and self.__pending and not self.__cancel_flag.is_set():
                 self._feed(player, bytes(48))
             return
         if player is None or self.__cancel_flag.is_set():
             return
         try:
-            rest = _post_filter.flush()
+            rest = self._pf().flush()
         except Exception:
             rest = b""
         if not rest and self.__pending:
@@ -443,8 +452,8 @@ class AudioPlayer:
         self.__lead = True
         self.__held = []
         self.__prev_data = None
-        if _post_filter is not None:
-            _post_filter.reset()
+        if self._pf() is not None:
+            self._pf().reset()
 
     def on_done(self):
         tail = self._tail()
@@ -1638,9 +1647,10 @@ class SynthDriver(SynthDriver):
         def run():
             # Streaming: each finished segment (one voice) is spoken at once, while the next
             # is still being prepared, and a cancel is noticed between every step.
-            if _post_filter is not None:
-                _post_filter.trim_next = True      # 1.3: no dead air before the first sound
-                _post_filter._trim_tail = []
+            pf = self.__dict__.get("_post_filter", _post_filter)
+            if pf is not None:
+                pf.trim_next = True      # 1.3: no dead air before the first sound
+                pf._trim_tail = []
             cancel = self.__cancel_flag
             state = {}         # last pitch/rate/volume/char-mode command, re-sent when the voice changes
             cur = [None, []]   # voice, items of the segment being built

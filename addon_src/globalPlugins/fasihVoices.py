@@ -1434,6 +1434,364 @@ def _read_text_file(path):
 	return raw.decode("utf-8", "replace")
 
 
+# --- Tools > Fasih > Convert text to audio (2.2) ---------------------------------------------------------------------
+_BOOK_WILDCARD = None
+
+
+def _book_wildcard():
+	return "|".join([
+		_("Books and documents") + " (*.txt;*.docx;*.doc;*.odt;*.rtf;*.epub;*.fb2;*.htm;*.html;*.md;*.pdf)|*.txt;*.docx;*.doc;*.odt;*.rtf;*.epub;*.fb2;*.htm;*.html;*.xhtml;*.md;*.markdown;*.pdf",
+		_("Text files") + " (*.txt)|*.txt",
+		_("Word documents") + " (*.docx;*.doc)|*.docx;*.doc",
+		_("All files") + " (*.*)|*.*"])
+
+
+class ConvertDialog(wx.Dialog):
+	"""Text, pasted or from a book or document, made into an audio file (WAV, MP3 or Opus) with a Fasih voice, its rate,
+	pitch and volume chosen here. Works whichever synthesizer NVDA is using: the conversion has a Fasih voice of its own,
+	so NVDA keeps speaking while it runs, and NVDA's Fasih settings are not changed."""
+
+	_open = None
+
+	def __init__(self, parent):
+		super().__init__(parent, title=_("Convert text to audio"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+		from synthDrivers.fasih import audio_out, convert
+		self.audio_out, self.convert = audio_out, convert
+		self.target = convert.Target()
+		self.synth = None
+		self._cancel = threading.Event()
+		self._busy = False
+		self._source = ""
+		main = wx.BoxSizer(wx.VERTICAL)
+		main.Add(wx.StaticText(self, label=_("&Text to convert (type or paste it here, or open a book or document):")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 8)
+		self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_RICH2, size=(640, 200))
+		main.Add(self.text, 1, wx.EXPAND | wx.ALL, 8)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		b = wx.Button(self, label=_("&Open a book or document..."))
+		b.Bind(wx.EVT_BUTTON, self.onOpen)
+		row.Add(b, 0, wx.RIGHT, 8)
+		b = wx.Button(self, label=_("&Paste"))
+		b.Bind(wx.EVT_BUTTON, self.onPaste)
+		row.Add(b, 0)
+		main.Add(row, 0, wx.LEFT | wx.RIGHT, 8)
+		grid = wx.FlexGridSizer(cols=2, vgap=6, hgap=8)
+		grid.AddGrowableCol(1)
+		grid.Add(wx.StaticText(self, label=_("&Voice:")), 0, wx.ALIGN_CENTER_VERTICAL)
+		self.voice = wx.Choice(self, choices=[_("Loading the voices...")])
+		self.voice.SetSelection(0)
+		grid.Add(self.voice, 1, wx.EXPAND)
+		grid.Add(wx.StaticText(self, label=_("Voice for &other languages:")), 0, wx.ALIGN_CENTER_VERTICAL)
+		self.secondary = wx.Choice(self, choices=[""])
+		grid.Add(self.secondary, 1, wx.EXPAND)
+		self.sliders = {}
+		for key, label in (("rate", _("&Rate:")), ("pitch", _("P&itch:")), ("volume", _("Vol&ume:"))):
+			grid.Add(wx.StaticText(self, label=label), 0, wx.ALIGN_CENTER_VERTICAL)
+			sl = wx.Slider(self, value=int(_setting("convert_" + key, 50)), minValue=0, maxValue=100)
+			self.sliders[key] = sl
+			grid.Add(sl, 1, wx.EXPAND)
+		grid.Add(wx.StaticText(self, label=_("&Format:")), 0, wx.ALIGN_CENTER_VERTICAL)
+		self.formats = [f for f, _n in audio_out.FORMATS]
+		self.format = wx.Choice(self, choices=[n for _f, n in audio_out.FORMATS])
+		fmt = _setting("convert_format", "mp3")
+		self.format.SetSelection(self.formats.index(fmt) if fmt in self.formats else 1)
+		self.format.Bind(wx.EVT_CHOICE, self.onFormat)
+		grid.Add(self.format, 1, wx.EXPAND)
+		grid.Add(wx.StaticText(self, label=_("&Quality:")), 0, wx.ALIGN_CENTER_VERTICAL)
+		self.quality = wx.Choice(self)
+		grid.Add(self.quality, 1, wx.EXPAND)
+		grid.Add(wx.StaticText(self, label=_("&Save as:")), 0, wx.ALIGN_CENTER_VERTICAL)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		self.path = wx.TextCtrl(self, value=_setting("convert_folder", "") and os.path.join(_setting("convert_folder", ""), _("Fasih audio") + ".mp3") or "")
+		row.Add(self.path, 1, wx.EXPAND | wx.RIGHT, 8)
+		b = wx.Button(self, label=_("&Browse..."))
+		b.Bind(wx.EVT_BUTTON, self.onBrowse)
+		row.Add(b, 0)
+		grid.Add(row, 1, wx.EXPAND)
+		main.Add(grid, 0, wx.EXPAND | wx.ALL, 8)
+		self.gauge = wx.Gauge(self, range=100)
+		main.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+		self.status = wx.StaticText(self, label="")
+		main.Add(self.status, 0, wx.EXPAND | wx.ALL, 8)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		self.go = wx.Button(self, label=_("&Convert"))
+		self.go.Bind(wx.EVT_BUTTON, self.onGo)
+		self.go.Disable()
+		row.Add(self.go, 0, wx.RIGHT, 8)
+		self.stop = wx.Button(self, label=_("S&top"))
+		self.stop.Bind(wx.EVT_BUTTON, lambda e: self._cancel.set())
+		self.stop.Disable()
+		row.Add(self.stop, 0, wx.RIGHT, 8)
+		b = wx.Button(self, wx.ID_CLOSE, _("Cl&ose"))
+		b.Bind(wx.EVT_BUTTON, lambda e: self.Close())
+		row.Add(b, 0)
+		main.Add(row, 0, wx.ALIGN_RIGHT | wx.ALL, 8)
+		self.SetEscapeId(wx.ID_CLOSE)
+		self.Bind(wx.EVT_CLOSE, self.onClose)
+		self.SetSizerAndFit(main)
+		self.onFormat()
+		self.CentreOnScreen()
+		self.text.SetFocus()
+		ConvertDialog._open = self
+		threading.Thread(target=self._start_voice, daemon=True).start()
+
+	def _start_voice(self):
+		try:
+			s = self.convert.new_synth(self.target)
+			voices = [(k, v.displayName) for k, v in s._get_availableVoices().items()]
+			sec = [(k, v.displayName) for k, v in s._get_availableSecondaryvoices().items()]
+			wx.CallAfter(self._voices_ready, s, voices, sec, None)
+		except Exception as e:
+			log.error("Fasih: the converter's voice could not start", exc_info=True)
+			wx.CallAfter(self._voices_ready, None, [], [], e)
+
+	def _voices_ready(self, s, voices, sec, err):
+		if not self:
+			if s:
+				s.terminate()
+			return
+		self.synth = s
+		if err:
+			self.voice.SetItems([_("Fasih could not start")])
+			self.voice.SetSelection(0)
+			self.status.SetLabel(_("Fasih could not start: {reason}").format(reason=err))
+			return
+		self.voice_ids = [k for k, _n in voices]
+		self.voice.SetItems([n for _k, n in voices])
+		want = _setting("convert_voice")
+		if want not in self.voice_ids:
+			try:
+				import synthDriverHandler
+				cur = synthDriverHandler.getSynth()
+				want = cur.voice if cur and cur.name == "fasih" else s._get_voice()
+			except Exception:
+				want = s._get_voice()
+		self.voice.SetSelection(self.voice_ids.index(want) if want in self.voice_ids else 0)
+		self.sec_ids = [k for k, _n in sec]
+		self.secondary.SetItems([n for _k, n in sec])
+		w2 = _setting("convert_secondary", "auto")
+		self.secondary.SetSelection(self.sec_ids.index(w2) if w2 in self.sec_ids else 0)
+		self.go.Enable()
+		self.Layout()
+
+	def onFormat(self, evt=None):
+		fmt = self.formats[self.format.GetSelection()]
+		if fmt == "mp3":
+			self.rates = list(self.audio_out.MP3_BITRATES)
+			default = _setting("convert_mp3_kbps", 64)
+		elif fmt == "opus":
+			self.rates = list(self.audio_out.OPUS_BITRATES)
+			default = _setting("convert_opus_kbps", 32)
+		else:
+			self.rates = []
+		if self.rates:
+			self.quality.SetItems([_("{kbps} kbps").format(kbps=k) for k in self.rates])
+			self.quality.SetSelection(self.rates.index(default) if default in self.rates else 0)
+			self.quality.Enable()
+		else:
+			self.quality.SetItems([_("Uncompressed (largest files)")])
+			self.quality.SetSelection(0)
+			self.quality.Disable()
+		p = self.path.GetValue().strip()
+		if p:
+			self.path.SetValue(os.path.splitext(p)[0] + "." + fmt)
+
+	def onPaste(self, evt):
+		import api
+		try:
+			t = api.getClipData()
+		except Exception:
+			t = ""
+		if t:
+			self.text.WriteText(t)
+		else:
+			ui.message(_("The clipboard has no text"))
+
+	def onOpen(self, evt):
+		with wx.FileDialog(self, _("Open a book or document"), wildcard=_book_wildcard(), style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as d:
+			if d.ShowModal() != wx.ID_OK:
+				return
+			path = d.GetPath()
+		self.status.SetLabel(_("Reading {name}...").format(name=os.path.basename(path)))
+		ui.message(_("Reading {name}").format(name=os.path.basename(path)))
+
+		def read():
+			from synthDrivers.fasih import book_text
+			try:
+				t = book_text.read(path)
+				wx.CallAfter(self._loaded, path, t, None)
+			except Exception as e:
+				wx.CallAfter(self._loaded, path, "", e)
+		threading.Thread(target=read, daemon=True).start()
+
+	def _loaded(self, path, t, err):
+		if not self:
+			return
+		if err:
+			self.status.SetLabel("")
+			messageBox(_("{name} could not be read: {reason}").format(name=os.path.basename(path), reason=err), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		if not t:
+			self.status.SetLabel("")
+			messageBox(_("{name} has no text that can be read.").format(name=os.path.basename(path)), _("Convert text to audio"), wx.OK | wx.ICON_WARNING, parent=self)
+			return
+		self.text.SetValue(t)
+		self._source = path
+		fmt = self.formats[self.format.GetSelection()]
+		folder = os.path.dirname(self.path.GetValue().strip()) or os.path.dirname(path)
+		self.path.SetValue(os.path.join(folder, os.path.splitext(os.path.basename(path))[0] + "." + fmt))
+		words = len(t.split())
+		self.status.SetLabel(_("{name}: {words} words").format(name=os.path.basename(path), words=words))
+		ui.message(_("{name} loaded, {words} words").format(name=os.path.basename(path), words=words))
+		self.text.SetFocus()
+
+	def onBrowse(self, evt):
+		fmt = self.formats[self.format.GetSelection()]
+		cur = self.path.GetValue().strip()
+		with wx.FileDialog(self, _("Save the audio as"), defaultDir=os.path.dirname(cur), defaultFile=os.path.basename(cur) or (_("Fasih audio") + "." + fmt),
+				wildcard="%s (*.%s)|*.%s" % (fmt.upper(), fmt, fmt), style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as d:
+			if d.ShowModal() == wx.ID_OK:
+				p = d.GetPath()
+				if not p.lower().endswith("." + fmt):
+					p += "." + fmt
+				self.path.SetValue(p)
+
+	def onGo(self, evt):
+		text = self.text.GetValue().strip()
+		if not text:
+			messageBox(_("There is no text to convert. Type or paste it, or open a book or document."), _("Convert text to audio"), wx.OK | wx.ICON_WARNING, parent=self)
+			self.text.SetFocus()
+			return
+		fmt = self.formats[self.format.GetSelection()]
+		path = self.path.GetValue().strip()
+		if not path:
+			self.onBrowse(None)
+			path = self.path.GetValue().strip()
+			if not path:
+				return
+		if not path.lower().endswith("." + fmt):
+			path += "." + fmt
+			self.path.SetValue(path)
+		folder = os.path.dirname(path)
+		if not folder or not os.path.isdir(folder):
+			messageBox(_("The folder {folder} does not exist.").format(folder=folder or path), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		if os.path.exists(path) and messageBox(_("{name} already exists. Replace it?").format(name=os.path.basename(path)), _("Convert text to audio"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent=self) != wx.YES:
+			return
+		kbps = self.rates[self.quality.GetSelection()] if self.rates else None
+		voice = self.voice_ids[self.voice.GetSelection()]
+		sec = self.sec_ids[self.secondary.GetSelection()] if self.sec_ids else "auto"
+		vals = {k: sl.GetValue() for k, sl in self.sliders.items()}
+		for k, v in (("convert_format", fmt), ("convert_voice", voice), ("convert_secondary", sec), ("convert_folder", folder)):
+			_set_setting(k, v)
+		for k, v in vals.items():
+			_set_setting("convert_" + k, v)
+		if kbps:
+			_set_setting("convert_%s_kbps" % fmt, kbps)
+		self._busy = True
+		self._cancel.clear()
+		self.go.Disable()
+		self.stop.Enable()
+		self.gauge.SetValue(0)
+		self.status.SetLabel(_("Converting..."))
+		ui.message(_("Converting"))
+		title = os.path.splitext(os.path.basename(self._source or path))[0]
+		threading.Thread(target=self._run, args=(text, fmt, path, kbps, voice, sec, vals, title), daemon=True).start()
+
+	def _run(self, text, fmt, path, kbps, voice, sec, vals, title):
+		import synthDriverHandler
+		part = path + ".part"
+		err = None
+		secs = 0.0
+		writer = None
+		try:
+			self.convert.configure(self.synth, voice, sec, vals["rate"], vals["pitch"], vals["volume"])
+			writer = self.audio_out.open_writer(fmt, part, kbps, title)
+			self.target.writer = writer
+			t0 = time.time()
+
+			def progress(done, total):
+				pct = done * 100 // total
+				left = (time.time() - t0) / done * (total - done)
+				wx.CallAfter(self._progress, pct, left)
+			secs = self.convert.run(self.synth, text, writer, synthDriverHandler.synthDoneSpeaking, progress, self._cancel)
+			self.target.writer = None
+			writer.close()
+			writer = None
+			os.replace(part, path)
+		except self.convert.Cancelled:
+			err = "cancelled"
+		except Exception as e:
+			log.error("Fasih: converting text to audio", exc_info=True)
+			err = str(e) or type(e).__name__
+		finally:
+			self.target.writer = None
+			if writer is not None:
+				try:
+					writer.close()
+				except Exception:
+					pass
+			if err:
+				try:
+					os.remove(part)
+				except OSError:
+					pass
+		wx.CallAfter(self._finished, path, err, secs)
+
+	def _progress(self, pct, left):
+		if not self:
+			return
+		self.gauge.SetValue(pct)
+		m = int(left // 60)
+		self.status.SetLabel(_("{pct}% done, about {min} minutes left").format(pct=pct, min=m) if m else _("{pct}% done, less than a minute left").format(pct=pct))
+
+	def _finished(self, path, err, secs):
+		self._busy = False
+		if not self:
+			return
+		self.go.Enable()
+		self.stop.Disable()
+		if err == "cancelled":
+			self.gauge.SetValue(0)
+			self.status.SetLabel(_("Stopped; nothing was saved."))
+			ui.message(_("Conversion stopped"))
+			return
+		if err:
+			self.status.SetLabel(_("The conversion failed: {reason}").format(reason=err))
+			messageBox(_("The conversion failed: {reason}").format(reason=err), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		self.gauge.SetValue(100)
+		length = _("{h} h {m} min").format(h=int(secs // 3600), m=int(secs % 3600 // 60)) if secs >= 3600 else _("{m} min {s} s").format(m=int(secs // 60), s=int(secs % 60))
+		self.status.SetLabel(_("Saved {name} ({length}).").format(name=os.path.basename(path), length=length))
+		ui.message(_("Conversion finished"))
+		if messageBox(_("{name} is saved ({length}) in {folder}.\n\nOpen the folder?").format(name=os.path.basename(path), length=length, folder=os.path.dirname(path)),
+				_("Convert text to audio"), wx.YES_NO | wx.ICON_INFORMATION, parent=self) == wx.YES:
+			try:
+				import subprocess
+				subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+			except Exception:
+				pass
+
+	def onClose(self, evt):
+		if self._busy:
+			if messageBox(_("A conversion is under way. Stop it and close?"), _("Convert text to audio"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent=self) != wx.YES:
+				return
+			self._cancel.set()
+		s, self.synth = self.synth, None
+		if s is not None:
+			def end():
+				for _i in range(100):           # let a stopped conversion finish its clean-up first
+					if not self._busy:
+						break
+					time.sleep(0.1)
+				try:
+					s.terminate()
+				except Exception:
+					log.debugWarning("Fasih: the converter's voice did not stop cleanly", exc_info=True)
+			threading.Thread(target=end, daemon=True).start()
+		ConvertDialog._open = None
+		self.Destroy()
+
+
 class DiacritizeDialog(wx.Dialog):
 	"""Diacritize Arabic text of any length with the diacritizer chosen here. Works whichever
 	synthesizer NVDA is using."""
@@ -1923,6 +2281,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onDictionary, item)
 		item = self.menu.Append(wx.ID_ANY, _("Dia&critize text..."), _("Add harakat to Arabic text of any length, with the diacritizer you choose"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onDiacritize, item)
+		item = self.menu.Append(wx.ID_ANY, _("Con&vert text to audio..."), _("Make an MP3, WAV or Opus file of a book, a document or pasted text, with the Fasih voice you choose"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onConvert, item)
 		item = self.menu.Append(wx.ID_ANY, _("&Train a voice..."), _("Make a new Fasih voice from your own recordings"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onTrainer, item)
 		item = self.menu.Append(wx.ID_ANY, _("&Install a voice from a file..."), _("Install a voice pack (.zip), official or not"))
@@ -2240,6 +2600,16 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def onDiacritize(self, evt=None):
 		gui.mainFrame.prePopup()
 		d = DiacritizeDialog(gui.mainFrame)
+		d.Show()
+		gui.mainFrame.postPopup()
+
+	def onConvert(self, evt=None):
+		if ConvertDialog._open:
+			ConvertDialog._open.Raise()
+			ConvertDialog._open.text.SetFocus()
+			return
+		gui.mainFrame.prePopup()
+		d = ConvertDialog(gui.mainFrame)
 		d.Show()
 		gui.mainFrame.postPopup()
 
