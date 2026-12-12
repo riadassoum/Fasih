@@ -113,6 +113,10 @@ E
 echo 'set(CMAKE_SHARED_LINKER_FLAGS "-Wl,--export-all-symbols")' >> tc.cmake
 (mkdir -p "$OPUS/bwin" && cd "$OPUS/bwin" && cmake .. -DCMAKE_TOOLCHAIN_FILE="$RH/bw/tc.cmake" -DCMAKE_BUILD_TYPE=Release -DOPUS_BUILD_PROGRAMS=OFF -DOPUS_BUILD_TESTING=OFF -DOPUS_STACK_PROTECTOR=OFF -DOPUS_FORTIFY_SOURCE=OFF >/dev/null && make -j"$(nproc)" opus)
 cmake .. -DCMAKE_TOOLCHAIN_FILE=tc.cmake -DCMAKE_BUILD_TYPE=Release -DENABLE_SONIC=OFF -DWITH_DATA=OFF -DFASIH_OPUS_DIR="$OPUS" -DFASIH_OPUS_LIB="$OPUS/bwin/libopus.a" >/dev/null
+# 2.2: RHVoice's Hardening.cmake turns on link-time optimization when the compiler supports it, and zig's does: the
+# objects were then LLVM bitcode, nm could not tell data from functions, core.def exported the vtables as functions
+# (no DATA line at all) and every message crashed on Windows, as in 2.0. The Windows DLLs are built without it.
+find . -name flags.make -o -name link.txt | xargs sed -i 's/ -flto=thin//g; s/ -flto//g'
 make -j"$(nproc)" RHVoice_core || true    # the first link may fail on an outdated export list; it is rebuilt below
 # zig's linker ignores --export-all-symbols: export the core's symbols with a .def file
 cd src/core
@@ -138,6 +142,7 @@ make -j"$(nproc)" RHVoice
 for fn in RHVoice_get_version RHVoice_new_tts_engine RHVoice_speak RHVoice_new_message RHVoice_delete_message; do
   objdump -p src/lib/libRHVoice.dll | grep -q "\] $fn\$" || { echo "RHVoice.dll does not export $fn"; exit 1; }
 done
+grep -q " DATA$" src/core/core.def || { echo "core.def exports no data: vtables would be exported as functions"; exit 1; }
 if objdump -p src/lib/libRHVoice.dll | awk '/DLL Name: libRHVoice_core/,/^$/' | grep -q "_Unwind_\|_GCC_specific"; then
   echo "RHVoice.dll imports the C++ unwinder from the core: it would crash on Windows"; exit 1
 fi
