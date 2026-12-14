@@ -267,6 +267,17 @@ check("Fasih voices by language: every group is Fasih's", all(g["fasih"] for g i
 check("Fasih voices by language: a list without languages is all Arabic, as before", [g["lang2code"] for g in _fv["_fasih_groups"]([{"name": "Nour"}])], ["ar"])
 _vb2 = _fv["FasihVoiceBundle"].__new__(_fv["FasihVoiceBundle"]); _vb2._voice = {"name": "Haytham", "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Haytham.wav"}
 check("online sample used when none is bundled", _fv["_sample"](_vb2), _vb2._voice["sampleUrl"])
+# a problem report says why Fasih could not start (issue #8 came without the reason)
+_cfg = tempfile.mkdtemp(); sys.modules["globalVars"].appArgs = _types.SimpleNamespace(configPath=_cfg)
+_plug = _types.SimpleNamespace()
+check("report: nothing when Fasih started", _fv["_lastStartFailure"](_plug), "")
+os.makedirs(os.path.join(_cfg, "Fasih-config"))
+with open(os.path.join(_cfg, "Fasih-config", "load_failed.txt"), "w", encoding="utf-8") as _f:
+    _f.write("OSError: cannot open %s\nvoice.data" % os.path.join(os.path.expanduser("~"), "x"))
+check("report: the reason, on one line, without the user's folder", _fv["_lastStartFailure"](_plug),
+      "OSError: cannot open %s voice.data" % os.path.join("%USERPROFILE%", "x"))
+os.remove(os.path.join(_cfg, "Fasih-config", "load_failed.txt")); _plug._startFailure = "RuntimeError: RHVoice: initialization error"
+check("report: the reason the start-up notice showed", _fv["_lastStartFailure"](_plug), "RuntimeError: RHVoice: initialization error")
 for _m, _v in _stubs.items():
     if _v is None: sys.modules.pop(_m, None)
     else: sys.modules[_m] = _v

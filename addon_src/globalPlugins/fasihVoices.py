@@ -257,6 +257,22 @@ def _unpack_vq_units(src, dst):
 	os.replace(dst + ".tmp", dst)
 
 
+def _lastStartFailure(plugin):
+	"""Why Fasih could not start, for Report a problem: the note the driver wrote (still there when the report is made
+	in the same NVDA session), else the reason the start-up notice already showed. The user's own folder is shortened
+	to %USERPROFILE%, so the report holds no user name."""
+	reason = ""
+	try:
+		with open(os.path.join(globalVars.appArgs.configPath, "Fasih-config", "load_failed.txt"), encoding="utf-8") as f:
+			reason = f.read().strip()
+	except OSError:
+		reason = getattr(plugin, "_startFailure", "") or ""
+	home = os.path.expanduser("~")
+	if reason and len(home) > 3:
+		reason = reason.replace(home, "%USERPROFILE%").replace(home.replace("\\", "\\\\"), "%USERPROFILE%")
+	return " ".join(reason.split())[:300]
+
+
 def _ui_lang():
 	return (languageHandler.getLanguage() or "").split("_")[0]
 
@@ -2820,6 +2836,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			pass
 		packs = sorted(a.name[len("RHVoice-voice-fasih-"):] for a in addonHandler.getRunningAddons() if a.name.startswith("RHVoice-voice-fasih-"))
 		lines.append("Voice packs: %s" % (", ".join(packs) or "none"))
+		failure = _lastStartFailure(self)
+		if failure:
+			lines.append("Fasih could not start: %s" % failure)
 		text = "\n".join(lines)
 		try:
 			import api
@@ -2857,6 +2876,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			using = synthDriverHandler.getSynth().description
 		except Exception:
 			using = _("another synthesizer")
+		self._startFailure = reason       # kept for Report a problem, after the note itself is gone
 		log.warning("Fasih could not start: %s" % reason)
 		msg = _("Fasih could not start, so NVDA is speaking with {using}. Restarting NVDA often fixes this; if it does not, "
 		        "reinstall Fasih, or use Tools > Fasih > Report a problem. The details are in NVDA's log.").format(using=using)
