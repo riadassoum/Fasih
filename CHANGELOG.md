@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.23
+
+- **Premium voices choose from all the recordings they can use**: the recordings a voice set aside when it was made smaller, about a third of every premium voice, no longer take up room among the ones offered for each sound, so a sound in a rare context finds more of its own recordings and some sentences are read with pieces that fit better.
+- **Premium voices, long sentences**: where a long sentence is read in parts, the join from one part to the next weighs a creaky voice, the speaking pace and the pitch of the two recordings, as every other join in the sentence does.
+- **Premium voices are a little quicker**: the engine no longer works out a pitch it does not use, and it keeps its audio decoders instead of making a new one for every piece; the voices sound exactly the same.
+- **Neural and Cadence Pulse voices, volume**: NVDA's volume changes them as much as it changes Fasih's own voices, so the voices stay level with each other at every volume, not only at 50, and a Cadence Pulse voice is no longer silent at volume 0 (contributed by a2hsh).
+
 ## 2.22
 
 - **A main voice that cannot start**: when the neural or Cadence Pulse voice chosen as Fasih's main voice cannot start, an installed Arabic voice reads instead and Fasih says once which voice it is using, instead of NVDA staying silent.
