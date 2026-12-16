@@ -209,6 +209,9 @@ namespace fasih_us
 
   voice::~voice()
   {
+#ifdef FASIH_US_OPUS
+    for(void* d: dec_free) opus_decoder_destroy((OpusDecoder*)d);
+#endif
     // the mappings release themselves (mapped_file); the audio mapping was not released for an Opus voice, nor the
     // spectrum file ever
   }
@@ -461,9 +464,23 @@ namespace fasih_us
     const int PRE=4;                                                       // 80 ms of decoder pre-roll
     int64_t fa=ra/FR-PRE; if(fa<0) fa=0;
     int64_t fb=(rb+FR-1)/FR; if(fb>int64_t(U.frames)) fb=U.frames;
-    int err=0;
-    OpusDecoder* dec=opus_decoder_create(sr,1,&err);
-    if(err!=OPUS_OK) throw std::runtime_error("fasih_us: opus decoder");
+    // 2.23: decoders are kept and reset (the state of a new one) instead of made and freed for every stretch
+    struct lease
+    {
+      const voice& v; OpusDecoder* d{nullptr};
+      explicit lease(const voice& v_):v(v_)
+      {
+        { std::lock_guard<std::mutex> g(v.dec_mutex); if(!v.dec_free.empty()){ d=(OpusDecoder*)v.dec_free.back(); v.dec_free.pop_back(); } }
+        if(d){ if(opus_decoder_ctl(d,OPUS_RESET_STATE)!=OPUS_OK){ opus_decoder_destroy(d); d=nullptr; } }
+        if(!d){ int err=0; d=opus_decoder_create(v.sr,1,&err); if(err!=OPUS_OK||!d) throw std::runtime_error("fasih_us: opus decoder"); }
+      }
+      ~lease()
+      {
+        std::lock_guard<std::mutex> g(v.dec_mutex);
+        if(v.dec_free.size()<8) v.dec_free.push_back(d); else opus_decoder_destroy(d);
+      }
+    } held(*this);
+    OpusDecoder* dec=held.d;
     const uint32_t* offs; const unsigned char* data;
     if(opa_version==2){ offs=opa_offs.data()+U.first_off; data=opa+U.off+2*size_t(U.frames); }
     else { offs=(const uint32_t*)(opa+U.off); data=opa+U.off+4*(size_t(U.frames)+1); }
@@ -481,7 +498,6 @@ namespace fasih_us
             if(q>=ra&&q<rb) out[q-ra]=fr[j];
           }
       }
-    opus_decoder_destroy(dec);
 #endif
   }
 
@@ -747,6 +763,18 @@ namespace fasih_us
     return arg;
   }
 
+  voice::pools voice::candidate_pools(int phone,int half,int neighbour) const
+  {
+    pools r;
+    auto it=index.find(key3(phone,half,neighbour));
+    if(it!=index.end()&&!it->second.empty()) r.exact=&it->second;
+    if(r.exact&&r.exact->size()>=8) return r;
+    auto jt=index_wide.find(key3(phone,half,-2));
+    if(jt!=index_wide.end()) r.exact=nullptr;
+    if(jt!=index_wide.end()&&!jt->second.empty()) r.wide=&jt->second;
+    return r;
+  }
+
   const std::vector<uint32_t>& voice::candidates(int phone,int half,int neighbour) const
   {
     auto it=index.find(key3(phone,half,neighbour));
@@ -809,7 +837,10 @@ namespace fasih_us
           {
             t.pred=true;
             t.pdur=predict(0,v,h,utt_type)[0];
-            t.plf0=predict(1,v,h,utt_type)[0];
+            // 2.23: the predicted pitch takes no part in choosing units (the search scores context, duration, spectrum
+            // and quality), so its tree is walked only for the diagnostic listing (DIAG)
+            static const bool want_f0=std::getenv("DIAG")!=nullptr;
+            t.plf0=want_f0?predict(1,v,h,utt_type)[0]:0.0f;
             const float* ps=predict(2,v,h,utt_type);
             for(int i=0;i<jd&&i<int(trees[2].dim);++i) t.pspec[i]=ps[i];
           }
@@ -895,16 +926,18 @@ namespace fasih_us
     std::vector<std::vector<int>> back(n);
     const double INF=std::numeric_limits<double>::infinity();
     static const bool PROF=std::getenv("FASIH_PROFILE")!=nullptr;
-    double ms_tab=0,ms_scan=0,ms_tc=0,ms_vit=0; auto now=[]{ return std::chrono::steady_clock::now(); };
+    double ms_tab=0,ms_scan=0,ms_tc=0,ms_vit=0;
+    // 2.23: the clock is read only when profiling
+    auto now=[]{ return PROF?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point(); };
     auto el=[](auto a,auto b){ return std::chrono::duration<double,std::milli>(b-a).count(); };
     for(size_t i=0;i<n;++i)
       {
         const target& t=T[i];
         if(t.phone<0) continue;
         auto q0=now();
-        const auto& pool=v.candidates(t.phone,t.half,t.neighbour);
+        const voice::pools pools=v.candidate_pools(t.phone,t.half,t.neighbour);
         std::vector<std::pair<double,uint32_t>> scored;
-        scored.reserve(pool.size()+64);
+        scored.reserve((pools.exact?pools.exact->size():0)+(pools.wide?pools.wide->size():0)+64);
         // stage 1: context only, over the whole pool; stage 2: full acoustic cost for the best few hundred
         // the context cost depends only on the target: one table per half-phone, then lookups per candidate
         static thread_local std::vector<float> tab; tab.assign(size_t(v.nctx())*256,0.0f);
@@ -912,18 +945,23 @@ namespace fasih_us
           if(t.known[k]) for(int val=0;val<256;++val) tab[size_t(k)*256+val]=float(feature_cost(v,t,k,uint8_t(val)));
         auto q1=now(); ms_tab+=el(q0,q1);
         const int NCX=v.nctx();
-        const uint8_t* pc=v.candidate_ctx(pool);
         static const int PE=std::getenv("FASIH_PRE")?std::atoi(std::getenv("FASIH_PRE")):0;
         const size_t PRE=PE>0?size_t(PE):size_t(w.preselect);
         const double base=target_cost_base(v,t);
         // (an exact branch-and-bound version of this scan was tried: same result, but slower than this
         //  plain table-lookup loop, so the plain loop stays)
+        for(const std::vector<uint32_t>* pool: {pools.exact,pools.wide})
           {
-            for(size_t pi=0;pi<pool.size();++pi)
+            if(!pool) continue;
+            const uint8_t* pc=v.candidate_ctx(*pool);
+            // the exact list is short (under 8) when a wide sample is scanned too: its units are not counted twice
+            const std::vector<uint32_t>* ex=(pool==pools.wide)?pools.exact:nullptr;
+            for(size_t pi=0;pi<pool->size();++pi)
               {
-                uint32_t id=pool[pi];
+                uint32_t id=(*pool)[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
                 if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
+                if(ex&&std::find(ex->begin(),ex->end(),id)!=ex->end()) continue;
                 const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
                 for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
                 scored.push_back({double(c)+base,id});
@@ -965,8 +1003,13 @@ namespace fasih_us
             if(sp>=0)
               {
                 target ts=t; ts.phone=sp;
-                for(uint32_t id: v.candidates(sp,t.half,t.neighbour))
-                  if(U[id].quality!=255&&(exclude_utt<0||int64_t(U[id].utt)!=exclude_utt)) scored.push_back({target_cost(v,ts,U[id],true)+20.0,id});
+                const voice::pools sps=v.candidate_pools(sp,t.half,t.neighbour);
+                for(const std::vector<uint32_t>* pool: {sps.exact,sps.wide})
+                  if(pool)
+                    for(uint32_t id: *pool)
+                      if(U[id].quality!=255&&(exclude_utt<0||int64_t(U[id].utt)!=exclude_utt)) scored.push_back({target_cost(v,ts,U[id],true)+20.0,id});
+                std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
+                scored.erase(std::unique(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second==b.second;}),scored.end());
                 if(scored.size()>size_t(w.max_cands)){ std::partial_sort(scored.begin(),scored.begin()+w.max_cands,scored.end()); scored.resize(w.max_cands); }
                 std::sort(scored.begin(),scored.end(),[](auto& a,auto& b){return a.second<b.second;});
                 if(!scored.empty()) ++res.substituted;
@@ -974,7 +1017,7 @@ namespace fasih_us
             if(scored.empty())
               {
                 ++res.unsupported;
-                for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255) scored.push_back({100.0,id});
+                for(uint32_t id=0;id<U.size()&&scored.size()<1;++id) if(U[id].half==t.half&&U[id].quality!=255&&(exclude_utt<0||int64_t(U[id].utt)!=exclude_utt)) scored.push_back({100.0,id});
               }
           }
         for(auto& s: scored){cand[i].push_back(s.second); cost[i].push_back(s.first*w.target);}
@@ -1025,24 +1068,34 @@ namespace fasih_us
     const float inv_jd=1.0f/jd;
     if(prev_unit>=0&&n>0&&T[0].phone>=0)
       {
-        // the first step continues from the unit already spoken
+        // the first step continues from the unit already spoken. 2.23: that unit's end is unpacked (and its network
+        // prediction made) once, not once per candidate, and the join is priced exactly as inside a piece: a creaky
+        // against a clear voice, and (across recordings) the pace and the pitch register of the two recordings, count
+        // at a streamed cut as they do everywhere else
         const unit& x=U[prev_unit];
         const step_feats& Q=F[0];
+        float xr[JD_MAX];
+        for(int k=0;k<jd;++k) xr[k]=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f);
+        float ea[join_net::NZ];
+        if(jn) jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
         for(size_t b=0;b<cand[0].size();++b)
           {
             double j=0;
             if(!contiguous(U,prev_unit,cand[0][b]))
               {
                 float d=0;
-                for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
+                for(int k=0;k<jd;++k){ float e=xr[k]-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
-                if(x.lf0r>0&&Q.lf0l[b]>0) j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0; else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 if(jn)
                   {
-                    float ea[join_net::NZ]; jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
                     float dn=0; for(int k=0;k<NE;++k){ float e=ea[k]-Q.el[b*NE+k]; dn+=e*e; }
                     j+=jscale*dn;
                   }
+                if(x.lf0r>0&&Q.lf0l[b]>0)
+                  {
+                    j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0;
+                  }
+                else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 j+=(Q.half[b]==1)?(Q.stop[b]?w.join_base_stop:w.join_base_mid):(Q.stop[b]?w.join_base_mid:w.join_base_edge);
                 j*=w.join;
               }
@@ -1135,12 +1188,14 @@ namespace fasih_us
     res.pause_ms.assign(n,0);
     for(size_t i=0;i<n;++i) if(T[i].phone<0) res.pause_ms[i]=T[i].pause_ms;
     // backtrack, segment by segment
-    int i=int(n)-1;
+    int i=int(n)-1; bool costed=false;
     while(i>=0)
       {
         if(T[i].phone<0){--i;continue;}
         int b=std::min_element(cost[i].begin(),cost[i].end())-cost[i].begin();
-        if(i==int(n)-1||T[i+1].phone<0) res.cost+=cost[i][b];
+        // 2.23: each segment's cost carries the best of the segments before it, so the total is the last segment's
+        // (adding every segment's end counted the early ones again)
+        if(!costed){ res.cost=cost[i][b]; costed=true; }
         while(i>=0&&T[i].phone>=0)
           {
             res.units[i]=cand[i][b];

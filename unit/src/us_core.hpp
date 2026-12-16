@@ -133,6 +133,10 @@ namespace fasih_us
     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
     const std::vector<unit>& units() const {return u;}
     const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
+    // 2.23: where a half-phone's candidates come from: the units with the same neighbouring phone (exact) when there
+    // are 8 or more of them, otherwise an even sample of every unit of the phone and half (wide)
+    struct pools {const std::vector<uint32_t>* exact{nullptr}; const std::vector<uint32_t>* wide{nullptr};};
+    pools candidate_pools(int phone,int half,int neighbour) const;
     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning
     const uint8_t* candidate_ctx(const std::vector<uint32_t>& pool) const;
     int16_t sample(uint64_t pos) const;
@@ -247,6 +251,9 @@ namespace fasih_us
     int opa_version{1};
     std::vector<uint32_t> opa_offs;   // compact audio: packet offsets rebuilt at load
     std::vector<opa_utt> opa_utts;
+    // 2.23: Opus decoders ready to be used again (reset before each use)
+    mutable std::mutex dec_mutex;
+    mutable std::vector<void*> dec_free;
   };
 
   struct select_result
