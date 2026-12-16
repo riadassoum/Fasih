@@ -26,4 +26,8 @@ Needing the Linux engine (`bash unit/build_engine.sh`) and a built add-on (`bash
 - `test_cadence_driver.py`: the Cadence Pulse driver (also needs the Cadence variables above).
 - `test_engine_safe.py build/x/synthDrivers/fasih`: nothing that silences the engine leaves the text pipeline.
 
+Needing the Linux engine build and a premium voice's data folder (`FASIH_TEST_PREMIUM=path/to/voice/data`, the folder with `units.bin`); without it it says it skips:
+
+- `test_premium_select.py`: no removed unit is offered as a candidate, a rare context keeps its own units next to the wide sample, and reading the recordings does not depend on what was read before.
+
 On Windows: `python tests\windows_smoke.py "%APPDATA%\nvda\addons\fasih"` makes every installed voice speak through the shipped native files.
