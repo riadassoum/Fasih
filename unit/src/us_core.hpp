@@ -133,8 +133,9 @@ namespace fasih_us
     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
     const std::vector<unit>& units() const {return u;}
     const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
-    // 2.23: where a half-phone's candidates come from: the units with the same neighbouring phone (exact) when there
-    // are 8 or more of them, otherwise an even sample of every unit of the phone and half (wide)
+    // 2.23: where a half-phone's candidates come from: the units with the same neighbouring phone (exact) and, when
+    // fewer than 8 of those are usable, also an even sample of every unit of the phone and half (wide). The exact ones
+    // are always kept, so a rare context is never lost to the sample
     struct pools {const std::vector<uint32_t>* exact{nullptr}; const std::vector<uint32_t>* wide{nullptr};};
     pools candidate_pools(int phone,int half,int neighbour) const;
     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning

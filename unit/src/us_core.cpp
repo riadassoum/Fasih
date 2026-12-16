@@ -699,9 +699,13 @@ namespace fasih_us
       for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
       if(!f.empty()){ std::nth_element(f.begin(),f.begin()+f.size()/10,f.end()); creak_lf0=f[f.size()/10]; }
     }
+    // 2.23: only units the voice can still use are indexed. A removed unit (pruned, its audio gone, or listed in
+    // avoid.txt) used to count towards the 8 a narrow list needs, so a list of 20 with 2 still usable stayed narrow and
+    // offered 2 candidates, and a third of the wide lists' even sample was units that could never be chosen
     for(uint32_t i=0;i<u.size();++i)
       {
         const unit& x=u[i];
+        if(x.quality==255) continue;
         // neighbour phone for the half: left half -> prev phone, right half -> next phone
         int kfeat=-1;
         for(int k=0;k<nc;++k)
@@ -770,7 +774,6 @@ namespace fasih_us
     if(it!=index.end()&&!it->second.empty()) r.exact=&it->second;
     if(r.exact&&r.exact->size()>=8) return r;
     auto jt=index_wide.find(key3(phone,half,-2));
-    if(jt!=index_wide.end()) r.exact=nullptr;
     if(jt!=index_wide.end()&&!jt->second.empty()) r.wide=&jt->second;
     return r;
   }
@@ -1076,6 +1079,8 @@ namespace fasih_us
         const step_feats& Q=F[0];
         float xr[JD_MAX];
         for(int k=0;k<jd;++k) xr[k]=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f);
+        const bool xcreak=x.lf0r>0&&x.lf0r<v.creak_lf0;
+        const float xpace=v.utt_pace[x.utt], xreg=v.utt_lf0[x.utt];
         float ea[join_net::NZ];
         if(jn) jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
         for(size_t b=0;b<cand[0].size();++b)
@@ -1094,9 +1099,15 @@ namespace fasih_us
                 if(x.lf0r>0&&Q.lf0l[b]>0)
                   {
                     j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0;
+                    if(bool(Q.creakl[b])!=xcreak) j+=w.join_creak;
                   }
                 else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 j+=(Q.half[b]==1)?(Q.stop[b]?w.join_base_stop:w.join_base_mid):(Q.stop[b]?w.join_base_mid:w.join_base_edge);
+                if(x.utt!=Q.utt[b])
+                  {
+                    j+=w.join_pace*std::fabs(xpace-Q.pace[b]);
+                    if(xreg>0&&Q.reg[b]>0) j+=w.join_register*std::fabs(xreg-Q.reg[b]);
+                  }
                 j*=w.join;
               }
             cost[0][b]+=j;
