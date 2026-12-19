@@ -66,7 +66,12 @@ for f in ("config.json", "tokenizer.json", "model.q8.gguf"):
 check("a model with only the 8-bit weights is complete", phonon._model_present(tmp, "models/q8") and not phonon._model_present(tmp, "models/none"))
 open(os.path.join(tmp, "bin", "ptts_ffi_fast.dll"), "w").write("x")
 _m = {"runtime": {"files": ["bin/ptts_ffi.dll", "bin/libunwind.dll"], "library": "bin/ptts_ffi.dll", "fast": "abc"}, "models": {}, "voices": {}, "cal": {}}
-check("Fasih's runtime build is used only where the processor has AVX2 (Windows)", phonon.runtime_library(tmp, _m).endswith("ptts_ffi.dll") and not phonon.cpu_avx2())
+# AVX2 is asked of the processor on Windows alone: off Windows (CI's runner) the answer is no and OnjLouis's runtime is
+# used; on a Windows PC the answer is the processor's, and the build follows it
+_avx2, _lib = phonon.cpu_avx2(), phonon.runtime_library(tmp, _m)
+check("Fasih's runtime build is used only where the processor has AVX2 (Windows)",
+      isinstance(_avx2, bool) and (os.name == "nt" or not _avx2) and _lib.endswith("ptts_ffi_fast.dll" if _avx2 else "ptts_ffi.dll"),
+      (_avx2, _lib))
 _m["runtime"]["fast_failed"] = True
 check("a build that failed to start is no longer tried", phonon.fast_library(tmp, _m) is None)
 check("a model alone, without the runtime, offers nothing", phonon.voices(tmp) == [])

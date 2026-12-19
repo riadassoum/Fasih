@@ -197,6 +197,27 @@ for src, want in [
     got = neural.fix_chars(src)
     check("fix_chars %s" % src, got == want, got)
 
+# Latin text for an English neural or Phonon voice: Arabic punctuation riding with a Latin run is given in its Latin
+# form, and a dot inside a name (the next letter lowercase) becomes a space; abbreviations of single letters, numbers
+# and a full stop missing its space keep their dots
+for src, want in [("Save\u060c", "Save,"), ("OK\u061f", "OK?"), ("a\u061b b", "a; b"), ("3\u066b5 and 1\u066c000", "3.5 and 1,000"),
+                  ("package.json", "package json"), ("www.example.com", "www example com"), ("README.md", "README md"),
+                  ("Node.js", "Node js"), ("Done.Next", "Done.Next"), ("e.g. this", "e.g. this"),
+                  ("the U.S. team", "the U.S. team"), ("version 2.2", "version 2.2"), ("End. Next", "End. Next"),
+                  ("Hello world.", "Hello world.")]:
+    got = neural.latin_text(src, "en")
+    check("latin_text %r" % src, got == want, got)
+# the rules are English ones: a French or German voice's Latin text is left as written
+for lang in ("fr", "de", "", None):
+    got = neural.latin_text("package.json\u060c", lang)
+    check("latin_text leaves a %r voice's text unchanged" % lang, got == "package.json\u060c", got)
+check("latin_text: an English voice with a region (en-us, en_GB) gets the rules",
+      (neural.latin_text("Save\u060c", "en-us"), neural.latin_text("Save\u060c", "en_GB")) == ("Save,", "Save,"))
+drv_src = open(os.path.join(DRV, "__init__.py"), encoding="utf-8").read()
+_emit = drv_src[drv_src.index("def emit_latin"):][:1800]
+check("the driver gives a neural or Phonon voice its Latin text through latin_text, with that voice's own language",
+      "_neural_mod.latin_text(chunk, lang)" in _emit and "self._neural_voices()" in _emit)
+
 shutil.rmtree(tmp, ignore_errors=True)
 print("\n%d failure(s)" % fails)
 if __name__ == "__main__":     # 2.23: pytest can import the file without it exiting

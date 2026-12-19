@@ -46,7 +46,7 @@ python3 "$REPO/tools/md2html.py" "$REPO/README.md" "$B/doc/en/readme.html" en
 python3 "$REPO/tools/md2html.py" "$HERE/doc/ar/readme.md" "$B/doc/ar/readme.html" ar
 cp "$T/rhvoice-win-x64/RHVoice.dll" "$T/rhvoice-win-x64/libRHVoice_core.dll" "$D/lib/x64/"
 cp "$T/audio-win-x64/fasih_audio.dll" "$REPO/licenses/shine-LGPL-2.0.txt" "$D/lib/x64/"     # 2.2: MP3 and Opus for Convert text to audio (addon_src/audio/src/build.sh)
-cp "$HERE"/synthDrivers/fasih/audio_out.py "$HERE"/synthDrivers/fasih/convert.py "$HERE"/synthDrivers/fasih/book_text.py "$HERE"/synthDrivers/fasih/neural.py "$HERE"/synthDrivers/fasih/cadence.py "$D/"
+cp "$HERE"/synthDrivers/fasih/audio_out.py "$HERE"/synthDrivers/fasih/convert.py "$HERE"/synthDrivers/fasih/book_text.py "$HERE"/synthDrivers/fasih/neural.py "$HERE"/synthDrivers/fasih/cadence.py "$HERE"/synthDrivers/fasih/neural_items.py "$D/"
 # 2.2: neural voices are an optional download (Fasih menu > Neural voices); only their runner ships (neural_host/neural_host.c)
 cp "$HERE/neural_host/neural_host.exe" "$D/"
 # 2.23: Phonon voices are an optional download too (Fasih menu > Phonon voices); only their runner ships

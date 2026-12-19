@@ -183,6 +183,7 @@ def _clear_missing_note(*names):
 
 data_dir = os.path.join(module_dir, "data")
 from . import arabic_pipeline
+from .neural_items import split_by_pitch
 try:
     # high-pass (after PlanetBlindTech's post-filter) + make-up gain + look-ahead limiter,
     # pure Python: louder output without clipping, and no numpy inside NVDA
@@ -2125,6 +2126,7 @@ class SynthDriver(SynthDriver):
         player.set_sample_rate(player_rate[0])
         _busy[:] = ["neural", voice, 0, _busy[3] or time.time()]
         text = []
+        run_pitch = [pitch]   # NVDA's PitchCommand (capitals) changes it between runs
 
         def pause_ms(pieces, k):
             # the model's own pause is trimmed with its trailing silence: between sentences, a pause as long as
@@ -2168,7 +2170,7 @@ class SynthDriver(SynthDriver):
                     heard[0] = max(heard[0], now) + len(data) / 2.0 / (player_rate[0] or 24000)
                     player.play(data)
                 try:
-                    for k, block in engine.speak_pieces(voice, pieces, rate, pitch, volume, boost, cancel, last, ahead):
+                    for k, block in engine.speak_pieces(voice, pieces, rate, run_pitch[0], volume, boost, cancel, last, ahead):
                         if cancel.is_set():
                             break
                         if k != shown:
@@ -2195,7 +2197,7 @@ class SynthDriver(SynthDriver):
                 ahead0 = max(0.0, heard[0] - t0)
                 first, gaps, made = None, [], 0.0
                 try:
-                    for block in engine.speak(voice, piece, rate, pitch, volume, boost, cancel):
+                    for block in engine.speak(voice, piece, rate, run_pitch[0], volume, boost, cancel):
                         if cancel.is_set():
                             break
                         now = time.time()
@@ -2214,14 +2216,19 @@ class SynthDriver(SynthDriver):
                 except Exception:
                     log.error("Fasih: the neural voice failed on a piece of %d characters" % len(piece), exc_info=True)
         try:
-            for x in items:
-                if cancel.is_set():
-                    return
-                if isinstance(x, str):
-                    text.append(x)
-                elif isinstance(x, IndexCommand):
-                    flush()
-                    player.on_index(x.index)
+            for run_p, run_items in split_by_pitch(items, pitch):
+                # the text before a pitch change is spoken at the old pitch, so it is flushed first; like a flush at
+                # an index mark, it goes on with no pause and without ending the sentence
+                flush()
+                run_pitch[0] = run_p
+                for x in run_items:
+                    if cancel.is_set():
+                        return
+                    if isinstance(x, str):
+                        text.append(x)
+                    elif isinstance(x, IndexCommand):
+                        flush()
+                        player.on_index(x.index)
             flush(final)       # 3.0: the end of what is said, not of a part followed by Latin text
             if cancel.is_set():
                 return
@@ -2564,6 +2571,12 @@ class SynthDriver(SynthDriver):
                     # written; a spelled letter is given its English name
                     if char_mode and chunk.strip():
                         chunk = " ".join(_EN_LETTERS.get(c.lower(), c) for c in chunk if not c.isspace())
+                    else:
+                        # Latin text as a neural or Phonon English voice reads it: Arabic commas, dots inside names.
+                        # These voices' languages come from their own list (__voice_languages holds RHVoice's only)
+                        from . import neural as _neural_mod
+                        lang = next((l for vid, _n, l in self._neural_voices() if vid == v), "")
+                        chunk = _neural_mod.latin_text(chunk, lang)
                     emit(v, chunk)
                     return
                 if char_mode:

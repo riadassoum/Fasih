@@ -33,6 +33,7 @@ jobs:
         run: |
           python tests/test_neural.py
           python tests/test_phonon.py
+          python tests/test_neural_items.py
           gcc -std=c99 -O2 -Wall -Wno-unused-result -o /tmp/phonon_host addon_src/phonon_host/phonon_host.c addon_src/sonic/sonic.c -lm -ldl
           gcc -std=c99 -O2 -Wall -Wno-unused-result -Iunit/src/ort -o /tmp/neural_host addon_src/neural_host/neural_host.c addon_src/sonic/sonic.c -lm -ldl
       - name: The engine patches apply, in order, to a fresh RHVoice checkout

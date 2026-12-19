@@ -644,6 +644,29 @@ def fix_text(text):
     return "".join(out)
 
 
+# Arabic punctuation that rides along with a Latin run (the splitter leaves punctuation with the run before it, as in
+# "زر Save، مفعّل"): an English model reads it as an unknown sign. Phonon voiced the Arabic comma, doubling "Save,"
+# (265 ms to 550 ms of audio, measured 2026-12-15).
+_LATIN_PUNCT = str.maketrans({"\u060c": ",", "\u061b": ";", "\u061f": "?", "\u066b": ".", "\u066c": ","})
+# A dot inside a name (package.json, www.example.com, README.md) is not a sentence end, yet Phonon paused there for more
+# than a second. It becomes a plain space, not the word "dot": at the symbol levels that include it NVDA has already
+# spoken it as "dot" before the driver sees it, so a dot still here is one the user chose not to hear. Only between two
+# runs of two or more letters, the second starting lowercase: single letters (U.S.), numbers (2.2) and a full stop
+# missing its space (Done.Next) keep their dots.
+_NAME_DOT = r"(?<=[A-Za-z]{2})\.(?=[a-z][A-Za-z])"
+
+
+def latin_text(text, lang):
+    """Latin text as an English neural, Phonon or Cadence Pulse voice is given it: Arabic punctuation in its Latin form,
+    and a dot inside a name made a space. lang is the voice's language: a voice of another language (a French or German
+    Phonon voice) gets its text unchanged, since these rules are English ones. Fasih's RHVoice English voices have their
+    own preparation (_en in the driver) and do not come here."""
+    if not (lang or "").lower().startswith("en"):
+        return text
+    import re
+    return re.sub(_NAME_DOT, " ", text.translate(_LATIN_PUNCT))
+
+
 class Host:
     """One neural_host process for an (acoustic model, vocoder) pair; restarted when it dies."""
 

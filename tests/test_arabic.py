@@ -328,7 +328,12 @@ _hdr = _json.dumps({"x": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}
 open(os.path.join(_pb, "v.safetensors"), "wb").write(len(_hdr).to_bytes(8, "little") + _hdr + b"\0" * 4)
 check("Phonon voice file: a safetensors file is accepted, anything else is not",
       (_fv["_safetensors_ok"](os.path.join(_pb, "v.safetensors")), _fv["_safetensors_ok"](_src)), (True, False))
-check("Phonon: Fasih's runtime build is offered only on Windows with AVX2", _fv["_cpu_avx2"](), False)
+# off Windows the runtime build is never offered; on a Windows PC the answer is the processor's
+_avx2 = _fv["_cpu_avx2"]()
+if os.name == "nt":
+    check("Phonon: on Windows, whether the processor has AVX2 is a yes or no", isinstance(_avx2, bool), True)
+else:
+    check("Phonon: Fasih's runtime build is offered only on Windows with AVX2", _avx2, False)
 check("Fasih voices by language: British and American English together", [v["name"] for v in _g[1]["voices"]], ["Arthur", "Evan"])
 check("Fasih voices by language: every group is Fasih's", all(g["fasih"] for g in _g), True)
 check("Fasih voices by language: a list without languages is all Arabic, as before", [g["lang2code"] for g in _fv["_fasih_groups"]([{"name": "Nour"}])], ["ar"])
