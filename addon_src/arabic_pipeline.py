@@ -356,6 +356,8 @@ def process(text, diacritize=True, is_cancelled=None):
             return out  # pure Latin/other text: the English voice reads it
     if options.get("mixed_priority", "auto") == "auto":
         out = _arabic_attached(out)
+    # before Latin words become placeholders: NVDA's symbol names ("b colon") must still be readable
+    out = _step(lambda s: _name_letters_before_symbols(s, pt.get_single_char_name), out)
     out, keep = _protect(out, options.get("mixed_priority", "auto"))
     _provenance.rec["islands"] = keep
     # 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before the
@@ -461,6 +463,68 @@ def _engine_punct(s):
 
 # 2.23: also after a joined و، ف، ب or ل (وعبدالرحمن), which the lookbehind used to block
 _ABD = re.compile("(?:(?<![\u0621-\u064a])|(?<=(?<![\u0621-\u064a])[\u0648\u0641\u0628\u0644]))(\u0639\u0628\u062f)(?=\u0627\u0644[\u0621-\u064a]{2})")
+
+
+# A letter standing alone inside text, such as a braille abbreviation (ش.ق.ز) or an axis name
+# (المحور ص), reached the engine as a bare letter and was heard as its sound ("sh"), not its name:
+# only a speech piece that is a single character was named. Such letters are now named, and the dots
+# of an abbreviation become spaces so its names are not read as sentences. The one-letter words و ف ب
+# ك ل, often typed apart from the next word (و الله, ب 50 ريال), keep their sound when a word follows.
+# Runs after ar_textnorm, which has already read list labels (أ) صواب), years (1445 هـ) and ق.م.
+_AR_LETTER = "[\u0621-\u063a\u0641-\u064a\u066e-\u066f\u0671-\u06d3]"
+_NOT_WORD_EDGE = "[\u0621-\u063a\u0640\u0641-\u064a\u066e-\u06d3\u064b-\u0652\u0670A-Za-z0-9]"
+_LONE_ABBR = re.compile("(?<!%s)%s(?:\\.%s)+\\.?(?!%s)" % (_NOT_WORD_EDGE, _AR_LETTER, _AR_LETTER, _NOT_WORD_EDGE))
+_LONE_LETTER = re.compile("(?<!%s)(%s)[\u064b-\u0652\u0670]*(?!%s)" % (_NOT_WORD_EDGE, _AR_LETTER, _NOT_WORD_EDGE))
+_ONE_LETTER_WORDS = "\u0648\u0641\u0628\u0643\u0644"
+# A lone alef with hamza above inside text is nearly always a label (as in a list or 'option A'), read as
+# its abjad name; the spelling name, which also gives the hamza, stays for a character read on its own.
+_LABEL_NAMES = {"\u0623": "\u0623\u064e\u0644\u0650\u0641"}
+# One letter with its marks and nothing else (بَّ): a grapheme being inspected, kept as written (2.2, L-23)
+_LONE_GRAPHEME = re.compile("\\s*[\u0621-\u064A][\u064B-\u0652\u0670]+\\s*")
+
+# Words a screen reader speaks in place of punctuation: NVDA sends "b:" as "b colon" (in the language of
+# its symbol names). A one-letter word followed by one of them stands alone and is named. Set by the
+# driver from NVDA's symbol data; empty outside NVDA.
+_LETTER_BEFORE_SYMBOL = None
+
+
+def set_symbol_names(names):
+    """Set the words that stand for punctuation (NVDA's symbol replacements); longest first, so
+    "right paren" wins over "right"."""
+    global _LETTER_BEFORE_SYMBOL
+    words = sorted({n.strip() for n in names if n and n.strip()}, key=len, reverse=True)
+    _LETTER_BEFORE_SYMBOL = (re.compile(
+        "(?<!%s)([%s])[\u064b-\u0652\u0670]*(?=\\s+(?:%s)(?!\\w))"
+        % (_NOT_WORD_EDGE, _ONE_LETTER_WORDS, "|".join(map(re.escape, words))), re.IGNORECASE)
+        if words else None)
+
+
+def _letter_name(letter, name_of):
+    name = _LABEL_NAMES.get(letter) or name_of(letter)
+    return name if name and name != letter else letter
+
+
+def _name_letters_before_symbols(text, name_of):
+    """Name a one-letter word followed by a symbol name. Runs before Latin words become placeholders,
+    while the symbol name can still be read."""
+    if _LETTER_BEFORE_SYMBOL is None:
+        return text
+    return _LETTER_BEFORE_SYMBOL.sub(lambda m: _letter_name(m.group(1), name_of), text)
+
+
+def _name_lone_letters(text, name_of):
+    """Replace Arabic letters standing alone with their names; name_of(letter) gives the name."""
+    def abbr(m):
+        return " ".join(_letter_name(ch, name_of) for ch in m.group(0) if ch != ".")
+
+    def lone(m):
+        letter = m.group(1)
+        if letter in _ONE_LETTER_WORDS and re.match(r"\s+\S", text[m.end():]):
+            return m.group(0)
+        return _letter_name(letter, name_of)
+
+    text = _LONE_ABBR.sub(abbr, text)
+    return _LONE_LETTER.sub(lone, text)
 
 
 # ---------------------------------------------------------------- fixed words (2.1)
@@ -701,6 +765,8 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None, typed=None):
         out = _step(lambda t: ar_textnorm.normalize(t, options.get("textnorm")), out)
     except Exception:
         pass
+    if not _LONE_GRAPHEME.fullmatch(out):     # a grapheme being inspected (بَّ) is not named: kept as written below
+        out = _step(lambda s: _name_lone_letters(s, pt.get_single_char_name), out)
     if pt.is_pre_diacritized_spelling(out):
         return _step(_mark_wasl, _alif_marks(_alif_fatha(out)))
     out = _step(_tanween_pre, out)
@@ -741,7 +807,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None, typed=None):
         out = _step(ar_prep.light_case, out)     # everyday reading: no case endings mid-phrase
     # 2.2 (L-23): one letter with its marks, said on its own (a grapheme the user is inspecting, بَّ), keeps the marks
     # the writer gave it; the pause would take its vowel away
-    lone = re.fullmatch("\\s*[\u0621-\u064A][\u064B-\u0652\u0670]+\\s*", out) is not None
+    lone = _LONE_GRAPHEME.fullmatch(out) is not None
     if options.get("pausal_ending", True) and not options.get("full_case", False) and not proofing and not lone:
         # our own waqf (PBT's dropped teh marbuta). 2.2: not with Full case endings, which is chosen to hear every final
         # vowel, the last word's included

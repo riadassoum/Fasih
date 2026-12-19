@@ -181,7 +181,11 @@ def build_flexible_regex(orig, caps_exact=False):
         return None
 
 
-_SKIP_CP = {"اما"}   # أما / إما: Rawi chooses correctly; the PBT entry dropped the hamza
+# PlanetBlindTech entries Fasih does not use:
+# - اما: أما / إما, Rawi chooses correctly; the PBT entry dropped the hamza.
+# - من قبل: the entry made it مِنْ قَبْلْ ("before") everywhere, but on screen it is mostly مِنْ قِبَلِ ("by":
+#   مستخدم من قبل تطبيق آخر). Rawi tells them apart from the next word: قِبَلِ before a noun, قَبْلُ at the end.
+_SKIP_CP = {"اما", "من قبل"}
 
 
 def _fix_split(cp, tts):
@@ -211,16 +215,40 @@ _FASIH_WORDS = {"ثم": "ثُمّ",   # last letter: shadda kept, vowel left to 
 _MARKS_RE = re.compile(r"[\u064B-\u0652\u0670]")
 
 
+_FREE_CASE = re.compile(r"[\u064C\u064D\u064F\u0650]")   # dammatan, kasratan, damma, kasra
+# a first word ending in the pronoun ه or in the mim of كم، هم، تم: its last vowel belongs to the word, not to the
+# sentence (رَحِمَهُ الله، عَلَيْكُمُ السَّلَام، حَيَّاكُمُ الله), so it is kept
+_OWN_FINAL = re.compile(r"(?:\u0647|[\u0643\u0647\u062A]\u0645)$")
+
+
+def _free_first_case(tts):
+    """A phrase's first word takes its case from the words before the phrase, which the entry cannot
+    know: لوحة المفاتيح was always لَوْحَةُ, even in مُخَطَّطَيْ لَوْحَةِ الْمَفَاتِيحِ. Its final damma or kasra
+    (or their tanween) is dropped so the diacritizer sets it from the sentence. A final fatha stays:
+    on a first word it is mostly a built-in ending (past verbs, إِنَّ، مِنَ), not a case."""
+    m = re.match(r"\s*\S+", tts)
+    first = m.group(0)
+    tail = re.search(r"[\u064B-\u0652]*$", first).group(0)
+    if not tail or not re.search(r"[\u0621-\u064A]", first):
+        return tts
+    if _OWN_FINAL.search(re.sub(r"[\u064B-\u0652\u0670]", "", first)):
+        return tts
+    return first[:len(first) - len(tail)] + _FREE_CASE.sub("", tail) + tts[m.end():]
+
+
 def _fasih_entry(cp, tts):
     """Adapt a PlanetBlindTech entry to Fasih, whose diacritizer reads the sentence as a whole.
     - Half-vowelled entries (hints for PBT's diacritizer) are dropped: Rawi does better, and the
       few marks they carried blocked it (الإسلامِية was read without its ة before a comma).
     - Single Arabic words lose the marks on their last letter, so the case ending comes from the
-      sentence (قبل was always قَبْلْ, even in قَبْلَ أَنْ)."""
+      sentence (قبل was always قَبْلْ, even in قَبْلَ أَنْ).
+    - A phrase's first word loses its damma or kasra, for the same reason (_free_first_case)."""
     letters = [c for c in tts if "\u0621" <= c <= "\u064A"]
     if letters and not re.search(r"[A-Za-z]", tts):
         if len(_MARKS_RE.findall(tts)) < 0.5 * len(letters):
             return None
+        if " " in cp.strip() and " " in tts.strip():
+            tts = _free_first_case(tts)
         if (" " not in cp.strip() and " " not in tts.strip()
                 and re.fullmatch(r"[\u0621-\u064A\u064B-\u0652\u0670\u0640]+", cp.strip())):
             # A single ordinary Arabic word is better read from the sentence: measured on 1,200

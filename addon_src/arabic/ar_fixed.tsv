@@ -324,6 +324,11 @@
 تكرم	تِكْرَم	=
 تسلم	تِسْلَم	=
 يسلمو	يِسْلَمُو	=
+# ---------------------------------------------------------------- misspellings of common words
+# إلى is often typed without its hamza or with it above the alif (NVDA's own translation has ألى). Rawi then reads
+# أَلَى (heard as أَلَّا: Samar holds the l) or الَى, whose alif becomes a silent wasl alif (heard as لَ).
+الى	إِلَى	=
+ألى	إِلَى	=
 # ---------------------------------------------------------------- names found by CAMeL-Lab's name recognition (Apache-2.0)
 # in the Fadel (MIT) and Arabic MSA 25K (CC BY 4.0) diacritized corpora, with their most frequent vowels (2.1)
 آدم	آدَم

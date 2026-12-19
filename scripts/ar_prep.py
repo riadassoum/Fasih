@@ -43,7 +43,9 @@ def normalize(text: str) -> str:
     return text
 
 
-_END = re.compile(r"([\u0621-\u064A\u067E\u0686\u0698\u06A4\u06A8\u06AF\u06A9\u06CC\u0671][\u0621-\u064A\u067E\u0686\u0698\u06A4\u06A8\u06AF\u06A9\u06CC\u0671\u064B-\u0652\u0670]*)(?=\s*(?:[.!?\u061F\u06D4\n]|$))")
+# The end of the text, a sentence end, or a Latin island: arabic_pipeline turns Latin words into
+# Private Use Area placeholders and speaks them separately, so the word before one ends an utterance.
+_END = re.compile(r"([\u0621-\u064A\u067E\u0686\u0698\u06A4\u06A8\u06AF\u06A9\u06CC\u0671][\u0621-\u064A\u067E\u0686\u0698\u06A4\u06A8\u06AF\u06A9\u06CC\u0671\u064B-\u0652\u0670]*)(?=\s*(?:[.!?\u061F\u06D4\n\uE000-\uF8FF]|$))")
 
 
 def _waqf_word(w: str) -> str:
