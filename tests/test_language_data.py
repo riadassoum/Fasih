@@ -93,6 +93,14 @@ if os.path.isdir(fr):
     check("French numbers: 20 is vingt", num.apply(list("20")) in ({("vingt",)}, {("vingts",)}) or ("vingt",) in num.apply(list("20")))
     check("French spell: 0 is zéro", spell.apply(["0"]) == {("zéro",)})
 
+# the intonation rules (lang/pitch-mod-ar.tree) are compiled once for every language that uses them
+# (lang/build_pitch_mod.sh): all copies identical, the exclamation rule present, English shipped by the build
+pm = [open(os.path.join(ROOT, "lang", l, "pitch-mod.dt"), "rb").read() for l in ("Arabic", "ArabicEnglish", "English")]
+check("pitch-mod.dt identical for Arabic, ArabicEnglish and English", pm[0] == pm[1] == pm[2])
+check("pitch-mod.dt has the question and exclamation rules", b"utt_type" in pm[0] and pm[0].count(b"utt_type") == 2)
+check("the build adds Fasih's pitch-mod.dt to English",
+      "lang/English/pitch-mod.dt" in open(os.path.join(ROOT, "addon_src", "build_release.sh"), encoding="utf-8").read())
+
 print("\n%d failure(s)" % fails)
 if __name__ == "__main__":     # 2.23: pytest can import the file without it exiting
     sys.exit(1 if fails else 0)

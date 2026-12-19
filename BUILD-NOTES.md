@@ -33,6 +33,7 @@ The Phonon runtime (`ptts_ffi.dll`) is Gradium's xn-ptts, MIT or Apache-2.0, and
 ## Languages
 
 - `lang/`: the Arabic data-only language. `gen_foma.py` and `gen_rest.py` write the foma sources; `build_lang.sh` compiles them with foma and RHVoice's `att2bin` and `dtree2bin` (set `RH` to an RHVoice source checkout).
+- `lang/pitch-mod-ar.tree`: the intonation rules of the compact voices (a question rises on its last syllable; an exclamation peaks on its last stressed vowel and falls to the end). `lang/build_pitch_mod.sh` compiles it with `dtree2bin` into `pitch-mod.dt` for Arabic, ArabicEnglish and English (`lang/English/pitch-mod.dt`, which `build_release.sh` adds to RHVoice's English); set `RH` as above.
 - `lang_fr/`: the French language. `gen_fr.py` turns the ipa-dict lexicon (fetched by `build_lang.sh` when missing) and the letter-to-sound rules into foma sources; `build_lang.sh` compiles them the same way.
 - `scripts/ar_prep.py` and `scripts/fr_prep.py` prepare text identically in training and in the add-on (wasl marks for Arabic; liaison, numbers and abbreviations for French).
 

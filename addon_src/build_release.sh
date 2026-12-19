@@ -65,6 +65,7 @@ mkdir -p "$D/data/languages/English"; cp -r "$T/rhvoice-english/." "$D/data/lang
 for f in cmulex.fst cmulex.lts; do
   cmp -s "$D/data/languages/English/$f" "$D/data/languages/ArabicEnglish/en/$f" && rm "$D/data/languages/ArabicEnglish/en/$f"
 done
+cp "$REPO/lang/English/pitch-mod.dt" "$D/data/languages/English/"   # Fasih's question and exclamation intonation (lang/build_pitch_mod.sh)
 # the add-on carries the core voices; the others are voice packs (tools/make_packs.py) that
 # Tools > Fasih > Download voices installs. FASIH_ALL=1 puts every voice in the add-on.
 CORE=${FASIH_CORE:-Riad Aseel Elise}

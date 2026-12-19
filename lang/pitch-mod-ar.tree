@@ -1,9 +1,33 @@
 ; Fasih 2.1: question intonation for Arabic. RHVoice marks a sentence ending in ? (the pipeline turns ؟ into ?) as a
 ; question (utt_type q); its last syllable rises, through the engine's pitch editor, so no voice needs retraining.
+; Exclamations: a sentence ending in ! is utt_type e; it peaks at the top of the range in the middle of its last stressed
+; vowel and falls to the bottom by the end of the sentence (modelled on RHVoice's Macedonian and Brazilian Portuguese
+; rules). Before, ! sounded like a statement.
+; The pitch editor is used by the compact (HTS) voices only; premium voices plan their own phrase-final pitch
+; (unit/src/us_core.cpp, plan_pitch) and do not read this file.
+; The tree uses only language-independent features, so the same rules are compiled for RHVoice's English
+; (lang/English/pitch-mod.dt, used by English voices such as Jenny). Rebuild all three with lang/build_pitch_mod.sh.
+; Leaf syntax: targets (time value); [ and ] open and close a contour. Times s/m/e: start, middle, end of the vowel;
+; i/f: first and last voiced frame of the syllable; I/F: syllable start and end. Values t/b: top and bottom of the range
+; (key +-6 semitones), h: higher than the original, x: the original pitch.
 ((utt_type is q)
  ((R:SylStructure.parent.R:Phrase.parent.phrases_out is 0)
   ((syl_out is 0)
    (("[s x) (e h]"))
    ((NONE)))
   ((NONE)))
- ((NONE)))
+ ((utt_type is e)
+  ((R:SylStructure.parent.R:Phrase.parent.phrases_out is 0)
+   ((ssyl_out is 0)
+    ((stress is 1)
+     ((syl_break is 4)
+      (("[i x) (m t) (f b) (F b]"))
+      (("[i x) (m t)")))
+     ((ssyl_in is 0)
+      ((NONE))
+      ((syl_break is 4)
+       (("(f b) (F b]"))
+       ((NONE)))))
+    ((NONE)))
+   ((NONE)))
+  ((NONE))))
