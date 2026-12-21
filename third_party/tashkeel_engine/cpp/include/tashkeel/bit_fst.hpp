@@ -35,6 +35,21 @@ inline uint32_t portable_popcnt32(uint32_t x) {
 #endif
 }
 
+inline uint32_t rank256_popcnt(const uint64_t* bits, const uint32_t* super, uint32_t idx, uint64_t wcur) {
+    const uint32_t sb = idx >> 8;
+    const uint32_t w_start = sb << 2;
+    uint32_t r = super[sb];
+    switch ((idx >> 6) & 3u) {
+        case 3u: r += portable_popcnt64(bits[w_start + 2u]); [[fallthrough]];
+        case 2u: r += portable_popcnt64(bits[w_start + 1u]); [[fallthrough]];
+        case 1u: r += portable_popcnt64(bits[w_start]); [[fallthrough]];
+        default: break;
+    }
+    const uint32_t rem = idx & 63u;
+    r += portable_popcnt64(wcur & ((1ULL << rem) - 1ULL));
+    return r;
+}
+
 inline uint32_t portable_ctz32(uint32_t x) {
 #if defined(_MSC_VER)
     unsigned long idx = 0;
@@ -85,28 +100,30 @@ public:
         count_ = 0;
         if (!blob || byte_size < sizeof(FstV5Header)) return false;
         const auto* h = reinterpret_cast<const FstV5Header*>(blob);
-        size_t off = (sizeof(FstV5Header) + 7u) & ~7u;
-        size_t bw_bytes = static_cast<size_t>(h->bitmap_words) * sizeof(uint64_t);
-        size_t sb_bytes = ((static_cast<size_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7u;
-        size_t in_bytes = static_cast<size_t>(h->num_internal) * sizeof(uint64_t);
-        size_t tl_bytes = h->tails_bytes;
-        if (off + 2 * bw_bytes + 2 * sb_bytes + in_bytes + tl_bytes > byte_size) return false;
+        uint64_t off = (sizeof(FstV5Header) + 7u) & ~uint64_t(7u);
+        uint64_t bw_bytes = static_cast<uint64_t>(h->bitmap_words) * sizeof(uint64_t);
+        uint64_t sb_bytes = ((static_cast<uint64_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~uint64_t(7u);
+        uint64_t in_bytes = static_cast<uint64_t>(h->num_internal) * sizeof(uint64_t);
+        uint64_t tl_bytes = h->tails_bytes;
+        if (off + 2u * bw_bytes + 2u * sb_bytes + in_bytes + tl_bytes > static_cast<uint64_t>(byte_size)) return false;
+        if (static_cast<uint64_t>(h->bitmap_words) * 64u < h->num_nodes ||
+            static_cast<uint64_t>(h->super_blocks) * 256u < h->num_nodes) return false;
 
         v5_num_nodes_ = h->num_nodes;
         v5_num_internal_ = h->num_internal;
         v5_num_words_ = h->num_words;
         v5_tails_bytes_ = h->tails_bytes;
-        v5_is_term_bits_ = reinterpret_cast<const uint64_t*>(blob + off);
+        v5_is_term_bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off));
         off += bw_bytes;
-        v5_is_term_super_ = reinterpret_cast<const uint32_t*>(blob + off);
+        v5_is_term_super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
         off += sb_bytes;
-        v5_has_child_bits_ = reinterpret_cast<const uint64_t*>(blob + off);
+        v5_has_child_bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off));
         off += bw_bytes;
-        v5_has_child_super_ = reinterpret_cast<const uint32_t*>(blob + off);
+        v5_has_child_super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
         off += sb_bytes;
-        v5_internal_ = reinterpret_cast<const uint64_t*>(blob + off);
+        v5_internal_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off));
         off += in_bytes;
-        v5_tails_ = blob + off;
+        v5_tails_ = blob + static_cast<size_t>(off);
         count_ = h->num_nodes;
         v5_valid_ = true;
         return true;
@@ -164,11 +181,7 @@ private:
             const uint32_t rem = idx & 63u;
             const uint64_t wcur = v5_has_child_bits_[w_end];
             if (((wcur >> rem) & 1ULL) == 0ULL) return UINT32_MAX;
-            const uint32_t sb = idx >> 8;
-            uint32_t int_idx = v5_has_child_super_[sb];
-            const uint32_t w_start = sb << 2;
-            for (uint32_t w = w_start; w < w_end; ++w) int_idx += portable_popcnt64(v5_has_child_bits_[w]);
-            int_idx += portable_popcnt64(wcur & ((1ULL << rem) - 1ULL));
+            uint32_t int_idx = rank256_popcnt(v5_has_child_bits_, v5_has_child_super_, idx, wcur);
             if (int_idx >= v5_num_internal_) return UINT32_MAX;
             uint64_t node = v5_internal_[int_idx];
             uint64_t mask = node & MASK38;
@@ -194,12 +207,7 @@ private:
         const uint32_t rem = idx & 63u;
         const uint64_t wcur = v5_is_term_bits_[w_end];
         if (((wcur >> rem) & 1ULL) == 0ULL) return UINT32_MAX;
-        const uint32_t sb = idx >> 8;
-        uint32_t r = v5_is_term_super_[sb];
-        const uint32_t w_start = sb << 2;
-        for (uint32_t w = w_start; w < w_end; ++w) r += portable_popcnt64(v5_is_term_bits_[w]);
-        r += portable_popcnt64(wcur & ((1ULL << rem) - 1ULL));
-        return r;
+        return rank256_popcnt(v5_is_term_bits_, v5_is_term_super_, idx, wcur);
     }
 
     inline uint32_t lookup_v3(const uint8_t* syms, size_t len) const {
@@ -512,12 +520,12 @@ public:
         if (!blob || byte_size < sizeof(CompactBucketHeader)) return false;
         const auto* h = reinterpret_cast<const CompactBucketHeader*>(blob);
         if (h->num_buckets != 65536u) return false;
-        size_t off = sizeof(CompactBucketHeader);
-        size_t b_bytes = static_cast<size_t>(h->num_buckets + 1u) * sizeof(uint32_t);
-        size_t e_bytes = static_cast<size_t>(h->num_entries) * sizeof(CompactNgramEntry);
-        if (off + b_bytes + e_bytes > byte_size) return false;
-        compact_buckets_ = reinterpret_cast<const uint32_t*>(blob + off);
-        compact_entries_ = reinterpret_cast<const CompactNgramEntry*>(blob + off + b_bytes);
+        const uint64_t off = sizeof(CompactBucketHeader);
+        const uint64_t b_bytes = (static_cast<uint64_t>(h->num_buckets) + 1u) * sizeof(uint32_t);
+        const uint64_t e_bytes = static_cast<uint64_t>(h->num_entries) * sizeof(CompactNgramEntry);
+        if (off + b_bytes + e_bytes > static_cast<uint64_t>(byte_size)) return false;
+        compact_buckets_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        compact_entries_ = reinterpret_cast<const CompactNgramEntry*>(blob + static_cast<size_t>(off + b_bytes));
         compact_num_buckets_ = h->num_buckets;
         compact_num_entries_ = h->num_entries;
         return true;
@@ -691,9 +699,17 @@ public:
         capacity_ = capacity;
         mask_ = (capacity > 0 && (capacity & (capacity - 1u)) == 0) ? (capacity - 1u) : 0u;
         compact_buckets_ = nullptr;
+        compact_super_ = nullptr;
+        compact_loc_ = nullptr;
         compact_entries_ = nullptr;
+        compact_entries32_ = nullptr;
+        compact_main8_ = nullptr;
+        compact_alt_bits_ = nullptr;
+        compact_alt_super_ = nullptr;
+        compact_alt4_ = nullptr;
         compact_num_buckets_ = 0;
         compact_num_entries_ = 0;
+        compact_num_alt_ = 0;
     }
 
     bool init_compact(const uint8_t* blob, uint32_t byte_size) {
@@ -701,31 +717,160 @@ public:
         capacity_ = 0;
         mask_ = 0;
         compact_buckets_ = nullptr;
+        compact_super_ = nullptr;
+        compact_loc_ = nullptr;
         compact_entries_ = nullptr;
+        compact_entries32_ = nullptr;
+        compact_main8_ = nullptr;
+        compact_alt_bits_ = nullptr;
+        compact_alt_super_ = nullptr;
+        compact_alt4_ = nullptr;
         compact_num_buckets_ = 0;
         compact_num_entries_ = 0;
+        compact_num_alt_ = 0;
         if (!blob || byte_size < sizeof(CompactBucketHeader)) return false;
         const auto* h = reinterpret_cast<const CompactBucketHeader*>(blob);
         if (h->num_buckets != 65536u) return false;
-        size_t off = sizeof(CompactBucketHeader);
-        size_t b_bytes = static_cast<size_t>(h->num_buckets + 1u) * sizeof(uint32_t);
-        size_t e_bytes = static_cast<size_t>(h->num_entries) * sizeof(CompactCoreBgEntry);
-        if (off + b_bytes + e_bytes > byte_size) return false;
-        compact_buckets_ = reinterpret_cast<const uint32_t*>(blob + off);
-        compact_entries_ = reinterpret_cast<const CompactCoreBgEntry*>(blob + off + b_bytes);
+        const uint64_t off = sizeof(CompactBucketHeader);
+        const uint64_t b_bytes = (static_cast<uint64_t>(h->num_buckets) + 1u) * sizeof(uint32_t);
+        const uint64_t e_bytes = static_cast<uint64_t>(h->num_entries) * sizeof(CompactCoreBgEntry);
+        if (off + b_bytes + e_bytes > static_cast<uint64_t>(byte_size)) return false;
+        compact_buckets_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        compact_entries_ = reinterpret_cast<const CompactCoreBgEntry*>(blob + static_cast<size_t>(off + b_bytes));
         compact_num_buckets_ = h->num_buckets;
         compact_num_entries_ = h->num_entries;
         return true;
     }
 
-    bool empty() const {
-        return (entries_ == nullptr || mask_ == 0) && (compact_entries_ == nullptr || compact_num_entries_ == 0);
+    bool init_compact32(const uint8_t* blob, uint32_t byte_size) {
+        entries_ = nullptr;
+        capacity_ = 0;
+        mask_ = 0;
+        compact_buckets_ = nullptr;
+        compact_super_ = nullptr;
+        compact_loc_ = nullptr;
+        compact_entries_ = nullptr;
+        compact_entries32_ = nullptr;
+        compact_main8_ = nullptr;
+        compact_alt_bits_ = nullptr;
+        compact_alt_super_ = nullptr;
+        compact_alt4_ = nullptr;
+        compact_num_buckets_ = 0;
+        compact_num_entries_ = 0;
+        compact_num_alt_ = 0;
+        if (!blob || byte_size < sizeof(CompactBucketHeader)) return false;
+        const auto* h = reinterpret_cast<const CompactBucketHeader*>(blob);
+        if (h->num_buckets != 65536u) return false;
+        const uint64_t off = sizeof(CompactBucketHeader);
+        const uint64_t b_bytes = (static_cast<uint64_t>(h->num_buckets) + 1u) * sizeof(uint32_t);
+        const uint64_t e_bytes = static_cast<uint64_t>(h->num_entries) * sizeof(CompactCoreBgEntry32);
+        if (off + b_bytes + e_bytes > static_cast<uint64_t>(byte_size)) return false;
+        compact_buckets_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        compact_entries32_ = reinterpret_cast<const CompactCoreBgEntry32*>(blob + static_cast<size_t>(off + b_bytes));
+        compact_num_buckets_ = h->num_buckets;
+        compact_num_entries_ = h->num_entries;
+        return true;
     }
-    inline bool is_compact() const { return compact_entries_ != nullptr; }
+
+    bool init_compact32b(const uint8_t* blob, uint32_t byte_size) {
+        entries_ = nullptr;
+        capacity_ = 0;
+        mask_ = 0;
+        compact_buckets_ = nullptr;
+        compact_super_ = nullptr;
+        compact_loc_ = nullptr;
+        compact_entries_ = nullptr;
+        compact_entries32_ = nullptr;
+        compact_main8_ = nullptr;
+        compact_alt_bits_ = nullptr;
+        compact_alt_super_ = nullptr;
+        compact_alt4_ = nullptr;
+        compact_num_buckets_ = 0;
+        compact_num_entries_ = 0;
+        compact_num_alt_ = 0;
+        if (!blob || byte_size < sizeof(CompactBucketHeader)) return false;
+        const auto* h = reinterpret_cast<const CompactBucketHeader*>(blob);
+        if (h->num_buckets != 65536u) return false;
+        const uint64_t off = sizeof(CompactBucketHeader);
+        const uint64_t s_bytes = (static_cast<uint64_t>(h->num_buckets >> 6) + 1u) * sizeof(uint32_t);
+        const uint64_t l_bytes = (static_cast<uint64_t>(h->num_buckets) + 1u + 3u) & ~3ull;
+        const uint64_t e_bytes = static_cast<uint64_t>(h->num_entries) * sizeof(CompactCoreBgEntry32);
+        if (off + s_bytes + l_bytes + e_bytes > static_cast<uint64_t>(byte_size)) return false;
+        compact_super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        compact_loc_ = blob + static_cast<size_t>(off + s_bytes);
+        compact_entries32_ = reinterpret_cast<const CompactCoreBgEntry32*>(blob + static_cast<size_t>(off + s_bytes + l_bytes));
+        compact_num_buckets_ = h->num_buckets;
+        compact_num_entries_ = h->num_entries;
+        return true;
+    }
+
+    bool init_compact8b(const uint8_t* blob, uint32_t byte_size) {
+        entries_ = nullptr;
+        capacity_ = 0;
+        mask_ = 0;
+        compact_buckets_ = nullptr;
+        compact_super_ = nullptr;
+        compact_loc_ = nullptr;
+        compact_entries_ = nullptr;
+        compact_entries32_ = nullptr;
+        compact_main8_ = nullptr;
+        compact_alt_bits_ = nullptr;
+        compact_alt_super_ = nullptr;
+        compact_alt4_ = nullptr;
+        compact_num_buckets_ = 0;
+        compact_num_entries_ = 0;
+        compact_num_alt_ = 0;
+        if (!blob || byte_size < sizeof(CompactCoreBg8Header)) return false;
+        const auto* h = reinterpret_cast<const CompactCoreBg8Header*>(blob);
+        if (h->num_buckets != 65536u || h->num_alt > h->num_entries) return false;
+        const uint64_t off = sizeof(CompactCoreBg8Header);
+        const uint64_t s_bytes = (static_cast<uint64_t>(h->num_buckets >> 6) + 1u) * sizeof(uint32_t);
+        const uint64_t l_bytes = (static_cast<uint64_t>(h->num_buckets) + 1u + 3u) & ~3ull;
+        const uint64_t abw = (static_cast<uint64_t>(h->num_entries) + 63ull) >> 6;
+        const uint64_t asb = (static_cast<uint64_t>(h->num_entries) + 255ull) >> 8;
+        const uint64_t ab_bytes = abw * 8ull;
+        const uint64_t as_bytes = (asb * 4ull + 7ull) & ~7ull;
+        const uint64_t m_bytes = static_cast<uint64_t>(h->num_entries) * sizeof(CompactCoreBgMain8);
+        const uint64_t a_bytes = static_cast<uint64_t>(h->num_alt) * sizeof(CompactCoreBgAlt4);
+        const uint64_t off_ab = (off + s_bytes + l_bytes + 7ull) & ~7ull;
+        const uint64_t off_as = off_ab + ab_bytes;
+        const uint64_t off_m = off_as + as_bytes;
+        const uint64_t off_a = off_m + m_bytes;
+        if (off_a + a_bytes > static_cast<uint64_t>(byte_size)) return false;
+        compact_super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        compact_loc_ = blob + static_cast<size_t>(off + s_bytes);
+        compact_alt_bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off_ab));
+        compact_alt_super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off_as));
+        compact_main8_ = reinterpret_cast<const CompactCoreBgMain8*>(blob + static_cast<size_t>(off_m));
+        compact_alt4_ = reinterpret_cast<const CompactCoreBgAlt4*>(blob + static_cast<size_t>(off_a));
+        compact_num_buckets_ = h->num_buckets;
+        compact_num_entries_ = h->num_entries;
+        compact_num_alt_ = h->num_alt;
+        return true;
+    }
+
+    bool empty() const {
+        return (entries_ == nullptr || mask_ == 0) &&
+               ((compact_entries_ == nullptr && compact_entries32_ == nullptr && compact_main8_ == nullptr) || compact_num_entries_ == 0);
+    }
+    inline bool is_compact() const { return compact_entries_ != nullptr || compact_entries32_ != nullptr || compact_main8_ != nullptr; }
+
+    inline void get_bucket_range(uint32_t b, uint32_t& lo, uint32_t& hi) const {
+        if (compact_loc_) {
+            lo = compact_super_[b >> 6] + compact_loc_[b];
+            hi = compact_super_[(b + 1u) >> 6] + compact_loc_[b + 1u];
+        } else {
+            lo = compact_buckets_[b];
+            hi = compact_buckets_[b + 1u];
+        }
+        if (hi > compact_num_entries_) hi = compact_num_entries_;
+    }
 
     inline void prefetch_bucket(uint64_t key) const {
 #if defined(__GNUC__) || defined(__clang__)
-        if (compact_buckets_) {
+        if (compact_loc_) {
+            __builtin_prefetch(compact_loc_ + static_cast<uint32_t>(key >> 48), 0, 1);
+        } else if (compact_buckets_) {
             __builtin_prefetch(compact_buckets_ + static_cast<uint32_t>(key >> 48), 0, 1);
         }
 #else
@@ -735,11 +880,30 @@ public:
 
     inline void prefetch_entry_range(uint64_t key) const {
 #if defined(__GNUC__) || defined(__clang__)
-        if (compact_entries_) {
+        if (compact_main8_) {
             const uint32_t b = static_cast<uint32_t>(key >> 48);
-            const uint32_t lo = compact_buckets_[b];
-            uint32_t hi = compact_buckets_[b + 1u];
-            if (hi > compact_num_entries_) hi = compact_num_entries_;
+            uint32_t lo = 0, hi = 0;
+            get_bucket_range(b, lo, hi);
+            if (lo < hi) {
+                __builtin_prefetch(compact_main8_ + lo, 0, 1);
+                if (hi - lo > 8u) {
+                    __builtin_prefetch(compact_main8_ + lo + ((hi - lo) >> 1), 0, 1);
+                }
+            }
+        } else if (compact_entries32_) {
+            const uint32_t b = static_cast<uint32_t>(key >> 48);
+            uint32_t lo = 0, hi = 0;
+            get_bucket_range(b, lo, hi);
+            if (lo < hi) {
+                __builtin_prefetch(compact_entries32_ + lo, 0, 1);
+                if (hi - lo > 5u) {
+                    __builtin_prefetch(compact_entries32_ + lo + ((hi - lo) >> 1), 0, 1);
+                }
+            }
+        } else if (compact_entries_) {
+            const uint32_t b = static_cast<uint32_t>(key >> 48);
+            uint32_t lo = 0, hi = 0;
+            get_bucket_range(b, lo, hi);
             if (lo < hi) {
                 __builtin_prefetch(compact_entries_ + lo, 0, 1);
                 if (hi - lo > 5u) {
@@ -752,13 +916,90 @@ public:
 #endif
     }
 
+    inline void fill_result_8b(uint32_t idx, CoreBgLookupResult& out) const {
+        const CompactCoreBgMain8& m = compact_main8_[idx];
+        out.best_core_h = m.best_core_h;
+        if ((m.best_bonus & 0x8000u) == 0u) {
+            out.best_bonus = static_cast<int16_t>(m.best_bonus);
+            out.alt_core_h = 0;
+            out.alt_bonus = 0;
+            return;
+        }
+        out.best_bonus = static_cast<int16_t>(m.best_bonus & 0x7FFFu);
+        const uint64_t word = compact_alt_bits_[idx >> 6];
+        const uint32_t rank = rank256_popcnt(compact_alt_bits_, compact_alt_super_, idx, word);
+        if (rank < compact_num_alt_) {
+            const CompactCoreBgAlt4& a = compact_alt4_[rank];
+            out.alt_core_h = a.alt_core_h;
+            out.alt_bonus = a.alt_bonus;
+        } else {
+            out.alt_core_h = 0;
+            out.alt_bonus = 0;
+        }
+    }
+
     inline bool find_val_compact_key(uint64_t key, CoreBgLookupResult& out) const {
         const uint32_t b = static_cast<uint32_t>(key >> 48);
-        const uint64_t klo = key & 0xFFFFFFFFFFFFULL;
-        uint32_t lo = compact_buckets_[b];
-        uint32_t hi = compact_buckets_[b + 1u];
-        if (hi > compact_num_entries_) hi = compact_num_entries_;
+        uint32_t lo = 0, hi = 0;
+        get_bucket_range(b, lo, hi);
         if (lo >= hi) return false;
+        if (compact_main8_) {
+            const uint32_t k32 = static_cast<uint32_t>(key & 0xFFFFFFFFu);
+            if (hi - lo <= 8u) {
+                for (uint32_t i = lo; i < hi; ++i) {
+                    const uint32_t ek = compact_main8_[i].key32;
+                    if (ek == k32) {
+                        fill_result_8b(i, out);
+                        return true;
+                    }
+                    if (ek > k32) return false;
+                }
+                return false;
+            }
+            while (lo < hi) {
+                uint32_t mid = lo + ((hi - lo) >> 1);
+                const uint32_t ek = compact_main8_[mid].key32;
+                if (ek < k32) lo = mid + 1u;
+                else if (ek > k32) hi = mid;
+                else {
+                    fill_result_8b(mid, out);
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (compact_entries32_) {
+            const uint32_t k32 = static_cast<uint32_t>(key & 0xFFFFFFFFu);
+            if (hi - lo <= 8u) {
+                for (uint32_t i = lo; i < hi; ++i) {
+                    const uint32_t ek = compact_entries32_[i].key32;
+                    if (ek == k32) {
+                        out.best_core_h = compact_entries32_[i].best_core_h;
+                        out.alt_core_h = compact_entries32_[i].alt_core_h;
+                        out.best_bonus = compact_entries32_[i].best_bonus;
+                        out.alt_bonus = compact_entries32_[i].alt_bonus;
+                        return true;
+                    }
+                    if (ek > k32) return false;
+                }
+                return false;
+            }
+            while (lo < hi) {
+                uint32_t mid = lo + ((hi - lo) >> 1);
+                const uint32_t ek = compact_entries32_[mid].key32;
+                if (ek < k32) lo = mid + 1u;
+                else if (ek > k32) hi = mid;
+                else {
+                    out.best_core_h = compact_entries32_[mid].best_core_h;
+                    out.alt_core_h = compact_entries32_[mid].alt_core_h;
+                    out.best_bonus = compact_entries32_[mid].best_bonus;
+                    out.alt_bonus = compact_entries32_[mid].alt_bonus;
+                    return true;
+                }
+            }
+            return false;
+        }
+        const uint64_t klo = key & 0xFFFFFFFFFFFFULL;
         if (hi - lo <= 8u) {
             for (uint32_t i = lo; i < hi; ++i) {
                 const uint64_t ek = read_u48(compact_entries_[i].key_lo);
@@ -802,7 +1043,7 @@ public:
     }
 
     inline bool find_val(uint8_t dir, const uint32_t* wids, uint8_t cnt, CoreBgLookupResult& out) const {
-        if (compact_entries_) {
+        if (compact_entries_ || compact_entries32_ || compact_main8_) {
             const uint64_t key = NgramTableV6::fnv1a_key_tagged(wids, cnt, static_cast<uint8_t>(0x80u | dir));
             return find_val_compact_key(key, out);
         }
@@ -820,9 +1061,17 @@ private:
     uint32_t capacity_ = 0;
     uint32_t mask_ = 0;
     const uint32_t* compact_buckets_ = nullptr;
+    const uint32_t* compact_super_ = nullptr;
+    const uint8_t* compact_loc_ = nullptr;
     const CompactCoreBgEntry* compact_entries_ = nullptr;
+    const CompactCoreBgEntry32* compact_entries32_ = nullptr;
+    const CompactCoreBgMain8* compact_main8_ = nullptr;
+    const uint64_t* compact_alt_bits_ = nullptr;
+    const uint32_t* compact_alt_super_ = nullptr;
+    const CompactCoreBgAlt4* compact_alt4_ = nullptr;
     uint32_t compact_num_buckets_ = 0;
     uint32_t compact_num_entries_ = 0;
+    uint32_t compact_num_alt_ = 0;
 };
 
 struct ValencyInfo {
@@ -863,6 +1112,9 @@ public:
         bits_ = nullptr;
         super_ = nullptr;
         vals_ = nullptr;
+        dict_ = nullptr;
+        val_idx_ = nullptr;
+        dict_size_ = 0;
         num_nonzero_ = 0;
     }
 
@@ -872,23 +1124,60 @@ public:
         bits_ = nullptr;
         super_ = nullptr;
         vals_ = nullptr;
+        dict_ = nullptr;
+        val_idx_ = nullptr;
+        dict_size_ = 0;
         num_nonzero_ = 0;
         if (!blob || byte_size < sizeof(CompactValencyHeader)) return false;
         const auto* h = reinterpret_cast<const CompactValencyHeader*>(blob);
-        size_t off = (sizeof(CompactValencyHeader) + 7u) & ~7u;
-        size_t bw_bytes = static_cast<size_t>(h->bitmap_words) * sizeof(uint64_t);
-        size_t sb_bytes = ((static_cast<size_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7u;
-        size_t val_bytes = static_cast<size_t>(h->num_nonzero) * sizeof(uint32_t);
-        if (off + bw_bytes + sb_bytes + val_bytes > byte_size) return false;
+        uint64_t off = (sizeof(CompactValencyHeader) + 7u) & ~7ull;
+        const uint64_t bw_bytes = static_cast<uint64_t>(h->bitmap_words) * sizeof(uint64_t);
+        const uint64_t sb_bytes = ((static_cast<uint64_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7ull;
+        const uint64_t val_bytes = static_cast<uint64_t>(h->num_nonzero) * sizeof(uint32_t);
+        if (off + bw_bytes + sb_bytes + val_bytes > static_cast<uint64_t>(byte_size)) return false;
         if (static_cast<uint64_t>(h->bitmap_words) * 64u < h->num_words) return false;
         if (static_cast<uint64_t>(h->super_blocks) * 256u < h->num_words) return false;
-        bits_ = reinterpret_cast<const uint64_t*>(blob + off);
+        bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off));
         off += bw_bytes;
-        super_ = reinterpret_cast<const uint32_t*>(blob + off);
+        super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
         off += sb_bytes;
-        vals_ = reinterpret_cast<const uint32_t*>(blob + off);
+        vals_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
         count_ = h->num_words;
         num_nonzero_ = h->num_nonzero;
+        return true;
+    }
+
+    bool init_compact_dict(const uint8_t* blob, uint32_t byte_size) {
+        raw_ = nullptr;
+        count_ = 0;
+        bits_ = nullptr;
+        super_ = nullptr;
+        vals_ = nullptr;
+        dict_ = nullptr;
+        val_idx_ = nullptr;
+        dict_size_ = 0;
+        num_nonzero_ = 0;
+        if (!blob || byte_size < sizeof(CompactValencyDictHeader)) return false;
+        const auto* h = reinterpret_cast<const CompactValencyDictHeader*>(blob);
+        if (h->dict_size == 0 || h->dict_size > 65536u) return false;
+        uint64_t off = (sizeof(CompactValencyDictHeader) + 7u) & ~7ull;
+        const uint64_t bw_bytes = static_cast<uint64_t>(h->bitmap_words) * sizeof(uint64_t);
+        const uint64_t sb_bytes = ((static_cast<uint64_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7ull;
+        const uint64_t dict_bytes = static_cast<uint64_t>(h->dict_size) * sizeof(uint32_t);
+        const uint64_t idx_bytes = static_cast<uint64_t>(h->num_nonzero) * sizeof(uint16_t);
+        if (off + bw_bytes + sb_bytes + dict_bytes + idx_bytes > static_cast<uint64_t>(byte_size)) return false;
+        if (static_cast<uint64_t>(h->bitmap_words) * 64u < h->num_words) return false;
+        if (static_cast<uint64_t>(h->super_blocks) * 256u < h->num_words) return false;
+        bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off));
+        off += bw_bytes;
+        super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        off += sb_bytes;
+        dict_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off));
+        off += dict_bytes;
+        val_idx_ = reinterpret_cast<const uint16_t*>(blob + static_cast<size_t>(off));
+        count_ = h->num_words;
+        num_nonzero_ = h->num_nonzero;
+        dict_size_ = h->dict_size;
         return true;
     }
 
@@ -897,18 +1186,20 @@ public:
 
     inline uint32_t get_packed(uint32_t wid) const {
         if (wid >= count_) return 0u;
-        if (raw_) return raw_[wid];
-        if (!bits_) return 0u;
-        const uint32_t w_end = wid >> 6;
-        const uint32_t rem = wid & 63u;
-        const uint64_t wcur = bits_[w_end];
-        if (((wcur >> rem) & 1ULL) == 0ULL) return 0u;
-        const uint32_t sb = wid >> 8;
-        uint32_t r = super_[sb];
-        const uint32_t w_start = sb << 2;
-        for (uint32_t w = w_start; w < w_end; ++w) r += portable_popcnt64(bits_[w]);
-        r += portable_popcnt64(wcur & ((1ULL << rem) - 1ULL));
-        return (r < num_nonzero_) ? vals_[r] : 0u;
+        if (bits_) {
+            const uint32_t w_end = wid >> 6;
+            const uint32_t rem = wid & 63u;
+            const uint64_t wcur = bits_[w_end];
+            if (((wcur >> rem) & 1ULL) == 0ULL) return 0u;
+            const uint32_t r = rank256_popcnt(bits_, super_, wid, wcur);
+            if (r >= num_nonzero_) return 0u;
+            if (val_idx_) {
+                const uint16_t id = val_idx_[r];
+                return (id < dict_size_) ? dict_[id] : 0u;
+            }
+            return vals_[r];
+        }
+        return raw_ ? raw_[wid] : 0u;
     }
 
     inline ValencyInfo get(uint32_t wid) const {
@@ -922,6 +1213,9 @@ private:
     const uint64_t* bits_ = nullptr;
     const uint32_t* super_ = nullptr;
     const uint32_t* vals_ = nullptr;
+    const uint32_t* dict_ = nullptr;
+    const uint16_t* val_idx_ = nullptr;
+    uint32_t dict_size_ = 0;
     uint32_t num_nonzero_ = 0;
 };
 
@@ -939,20 +1233,20 @@ public:
         core_pool_ = nullptr;
         if (!blob || byte_size < sizeof(ExtraCoreHeader)) return false;
         const auto* h = reinterpret_cast<const ExtraCoreHeader*>(blob);
-        size_t off = (sizeof(ExtraCoreHeader) + 7u) & ~7u;
-        size_t bw_bytes = static_cast<size_t>(h->bitmap_words) * sizeof(uint64_t);
-        size_t sb_bytes = ((static_cast<size_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7u;
-        size_t eo_bytes = ((static_cast<size_t>(h->num_words_extra + 1u) * sizeof(uint32_t)) + 7u) & ~7u;
-        size_t cd_bytes = ((static_cast<size_t>(h->num_entries) * sizeof(WordCandidateV5)) + 7u) & ~7u;
-        size_t cp_bytes = h->core_pool_bytes;
-        if (off + bw_bytes + sb_bytes + eo_bytes + cd_bytes + cp_bytes > byte_size) return false;
+        uint64_t off = (sizeof(ExtraCoreHeader) + 7u) & ~7ull;
+        const uint64_t bw_bytes = static_cast<uint64_t>(h->bitmap_words) * sizeof(uint64_t);
+        const uint64_t sb_bytes = ((static_cast<uint64_t>(h->super_blocks) * sizeof(uint32_t)) + 7u) & ~7ull;
+        const uint64_t eo_bytes = (((static_cast<uint64_t>(h->num_words_extra) + 1u) * sizeof(uint32_t)) + 7u) & ~7ull;
+        const uint64_t cd_bytes = ((static_cast<uint64_t>(h->num_entries) * sizeof(WordCandidateV5)) + 7u) & ~7ull;
+        const uint64_t cp_bytes = h->core_pool_bytes;
+        if (off + bw_bytes + sb_bytes + eo_bytes + cd_bytes + cp_bytes > static_cast<uint64_t>(byte_size)) return false;
         if (static_cast<uint64_t>(h->bitmap_words) * 64u < h->vocab_count) return false;
         if (static_cast<uint64_t>(h->super_blocks) * 256u < h->vocab_count) return false;
-        bits_ = reinterpret_cast<const uint64_t*>(blob + off); off += bw_bytes;
-        super_ = reinterpret_cast<const uint32_t*>(blob + off); off += sb_bytes;
-        entry_off_ = reinterpret_cast<const uint32_t*>(blob + off); off += eo_bytes;
-        cands_ = reinterpret_cast<const WordCandidateV5*>(blob + off); off += cd_bytes;
-        core_pool_ = blob + off;
+        bits_ = reinterpret_cast<const uint64_t*>(blob + static_cast<size_t>(off)); off += bw_bytes;
+        super_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off)); off += sb_bytes;
+        entry_off_ = reinterpret_cast<const uint32_t*>(blob + static_cast<size_t>(off)); off += eo_bytes;
+        cands_ = reinterpret_cast<const WordCandidateV5*>(blob + static_cast<size_t>(off)); off += cd_bytes;
+        core_pool_ = blob + static_cast<size_t>(off);
         vocab_count_ = h->vocab_count;
         num_words_extra_ = h->num_words_extra;
         num_entries_ = h->num_entries;
@@ -968,11 +1262,7 @@ public:
         const uint32_t rem = wid & 63u;
         const uint64_t wcur = bits_[w_end];
         if (((wcur >> rem) & 1ULL) == 0ULL) return false;
-        const uint32_t sb = wid >> 8;
-        uint32_t r = super_[sb];
-        const uint32_t w_start = sb << 2;
-        for (uint32_t w = w_start; w < w_end; ++w) r += portable_popcnt64(bits_[w]);
-        r += portable_popcnt64(wcur & ((1ULL << rem) - 1ULL));
+        const uint32_t r = rank256_popcnt(bits_, super_, wid, wcur);
         if (r >= num_words_extra_) return false;
         out_start = entry_off_[r];
         out_end = entry_off_[r + 1u];

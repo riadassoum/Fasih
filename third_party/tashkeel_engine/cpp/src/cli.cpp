@@ -11,9 +11,9 @@
 int main(int argc, char** argv) {
     if (argc < 2) {
         std::cerr << "Usage:\n"
-                  << "  " << argv[0] << " <model.tash> [--text \"...\"]\n"
+                  << "  " << argv[0] << " <model.tash> [--text \"...\"] [--preserve-diac]\n"
                   << "  " << argv[0] << " <model.tash> --bench <file.txt> [--iters N] [--threads N]\n"
-                  << "  " << argv[0] << " <model.tash> --file <in.txt> [--out <out.txt>] [--threads N]\n"
+                  << "  " << argv[0] << " <model.tash> --file <in.txt> [--out <out.txt>] [--threads N] [--preserve-diac]\n"
                   << "  " << argv[0] << " <model.tash> --dump-v9 <gold.txt> <out_dump.bin>\n"
                   << "  " << argv[0] << " <model.tash> --dump-core2 <gold.txt> <out_prefix> [--threads N]\n";
         return 1;
@@ -61,6 +61,8 @@ int main(int argc, char** argv) {
             uint32_t wid = static_cast<uint32_t>(std::stoul(argv[++i]));
             int32_t wval = static_cast<int32_t>(std::stoi(argv[++i]));
             engine.set_weight(wid, wval);
+        } else if (a == "--preserve-diac") {
+            engine.set_preserve_input_diac(true);
         } else if (a == "--out" && i + 1 < argc) {
             out_arg = argv[++i];
         } else if (a == "--iters" && i + 1 < argc) {
@@ -70,6 +72,7 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (iters < 1) iters = 1;
     if (threads == 0) {
         threads = static_cast<int>(std::thread::hardware_concurrency());
         if (threads < 1) threads = 1;
@@ -237,6 +240,7 @@ int main(int argc, char** argv) {
             }
             auto b1 = std::chrono::steady_clock::now();
             double sec = std::chrono::duration<double>(b1 - b0).count();
+            if (sec <= 0.0) sec = 1e-9;
             double words_per_sec = (static_cast<double>(total_words) * iters) / sec;
             double mb_per_sec = (static_cast<double>(total_bytes) * iters) / (1024.0 * 1024.0 * sec);
             std::cout << "Model load: " << load_ms << " ms | Vocab: " << engine.vocab_size()
@@ -258,6 +262,7 @@ int main(int argc, char** argv) {
             }
             auto b1 = std::chrono::steady_clock::now();
             double sec = std::chrono::duration<double>(b1 - b0).count();
+            if (sec <= 0.0) sec = 1e-9;
             double words_per_sec = (static_cast<double>(total_words) * iters) / sec;
             double mb_per_sec = (static_cast<double>(total_bytes) * iters) / (1024.0 * 1024.0 * sec);
             std::cout << "Model load: " << load_ms << " ms | Vocab: " << engine.vocab_size()

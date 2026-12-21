@@ -12,17 +12,23 @@ inline uint32_t utf8_next(const char* s, size_t len, size_t& pos) {
     if (c < 0x80) {
         ++pos;
         return c;
-    } else if ((c & 0xE0) == 0xC0 && pos + 1 < len) {
+    } else if ((c & 0xE0) == 0xC0 && pos + 1 < len &&
+               (static_cast<uint8_t>(s[pos + 1]) & 0xC0u) == 0x80u) {
         uint32_t cp = ((c & 0x1F) << 6) | (static_cast<uint8_t>(s[pos + 1]) & 0x3F);
         pos += 2;
         return cp;
-    } else if ((c & 0xF0) == 0xE0 && pos + 2 < len) {
+    } else if ((c & 0xF0) == 0xE0 && pos + 2 < len &&
+               (static_cast<uint8_t>(s[pos + 1]) & 0xC0u) == 0x80u &&
+               (static_cast<uint8_t>(s[pos + 2]) & 0xC0u) == 0x80u) {
         uint32_t cp = ((c & 0x0F) << 12) |
                       ((static_cast<uint8_t>(s[pos + 1]) & 0x3F) << 6) |
                       (static_cast<uint8_t>(s[pos + 2]) & 0x3F);
         pos += 3;
         return cp;
-    } else if ((c & 0xF8) == 0xF0 && pos + 3 < len) {
+    } else if ((c & 0xF8) == 0xF0 && pos + 3 < len &&
+               (static_cast<uint8_t>(s[pos + 1]) & 0xC0u) == 0x80u &&
+               (static_cast<uint8_t>(s[pos + 2]) & 0xC0u) == 0x80u &&
+               (static_cast<uint8_t>(s[pos + 3]) & 0xC0u) == 0x80u) {
         uint32_t cp = ((c & 0x07) << 18) |
                       ((static_cast<uint8_t>(s[pos + 1]) & 0x3F) << 12) |
                       ((static_cast<uint8_t>(s[pos + 2]) & 0x3F) << 6) |
@@ -60,6 +66,42 @@ inline void utf8_append(std::string& out, uint32_t cp) {
             static_cast<char>(0x80 | (cp & 0x3F))
         };
         out.append(buf, 4);
+    }
+}
+
+inline void utf16_to_utf8_into(const uint16_t* u16, size_t code_units, std::string& out) {
+    out.clear();
+    if (!u16 || code_units == 0) return;
+    out.reserve(code_units * 2);
+    for (size_t i = 0; i < code_units; ++i) {
+        uint32_t cp = u16[i];
+        if (cp >= 0xD800u && cp <= 0xDBFFu && i + 1 < code_units) {
+            uint32_t lo = u16[i + 1];
+            if (lo >= 0xDC00u && lo <= 0xDFFFu) {
+                cp = 0x10000u + (((cp - 0xD800u) << 10) | (lo - 0xDC00u));
+                ++i;
+            }
+        }
+        utf8_append(out, cp);
+    }
+}
+
+inline void utf8_to_utf16_into(const std::string& utf8, std::vector<uint16_t>& out) {
+    out.clear();
+    out.reserve(utf8.size());
+    size_t pos = 0;
+    const size_t n = utf8.size();
+    while (pos < n) {
+        uint32_t cp = utf8_next(utf8.data(), n, pos);
+        if (cp <= 0xFFFFu) {
+            out.push_back(static_cast<uint16_t>(cp));
+        } else if (cp <= 0x10FFFFu) {
+            uint32_t v = cp - 0x10000u;
+            out.push_back(static_cast<uint16_t>(0xD800u + (v >> 10)));
+            out.push_back(static_cast<uint16_t>(0xDC00u + (v & 0x3FFu)));
+        } else {
+            out.push_back(0xFFFDu);
+        }
     }
 }
 

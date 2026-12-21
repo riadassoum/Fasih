@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.zip.CRC32;
 
 /**
  * BARQ Android Engine Wrapper — High-Speed Arabic Diacritization (Neural I'rab + Statistical Core).
@@ -65,19 +66,54 @@ public final class barq implements Closeable, AutoCloseable {
     public static final int V7W_P2_IRAB1_SCALE = 110;
     public static final int V7W_P2_SYN_SCALE = 111;
 
-    // V8 LightningBiIrab weights (format.hpp V8WeightId, offset +200)
-    public static final int V8W_NEURAL_END = 200;
-    public static final int V8W_NEURAL_CRF = 201;
-    public static final int V8W_NEURAL_FAM = 202;
-    public static final int V8W_NEURAL_TAN = 203;
-    public static final int V8W_NEURAL_PRON = 204;
-    public static final int V8W_EXP_REFUND = 205;
-    public static final int V8W_LEX_END_DAMP = 206;
-    public static final int V8W_SYN_KEEP = 207;
+    // Core2 ranker weights (format.hpp V8WeightId, offset +200)
+    public static final int V8W_CORE2 = 200;
+    public static final int V8W_CORE2_MARGIN = 201;
+    public static final int V8W_EXTRA_CORE_PEN = 202;
+
+    // Neural I'rab weights (format.hpp V9WeightId, offset +300)
+    public static final int V9W_NEURAL_END = 300;
+    public static final int V9W_NEURAL_CRF = 301;
+    public static final int V9W_NEURAL_FAM = 302;
+    public static final int V9W_NEURAL_TAN = 303;
+    public static final int V9W_NEURAL_PRON = 304;
+    public static final int V9W_EXP_REFUND = 305;
+    public static final int V9W_LEX_END_DAMP = 306;
+    public static final int V9W_SYN_KEEP = 307;
+
+    /** @deprecated Use {@link #V9W_NEURAL_END} (offset +300). Kept pointing to 300..307 for ABI safety. */
+    @Deprecated public static final int V8W_NEURAL_END = V9W_NEURAL_END;
+    /** @deprecated Use {@link #V9W_NEURAL_CRF}. */
+    @Deprecated public static final int V8W_NEURAL_CRF = V9W_NEURAL_CRF;
+    /** @deprecated Use {@link #V9W_NEURAL_FAM}. */
+    @Deprecated public static final int V8W_NEURAL_FAM = V9W_NEURAL_FAM;
+    /** @deprecated Use {@link #V9W_NEURAL_TAN}. */
+    @Deprecated public static final int V8W_NEURAL_TAN = V9W_NEURAL_TAN;
+    /** @deprecated Use {@link #V9W_NEURAL_PRON}. */
+    @Deprecated public static final int V8W_NEURAL_PRON = V9W_NEURAL_PRON;
+    /** @deprecated Use {@link #V9W_EXP_REFUND}. */
+    @Deprecated public static final int V8W_EXP_REFUND = V9W_EXP_REFUND;
+    /** @deprecated Use {@link #V9W_LEX_END_DAMP}. */
+    @Deprecated public static final int V8W_LEX_END_DAMP = V9W_LEX_END_DAMP;
+    /** @deprecated Use {@link #V9W_SYN_KEEP}. */
+    @Deprecated public static final int V8W_SYN_KEEP = V9W_SYN_KEEP;
+
+    // Per-call option flags (tashkeel.h BARQ_OPT_*)
+    public static final int OPT_RESTORE_SPELLING = 1 << 0;
+    public static final int OPT_PRESERVE_INPUT_DIAC = 1 << 1;
+
+    // Orthography style flags (tashkeel.h BARQ_STYLE_*)
+    public static final int STYLE_DEFAULT = 0;
+    public static final int STYLE_LUNAR_SUKUN_FORCE = 1 << 0;
+    public static final int STYLE_LUNAR_SUKUN_STRIP = 1 << 1;
+    public static final int STYLE_HAMZA_I_KASRA = 1 << 2;
+    public static final int STYLE_ILTIQA_MSA = 1 << 3;
+    public static final int STYLE_ILTIQA_KEEP_SUKUN = 1 << 4;
 
     private static final String DEFAULT_ASSET_NAME = "barq.tash";
     private static final String MODEL_CACHE_DIR = "barq_models";
     private static final int IO_BUFFER_BYTES = 65536;
+    private static final Object ASSET_EXTRACT_LOCK = new Object();
 
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private volatile long handle;
@@ -162,45 +198,47 @@ public final class barq implements Closeable, AutoCloseable {
 
         String safeName = new File(assetName).getName();
         File outFile = new File(cacheDir, safeName);
-        File sizeMarker = new File(cacheDir, safeName + ".size");
+        File sizeMarker = new File(cacheDir, safeName + ".meta");
         AssetManager assets = context.getAssets();
 
-        long expectedSize = probeAssetLength(assets, assetName);
-        if (isCacheValid(outFile, sizeMarker, expectedSize)) {
-            return new barq(outFile);
-        }
-
-        File tmpFile = new File(cacheDir, safeName + ".tmp");
-        long written = 0L;
-        byte[] buffer = new byte[IO_BUFFER_BYTES];
-        try (InputStream in = assets.open(assetName);
-             FileOutputStream out = new FileOutputStream(tmpFile, false)) {
-            int n;
-            while ((n = in.read(buffer)) != -1) {
-                if (n > 0) {
-                    out.write(buffer, 0, n);
-                    written += n;
+        synchronized (ASSET_EXTRACT_LOCK) {
+            long expectedSize = probeAssetLength(assets, assetName);
+            long assetHeadCrc = probeAssetHeadCrc32(assets, assetName);
+            String expectedSig = expectedSize + ":" + assetHeadCrc;
+            if (!isCacheValid(outFile, sizeMarker, expectedSize, expectedSig)) {
+                File tmpFile = new File(cacheDir, safeName + ".tmp");
+                long written = 0L;
+                byte[] buffer = new byte[IO_BUFFER_BYTES];
+                try (InputStream in = assets.open(assetName);
+                     FileOutputStream out = new FileOutputStream(tmpFile, false)) {
+                    int n;
+                    while ((n = in.read(buffer)) != -1) {
+                        if (n > 0) {
+                            out.write(buffer, 0, n);
+                            written += n;
+                        }
+                    }
+                    out.getFD().sync();
+                } catch (IOException e) {
+                    // Best-effort cleanup of incomplete temp file
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    throw e;
                 }
-            }
-            out.getFD().sync();
-        } catch (IOException e) {
-            // Best-effort cleanup of incomplete temp file
-            //noinspection ResultOfMethodCallIgnored
-            tmpFile.delete();
-            throw e;
-        }
 
-        if (outFile.exists() && !outFile.delete()) {
-            //noinspection ResultOfMethodCallIgnored
-            tmpFile.delete();
-            throw new IOException("Unable to replace cached model file: " + outFile);
+                if (outFile.exists() && !outFile.delete()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    throw new IOException("Unable to replace cached model file: " + outFile);
+                }
+                if (!tmpFile.renameTo(outFile)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                    throw new IOException("Unable to move temporary model file into place: " + outFile);
+                }
+                writeCacheMarker(sizeMarker, written, assetHeadCrc);
+            }
         }
-        if (!tmpFile.renameTo(outFile)) {
-            //noinspection ResultOfMethodCallIgnored
-            tmpFile.delete();
-            throw new IOException("Unable to move temporary model file into place: " + outFile);
-        }
-        writeSizeMarker(sizeMarker, written);
         return new barq(outFile);
     }
 
@@ -208,35 +246,60 @@ public final class barq implements Closeable, AutoCloseable {
         try (AssetFileDescriptor afd = assets.openFd(assetName)) {
             return afd.getLength();
         } catch (IOException ignored) {
-            // Asset is compressed inside APK; fall back to size marker verification.
+            // Asset is compressed inside APK; fall back to header fingerprint + size verification.
             return -1L;
         }
     }
 
-    private static boolean isCacheValid(File modelFile, File sizeMarker, long expectedSize) {
+    private static long probeAssetHeadCrc32(AssetManager assets, String assetName) {
+        try (InputStream in = assets.open(assetName)) {
+            byte[] buf = new byte[IO_BUFFER_BYTES];
+            int total = 0;
+            CRC32 crc = new CRC32();
+            while (total < buf.length) {
+                int n = in.read(buf, total, buf.length - total);
+                if (n <= 0) break;
+                crc.update(buf, total, n);
+                total += n;
+            }
+            return crc.getValue();
+        } catch (IOException ignored) {
+            return -1L;
+        }
+    }
+
+    private static boolean isCacheValid(File modelFile, File markerFile, long expectedSize, String expectedSig) {
         if (!modelFile.isFile() || modelFile.length() <= 0L) {
             return false;
         }
-        if (expectedSize > 0L) {
-            return modelFile.length() == expectedSize;
-        }
-        if (!sizeMarker.isFile()) {
+        if (expectedSize > 0L && modelFile.length() != expectedSize) {
             return false;
         }
-        try (InputStream in = new java.io.FileInputStream(sizeMarker)) {
-            byte[] buf = new byte[64];
+        if (!markerFile.isFile()) {
+            return false;
+        }
+        try (InputStream in = new java.io.FileInputStream(markerFile)) {
+            byte[] buf = new byte[128];
             int n = in.read(buf);
             if (n <= 0) return false;
-            long recorded = Long.parseLong(new String(buf, 0, n, StandardCharsets.UTF_8).trim());
-            return recorded > 0L && modelFile.length() == recorded;
+            String recorded = new String(buf, 0, n, StandardCharsets.UTF_8).trim();
+            String[] parts = recorded.split(":");
+            if (parts.length == 2) {
+                long recSize = Long.parseLong(parts[0]);
+                long recCrc = Long.parseLong(parts[1]);
+                long expCrc = Long.parseLong(expectedSig.split(":")[1]);
+                return recSize > 0L && modelFile.length() == recSize && expCrc >= 0L && recCrc == expCrc;
+            }
+            return false;
         } catch (IOException | NumberFormatException ignored) {
             return false;
         }
     }
 
-    private static void writeSizeMarker(File markerFile, long size) {
+    private static void writeCacheMarker(File markerFile, long size, long headCrc) {
         try (FileOutputStream out = new FileOutputStream(markerFile, false)) {
-            out.write(Long.toString(size).getBytes(StandardCharsets.UTF_8));
+            String sig = size + ":" + headCrc;
+            out.write(sig.getBytes(StandardCharsets.UTF_8));
             out.getFD().sync();
         } catch (IOException ignored) {
             // Non-fatal: asset extraction itself succeeded.
@@ -279,13 +342,43 @@ public final class barq implements Closeable, AutoCloseable {
     }
 
     /**
-     * Diacritizes an array of strings in a single JNI boundary crossing for lower overhead.
+     * Thread-safe per-call diacritization using explicit option and orthography style bitmasks.
+     * Does not mutate shared engine state.
+     *
+     * @param text       input Arabic string
+     * @param optFlags   bitmask of {@link #OPT_RESTORE_SPELLING} and {@link #OPT_PRESERVE_INPUT_DIAC}
+     * @param styleFlags bitmask of {@code STYLE_*} flags
+     * @return diacritized text
+     */
+    public String diacritize(String text, int optFlags, int styleFlags) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        lock.readLock().lock();
+        try {
+            long ptr = ensureOpen();
+            return nativeDiacritizeEx(ptr, text, optFlags, styleFlags);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /**
+     * Diacritizes an array of strings in a single parallel native batch call.
      *
      * @param texts array of input strings (null array returns null; null elements stay null)
      * @return array of diacritized strings matching input indices
      * @throws IllegalStateException if {@link #close()} has been called
      */
     public String[] diacritizeBatch(String[] texts) {
+        return diacritizeBatch(texts, 0);
+    }
+
+    /**
+     * Diacritizes an array of strings in a parallel native batch call using {@code threads} workers
+     * ({@code 0} picks hardware concurrency).
+     */
+    public String[] diacritizeBatch(String[] texts, int threads) {
         if (texts == null) {
             return null;
         }
@@ -295,7 +388,7 @@ public final class barq implements Closeable, AutoCloseable {
         lock.readLock().lock();
         try {
             long ptr = ensureOpen();
-            return nativeDiacritizeBatch(ptr, texts);
+            return nativeDiacritizeBatchThreaded(ptr, texts, threads);
         } finally {
             lock.readLock().unlock();
         }
@@ -316,6 +409,9 @@ public final class barq implements Closeable, AutoCloseable {
         }
         String[] inArr = lines.toArray(new String[0]);
         String[] outArr = diacritizeBatch(inArr);
+        if (outArr == null) {
+            return null;
+        }
         List<String> res = new ArrayList<>(outArr.length);
         Collections.addAll(res, outArr);
         return res;
@@ -406,6 +502,42 @@ public final class barq implements Closeable, AutoCloseable {
     }
 
     /**
+     * Enables or disables preserving valid user-supplied input diacritics as hints during decoding.
+     */
+    public void setPreserveInputDiac(boolean enabled) {
+        lock.writeLock().lock();
+        try {
+            nativeSetPreserveInputDiac(ensureOpen(), enabled);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Configures default orthography style policy flags ({@code STYLE_*} bitmask).
+     */
+    public void setStyleFlags(int styleFlags) {
+        lock.writeLock().lock();
+        try {
+            nativeSetStyleFlags(ensureOpen(), styleFlags);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Returns the current default orthography style policy bitmask ({@code STYLE_*}).
+     */
+    public int getStyleFlags() {
+        lock.readLock().lock();
+        try {
+            return nativeGetStyleFlags(ensureOpen());
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /**
      * Releases native memory associated with this engine instance. Safe to call multiple times.
      */
     @Override
@@ -435,10 +567,15 @@ public final class barq implements Closeable, AutoCloseable {
     private static native long nativeCreate(String modelPath);
     private static native void nativeDestroy(long handle);
     private static native String nativeDiacritize(long handle, String text);
+    private static native String nativeDiacritizeEx(long handle, String text, int optFlags, int styleFlags);
     private static native String[] nativeDiacritizeBatch(long handle, String[] texts);
+    private static native String[] nativeDiacritizeBatchThreaded(long handle, String[] texts, int numThreads);
     private static native int nativeVocabSize(long handle);
     private static native boolean nativeHasNeuralIrab(long handle);
     private static native int nativeGetWeight(long handle, int id);
     private static native boolean nativeSetWeight(long handle, int id, int value);
     private static native void nativeSetRestoreSpelling(long handle, boolean enabled);
+    private static native void nativeSetPreserveInputDiac(long handle, boolean enabled);
+    private static native void nativeSetStyleFlags(long handle, int styleFlags);
+    private static native int nativeGetStyleFlags(long handle);
 }

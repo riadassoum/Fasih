@@ -136,7 +136,7 @@ struct BitReader {
             pos += static_cast<size_t>((63 - cnt) >> 3);
             cnt |= 56;
         } else {
-            while (cnt <= 56 && pos < len) {
+            while (cnt < 56 && pos < len) {
                 buf |= static_cast<uint64_t>(src[pos++]) << cnt;
                 cnt += 8;
             }

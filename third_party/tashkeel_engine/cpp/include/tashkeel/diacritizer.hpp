@@ -7,10 +7,12 @@
 #include "neural_irab.hpp"
 #include "tree_eval.hpp"
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -152,9 +154,29 @@ public:
     void unload();
     bool is_loaded() const { return mapped_ptr_ != nullptr || owned_buf_ != nullptr; }
 
+    struct RunOptions {
+        bool restore_spelling = true;
+        bool preserve_input_diac = false;
+        uint32_t style_flags = 0;
+    };
+
+    RunOptions default_run_options() const {
+        RunOptions opts;
+        opts.restore_spelling = restore_spelling_.load(std::memory_order_relaxed);
+        opts.preserve_input_diac = preserve_input_diac_.load(std::memory_order_relaxed);
+        opts.style_flags = style_flags_.load(std::memory_order_relaxed);
+        return opts;
+    }
+
     std::string diacritize(const char* utf8_text, size_t len) const;
     std::string diacritize(const std::string& text) const { return diacritize(text.data(), text.size()); }
+    std::string diacritize(const char* utf8_text, size_t len, const RunOptions& opts) const;
+    std::string diacritize(const std::string& text, const RunOptions& opts) const {
+        return diacritize(text.data(), text.size(), opts);
+    }
     void diacritize_lines(const std::string* in_lines, std::string* out_lines, size_t count, int num_threads = 0) const;
+    void diacritize_lines(const std::string* in_lines, std::string* out_lines, size_t count, int num_threads,
+                          const RunOptions& opts) const;
 
     uint32_t vocab_size() const { return vocab_count_; }
     uint32_t fst_nodes_count() const { return fst_nodes_count_; }
@@ -180,28 +202,39 @@ public:
         if (id < NUM_WEIGHTS) {
             weights_[id] = v;
             if (id == W_TRANS) rebuild_trans_scaled();
-            ++cache_epoch_;
+            bump_cache_epoch();
             return true;
         }
         if (id >= 100 && id < 100 + NUM_V7_WEIGHTS) {
             v7_weights_[id - 100] = v;
             if (id == 100 + V7W_TRANS3) rebuild_trans3_scaled();
-            ++cache_epoch_;
+            bump_cache_epoch();
             return true;
         }
         if (id >= 200 && id < 200 + NUM_V8_WEIGHTS) {
             v8_weights_[id - 200] = v;
-            ++cache_epoch_;
+            bump_cache_epoch();
             return true;
         }
         if (id >= 300 && id < 300 + NUM_V9_WEIGHTS) {
             v9_weights_[id - 300] = v;
-            ++cache_epoch_;
+            bump_cache_epoch();
             return true;
         }
         return false;
     }
-    void set_restore_spelling(bool v) { restore_spelling_ = v; ++cache_epoch_; }
+    void set_restore_spelling(bool v) {
+        restore_spelling_.store(v, std::memory_order_relaxed);
+        bump_cache_epoch();
+    }
+    bool restore_spelling() const { return restore_spelling_.load(std::memory_order_relaxed); }
+    void set_preserve_input_diac(bool v) {
+        preserve_input_diac_.store(v, std::memory_order_relaxed);
+        bump_cache_epoch();
+    }
+    bool preserve_input_diac() const { return preserve_input_diac_.load(std::memory_order_relaxed); }
+    void set_style_flags(uint32_t flags) { style_flags_.store(flags, std::memory_order_relaxed); }
+    uint32_t style_flags() const { return style_flags_.load(std::memory_order_relaxed); }
 
     struct V9DumpToken {
         NeuralIrabTokInput inp;
@@ -307,18 +340,21 @@ private:
         SurfaceInfo si;
         uint32_t cand_begin = 0;
         uint32_t cand_count = 0;
+        uint8_t has_user_diac = 0;
         bool skip = false;
     };
 
     struct Ctx {
         std::vector<uint8_t> syms;
         std::vector<uint32_t> cps;
+        std::vector<uint8_t> user_diac;
         std::vector<Token> toks;
         std::vector<Cand> cands;
     };
 
     uint32_t lookup_relaxed(const uint8_t* syms, size_t n, int& repl_pos, uint8_t& repl_sym) const;
     std::string diacritize_internal(const char* utf8_text, size_t len,
+                                    const RunOptions& opts,
                                     std::vector<Irab2DumpSample>* dump_out,
                                     const std::vector<std::array<uint8_t, MAX_WORD_LEN>>* gold_diacs,
                                     std::vector<Core2DumpSample>* core2_dump_out = nullptr,
@@ -327,14 +363,23 @@ private:
     bool has_stem_in_fst(const uint8_t* s, size_t stem_len) const;
     void emit_stem(Ctx& ctx, Token& tok, uint32_t stem_id, size_t pre_len, const uint8_t* pre_diac,
                    bool has_al, size_t suf_idx, int32_t penalty, uint8_t extra_flags,
-                   int repl_pos, uint8_t repl_sym) const;
-    bool analyze_morph(Ctx& ctx, Token& tok) const;
+                   int repl_pos, uint8_t repl_sym, bool restore_spelling) const;
+    bool analyze_morph(Ctx& ctx, Token& tok, bool restore_spelling) const;
     void build_oov(Ctx& ctx, Token& tok) const;
     void expand_cases(Ctx& ctx, Token& tok) const;
-    void build_candidates(Ctx& ctx, Token& tok) const;
+    void build_candidates(Ctx& ctx, Token& tok, bool restore_spelling) const;
     void finalize_cand(Cand& c, const uint8_t* syms, size_t n, const SurfaceInfo& si, uint8_t has_noun_lex, bool forbid_suffix = false) const;
 
     void apply_unary_rules(Ctx& ctx, size_t idx) const;
+    bool enforce_case_fam_impl(const Ctx& ctx, std::vector<uint32_t>& chosen, std::vector<int32_t>& override_idx,
+                               std::vector<Cand>& override_cands, size_t i, uint8_t target_fam, int8_t tan_mode,
+                               int32_t max_emis_gap, bool force_synth) const;
+    void apply_pass2_grammar(const Ctx& ctx, const std::vector<ValencyInfo>& tok_val,
+                             std::vector<uint32_t>& chosen, std::vector<int32_t>& override_idx,
+                             std::vector<Cand>& override_cands) const;
+    void apply_post_rules(const Ctx& ctx, const std::vector<ValencyInfo>& tok_val,
+                          std::vector<uint32_t>& chosen, std::vector<int32_t>& override_idx,
+                          std::vector<Cand>& override_cands) const;
     int32_t unary_rules(const Ctx& ctx, size_t idx, const Cand& c) const;
     int32_t binary_rules(const Ctx& ctx, const Token* p3, const Token* p2, const Token& pt, const Cand& pc,
                          const Token& ct, const Cand& cc, const Token* nx) const;
@@ -414,23 +459,27 @@ private:
     }
 
     inline uint8_t meta_word_len(uint32_t wid) const {
+        if (word_meta_3b_) return static_cast<uint8_t>(word_meta_3b_[wid].len_cc & 0x1Fu);
         if (word_meta_v8_) return word_meta_v8_[wid].word_len;
         return (is_v3_ || is_v5_) ? word_meta_v3_[wid].word_len : word_meta_[wid].word_len;
     }
     inline uint8_t meta_role_flags(uint32_t wid) const {
+        if (word_meta_3b_) return word_meta_3b_[wid].role_flags;
         if (word_meta_v8_) return word_meta_v8_[wid].role_flags;
         return (is_v3_ || is_v5_) ? word_meta_v3_[wid].role_flags : word_meta_[wid].role_flags;
     }
     inline uint32_t meta_cand_start(uint32_t wid) const {
+        if (word_meta_3b_) return word_meta_3b_base_[wid >> 5] + word_meta_3b_[wid].local_off;
         if (word_meta_v8_) return read_u24(word_meta_v8_[wid].cand_start);
         return (is_v3_ || is_v5_) ? read_u24(word_meta_v3_[wid].cand_start) : word_meta_[wid].cand_start;
     }
     inline uint16_t meta_cand_count(uint32_t wid) const {
+        if (word_meta_3b_) return static_cast<uint16_t>((word_meta_3b_[wid].len_cc >> 5) + 1u);
         if (word_meta_v8_) return word_meta_v8_[wid].cand_count;
         return (is_v3_ || is_v5_) ? word_meta_v3_[wid].cand_count : word_meta_[wid].cand_count;
     }
     inline uint16_t meta_bg_mask(uint32_t wid) const {
-        if (word_meta_v8_) return 0;
+        if (word_meta_3b_ || word_meta_v8_) return 0;
         return (is_v3_ || is_v5_) ? word_meta_v3_[wid].bg_end_mask : 0x7FFF;
     }
     inline WordCandidate read_cand(uint32_t idx) const {
@@ -474,7 +523,14 @@ private:
     bool is_v9_ = false;
     bool has_v5_24roles_ = false;
     uint32_t v9_flags_ = 0;
-    uint64_t cache_epoch_ = 1;
+    static inline uint64_t next_global_cache_epoch() {
+        static std::atomic<uint64_t> g_epoch{1};
+        return g_epoch.fetch_add(1, std::memory_order_relaxed);
+    }
+    void bump_cache_epoch() {
+        cache_epoch_.store(next_global_cache_epoch(), std::memory_order_relaxed);
+    }
+    std::atomic<uint64_t> cache_epoch_{next_global_cache_epoch()};
     uint32_t vocab_count_ = 0;
     uint32_t base_vocab_count_ = 0;
     uint32_t fst_nodes_count_ = 0;
@@ -483,6 +539,8 @@ private:
     const WordMeta* word_meta_ = nullptr;
     const WordMetaV3* word_meta_v3_ = nullptr;
     const WordMetaV8* word_meta_v8_ = nullptr;
+    const uint32_t* word_meta_3b_base_ = nullptr;
+    const WordMetaV9Compact* word_meta_3b_ = nullptr;
     const WordCandidate* candidates_ = nullptr;
     const WordCandidateV3* candidates_v3_ = nullptr;
     const WordCandidateV5* candidates_v5_ = nullptr;
@@ -514,7 +572,12 @@ private:
     int32_t v8_weights_[NUM_V8_WEIGHTS];
     int32_t v9_weights_[NUM_V9_WEIGHTS];
     NeuralIrabModel neural_irab_;
-    bool restore_spelling_ = true;
+    std::atomic<bool> restore_spelling_{true};
+    std::atomic<bool> preserve_input_diac_{false};
+    std::atomic<uint32_t> style_flags_{0};
+    struct WorkerPool;
+    mutable std::mutex pool_mu_;
+    mutable std::unique_ptr<WorkerPool> pool_;
 };
 
 }

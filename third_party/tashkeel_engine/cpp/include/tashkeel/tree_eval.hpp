@@ -4,9 +4,11 @@
 #include "format.hpp"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #if defined(__x86_64__) || defined(_M_X64)
@@ -79,11 +81,17 @@ public:
         int16_t slot[128];
     };
 
-    bool init(const uint8_t* data, uint32_t byte_size, uint8_t mode = 0) {
-        // mode: 0=v2 FlatTreeNode, 1=v3 FlatTreeNodeV3, 2=v5 packed uint32_t
+    void clear() {
         valid_ = false;
         fast_kind_ = 0;
+        fast_built_.store(0, std::memory_order_relaxed);
         used_feats_ = 128;
+        mode_ = 0;
+        header_ = nullptr;
+        tree_roots_ = nullptr;
+        nodes_v2_ = nullptr;
+        nodes_v3_ = nullptr;
+        nodes_v5_ = nullptr;
         bfs6_trees_.clear();
         bfs7_one_trees_.clear();
         bfs8_trees_.clear();
@@ -93,23 +101,28 @@ public:
         fast_nodes_.clear();
         tree_span_.clear();
         for (auto& v : class_tree_off_) v = 0;
+    }
+
+    bool init(const uint8_t* data, uint32_t byte_size, uint8_t mode = 0, bool lazy_fast = false) {
+        // mode: 0=v2 FlatTreeNode, 1=v3 FlatTreeNodeV3, 2=v5 packed uint32_t
+        clear();
         mode_ = mode;
         if (!data || byte_size < sizeof(TreeEnsembleHeader)) return false;
         header_ = reinterpret_cast<const TreeEnsembleHeader*>(data);
-        size_t node_sz = (mode == 2) ? sizeof(uint32_t)
-                       : ((mode == 1) ? sizeof(FlatTreeNodeV3) : sizeof(FlatTreeNode));
-        size_t expected = sizeof(TreeEnsembleHeader) +
-                          static_cast<size_t>(header_->num_trees) * sizeof(uint32_t) +
-                          static_cast<size_t>(header_->num_nodes) * node_sz;
-        if (byte_size < expected || header_->num_classes == 0 || header_->num_classes > NUM_DIACRITICS) return false;
+        uint64_t node_sz = (mode == 2) ? sizeof(uint32_t)
+                         : ((mode == 1) ? sizeof(FlatTreeNodeV3) : sizeof(FlatTreeNode));
+        uint64_t expected = static_cast<uint64_t>(sizeof(TreeEnsembleHeader)) +
+                            static_cast<uint64_t>(header_->num_trees) * sizeof(uint32_t) +
+                            static_cast<uint64_t>(header_->num_nodes) * node_sz;
+        if (static_cast<uint64_t>(byte_size) < expected || header_->num_classes == 0 || header_->num_classes > NUM_DIACRITICS) return false;
         tree_roots_ = reinterpret_cast<const uint32_t*>(data + sizeof(TreeEnsembleHeader));
         const uint8_t* np = data + sizeof(TreeEnsembleHeader) + static_cast<size_t>(header_->num_trees) * sizeof(uint32_t);
-        nodes_v2_ = nullptr;
-        nodes_v3_ = nullptr;
-        nodes_v5_ = nullptr;
         if (mode == 2) {
             nodes_v5_ = reinterpret_cast<const uint32_t*>(np);
-            build_fast_v5();
+            if (!lazy_fast) {
+                build_fast_v5();
+                fast_built_.store(1, std::memory_order_release);
+            }
         } else if (mode == 1) {
             nodes_v3_ = reinterpret_cast<const FlatTreeNodeV3*>(np);
         } else {
@@ -119,11 +132,24 @@ public:
         return true;
     }
 
+    inline void ensure_fast_v5() const {
+        if (!valid_ || mode_ != 2 || fast_built_.load(std::memory_order_acquire) != 0) return;
+        std::lock_guard<std::mutex> lk(fast_mu_);
+        if (fast_built_.load(std::memory_order_relaxed) == 0) {
+            const_cast<FlatTreeEnsemble*>(this)->build_fast_v5();
+            fast_built_.store(1, std::memory_order_release);
+        }
+    }
+
     bool valid() const { return valid_; }
-    bool has_fast_v5() const { return fast_kind_ != 0; }
+    bool has_fast_v5() const {
+        if (!valid_ || mode_ != 2) return false;
+        ensure_fast_v5();
+        return fast_kind_ != 0;
+    }
     uint32_t num_classes() const { return valid_ ? header_->num_classes : 0; }
     int32_t base_score_q() const { return valid_ ? header_->base_score_q : 0; }
-    uint32_t used_feats() const { return used_feats_; }
+    uint32_t used_feats() const { ensure_fast_v5(); return used_feats_; }
 
     static inline void pack_features_i8_128(const int32_t* __restrict features, size_t num_features, int8_t f8[128]) {
         const size_t n = num_features < 128 ? num_features : 128;
@@ -144,6 +170,7 @@ public:
     }
 
     inline void predict_scores_masked_i8(const int8_t* __restrict f8, uint32_t class_mask, int32_t* __restrict out_scores) const {
+        ensure_fast_v5();
         if (!valid_ || fast_kind_ == 0) return;
         const uint32_t nc = header_->num_classes;
         const int32_t bsq = header_->base_score_q;
@@ -183,6 +210,7 @@ public:
     }
 
     inline void predict_scores_i8(const int8_t* __restrict f8, int32_t* __restrict out_scores) const {
+        ensure_fast_v5();
         if (!valid_ || fast_kind_ == 0) return;
         const uint32_t nc = header_->num_classes;
         predict_scores_masked_i8(f8, (1u << nc) - 1u, out_scores);
@@ -191,6 +219,7 @@ public:
     // L1-cache-tiled & AVX2/SSE2/NEON sentence-batch binary evaluation (out_logits[v] = sc[1] - sc[0]) for Core2.
     template <size_t F8_STRIDE>
     inline bool predict_batch_binary_i8(const std::array<int8_t, F8_STRIDE>* f8_batch, size_t n_vecs, int32_t* __restrict out_logits) const {
+        ensure_fast_v5();
         if (!valid_ || fast_kind_ == 0 || header_->num_classes < 2 || n_vecs == 0) return false;
         for (size_t v = 0; v < n_vecs; ++v) out_logits[v] = 0;
         const uint32_t tb1 = class_tree_off_[1];
@@ -211,6 +240,7 @@ public:
                                                std::vector<uint32_t>& active_vecs,
                                                std::vector<uint32_t>& active_slices,
                                                int32_t* __restrict out_logits) const {
+        ensure_fast_v5();
         if (!valid_ || fast_kind_ == 0 || header_->num_classes < 2 || n_vecs == 0) return false;
         if (w_c2 <= 0 || n_slices == 0 || tree_span_.size() != header_->num_trees) {
             return predict_batch_binary_i8(f8_batch, n_vecs, out_logits);
@@ -229,57 +259,58 @@ public:
         const int64_t prune_rhs = (static_cast<int64_t>(c2_mar) - 1LL) * 1000LL;
         const int64_t w64 = static_cast<int64_t>(w_c2);
 
-        auto run_range = [&](uint32_t tb, uint32_t te, bool sign_pos, bool has_more_ranges) {
-            for (uint32_t cs = tb; cs < te && !active_slices.empty(); ) {
-                const uint32_t step = (cs == tb && !any_pruned) ? 160u : 64u;
-                const uint32_t ce = (cs + step < te) ? (cs + step) : te;
-                const uint32_t* idx_ptr = any_pruned ? active_vecs.data() : nullptr;
-                const size_t cnt = any_pruned ? active_vecs.size() : n_vecs;
-                if (cnt == 0) break;
-                if (sign_pos) eval_batch_range_add<F8_STRIDE, +1>(f8_batch, idx_ptr, cnt, cs, ce, out_logits, 1, 0);
-                else          eval_batch_range_add<F8_STRIDE, -1>(f8_batch, idx_ptr, cnt, cs, ce, out_logits, 1, 0);
+        uint32_t p1 = tb1, p0 = tb0;
+        constexpr uint32_t STEP = 32u;
+        while ((p1 < te1 || p0 < te0) && !active_slices.empty()) {
+            const uint32_t* idx_ptr = any_pruned ? active_vecs.data() : nullptr;
+            const size_t cnt = any_pruned ? active_vecs.size() : n_vecs;
+            if (cnt == 0) break;
+            if (p1 < te1) {
+                const uint32_t e1 = (p1 + STEP < te1) ? (p1 + STEP) : te1;
+                eval_batch_range_add<F8_STRIDE, +1>(f8_batch, idx_ptr, cnt, p1, e1, out_logits, 1, 0);
+                for (uint32_t t = p1; t < e1; ++t) rem_span -= tree_span_[t];
+                p1 = e1;
+            }
+            if (p0 < te0) {
+                const uint32_t e0 = (p0 + STEP < te0) ? (p0 + STEP) : te0;
+                eval_batch_range_add<F8_STRIDE, -1>(f8_batch, idx_ptr, cnt, p0, e0, out_logits, 1, 0);
+                for (uint32_t t = p0; t < e0; ++t) rem_span -= tree_span_[t];
+                p0 = e0;
+            }
+            if (p1 >= te1 && p0 >= te0) break;
 
-                for (uint32_t t = cs; t < ce; ++t) rem_span -= tree_span_[t];
-                cs = ce;
-                const bool more_trees = (ce < te) || has_more_ranges;
-                if (!more_trees) continue;
-
-                size_t keep = 0;
-                for (size_t ai = 0; ai < active_slices.size(); ++ai) {
-                    const uint32_t si = active_slices[ai];
-                    const SliceT& sl = slices[si];
-                    const int32_t p1_v = out_logits[sl.vec_off + static_cast<uint32_t>(sl.p1_g)];
-                    int32_t best_other = INT32_MIN / 4;
-                    for (int g = 0; g < sl.n_grp; ++g) {
-                        if (g == sl.p1_g) continue;
-                        const int32_t v = out_logits[sl.vec_off + static_cast<uint32_t>(g)];
-                        if (v > best_other) best_other = v;
-                    }
-                    const int64_t max_final_diff = static_cast<int64_t>(best_other) - static_cast<int64_t>(p1_v) + rem_span;
-                    if (max_final_diff * w64 <= prune_rhs) {
-                        for (int g = 0; g < sl.n_grp; ++g) {
-                            if (g != sl.p1_g) out_logits[sl.vec_off + static_cast<uint32_t>(g)] = INT32_MIN / 4;
-                        }
-                    } else {
-                        active_slices[keep++] = si;
-                    }
+            size_t keep = 0;
+            for (size_t ai = 0; ai < active_slices.size(); ++ai) {
+                const uint32_t si = active_slices[ai];
+                const SliceT& sl = slices[si];
+                const int32_t p1_v = out_logits[sl.vec_off + static_cast<uint32_t>(sl.p1_g)];
+                int32_t best_other = INT32_MIN / 4;
+                for (int g = 0; g < sl.n_grp; ++g) {
+                    if (g == sl.p1_g) continue;
+                    const int32_t v = out_logits[sl.vec_off + static_cast<uint32_t>(g)];
+                    if (v > best_other) best_other = v;
                 }
-                if (keep < active_slices.size()) {
-                    active_slices.resize(keep);
-                    any_pruned = true;
-                    active_vecs.clear();
-                    for (uint32_t si : active_slices) {
-                        const SliceT& sl = slices[si];
-                        for (int g = 0; g < sl.n_grp; ++g) {
-                            active_vecs.push_back(sl.vec_off + static_cast<uint32_t>(g));
-                        }
+                const int64_t max_final_diff = static_cast<int64_t>(best_other) - static_cast<int64_t>(p1_v) + rem_span;
+                if (max_final_diff * w64 <= prune_rhs) {
+                    for (int g = 0; g < sl.n_grp; ++g) {
+                        if (g != sl.p1_g) out_logits[sl.vec_off + static_cast<uint32_t>(g)] = INT32_MIN / 4;
+                    }
+                } else {
+                    active_slices[keep++] = si;
+                }
+            }
+            if (keep < active_slices.size()) {
+                active_slices.resize(keep);
+                any_pruned = true;
+                active_vecs.clear();
+                for (uint32_t si : active_slices) {
+                    const SliceT& sl = slices[si];
+                    for (int g = 0; g < sl.n_grp; ++g) {
+                        active_vecs.push_back(sl.vec_off + static_cast<uint32_t>(g));
                     }
                 }
             }
-        };
-
-        if (tb1 < te1) run_range(tb1, te1, true, tb0 < te0);
-        if (tb0 < te0 && !active_slices.empty()) run_range(tb0, te0, false, false);
+        }
         return true;
     }
 
@@ -288,6 +319,7 @@ public:
     inline void eval_class_batch_i8(uint32_t c, const std::array<int8_t, F8_STRIDE>* f8_buf,
                                     const uint32_t* word_indices, size_t count,
                                     int32_t* __restrict out_scores_flat, size_t out_stride) const {
+        ensure_fast_v5();
         if (!valid_ || fast_kind_ == 0 || c >= header_->num_classes || count == 0) return;
         const int32_t bsq = header_->base_score_q;
         for (size_t j = 0; j < count; ++j) {
@@ -303,6 +335,7 @@ public:
     inline void predict_scores_masked(const int32_t* features, size_t num_features,
                                       uint32_t class_mask, int32_t* out_scores) const {
         if (!valid_) return;
+        ensure_fast_v5();
         if (fast_kind_ != 0) {
             alignas(64) int8_t f8[128];
             pack_features_i8_128(features, num_features, f8);
@@ -314,6 +347,7 @@ public:
 
     inline void predict_scores(const int32_t* features, size_t num_features, int32_t* out_scores) const {
         if (!valid_) return;
+        ensure_fast_v5();
         if (fast_kind_ != 0) {
             alignas(64) int8_t f8[128];
             pack_features_i8_128(features, num_features, f8);
@@ -1453,6 +1487,15 @@ private:
         }
         used_feats_ = std::min<uint32_t>(128u, max_feat_all + 1u);
 
+        if (nc == 2) {
+            for (uint32_t c = 0; c < nc; ++c) {
+                std::sort(per_c_trees[c].begin(), per_c_trees[c].end(),
+                          [&](uint32_t a, uint32_t b) {
+                              return orig_span[a] != orig_span[b] ? (orig_span[a] > orig_span[b]) : (a < b);
+                          });
+            }
+        }
+
         tree_span_.resize(nt);
         {
             uint32_t sp_i = 0;
@@ -1638,6 +1681,8 @@ private:
     std::vector<int32_t> tree_span_;
     uint32_t class_tree_off_[NUM_DIACRITICS + 1] = {};
     uint32_t used_feats_ = 128;
+    mutable std::mutex fast_mu_;
+    mutable std::atomic<uint8_t> fast_built_{0};
     uint8_t mode_ = 0;
     uint8_t fast_kind_ = 0; // 0=fallback, 1=Bfs6One, 2=Bfs7One, 3=Bfs8One, 4=Bfs9Sub4, 5=Bfs7Hybrid
     bool valid_ = false;

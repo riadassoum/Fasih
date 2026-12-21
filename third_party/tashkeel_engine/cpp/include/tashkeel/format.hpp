@@ -9,6 +9,8 @@ constexpr uint32_t TASH_MAGIC = 0x48534154;
 constexpr uint32_t TASH_COMP_MAGIC = 0x48535A54; // "TSZH" lossless compressed container
 constexpr uint16_t TASH_COMP_DEFLATE = 1;
 constexpr uint16_t TASH_COMP_DEFLATE_PF = 2; // raw DEFLATE + TPF2 lossless structural pre-filter
+constexpr uint16_t TASH_COMP_DEFLATE_PF_MT = 3; // multi-chunk parallel raw DEFLATE + TPF2
+constexpr uint16_t TASH_COMP_DEFLATE_PF_PAR = 4; // low-peak-RAM parallel chunk inflate+unfilter into final buffer
 constexpr uint32_t TASH_PF_MAGIC = 0x32465054u; // "TPF2"
 constexpr uint16_t TASH_VERSION_2 = 2;
 constexpr uint16_t TASH_VERSION_3 = 3;
@@ -25,6 +27,10 @@ constexpr uint32_t V7F_IRAB2_V3_8B = 1u << 1;
 constexpr uint32_t V7F_COMPACT_NGRAM = 1u << 2;
 constexpr uint32_t V7F_COMPACT_CORE_BG = 1u << 3;
 constexpr uint32_t V7F_COMPACT_VALENCY = 1u << 4;
+constexpr uint32_t V7F_COMPACT_CORE_BG_32 = 1u << 5;
+constexpr uint32_t V7F_VALENCY_DICT = 1u << 6;
+constexpr uint32_t V7F_COMPACT_CORE_BG_32B = 1u << 7;
+constexpr uint32_t V7F_COMPACT_CORE_BG_8B = 1u << 8;
 
 constexpr uint32_t V8F_CORE2_V5_4B = 1u << 0;
 constexpr uint32_t V8F_OOV_V8_38F = 1u << 1;
@@ -34,7 +40,9 @@ constexpr uint32_t V9F_LATTICE_V9   = 1u << 1;
 constexpr uint32_t V9F_CLEAN_POST   = 1u << 2;
 constexpr uint32_t V9F_DUAL_FST     = 1u << 3;
 constexpr uint32_t V9F_COMPACT_META = 1u << 4;
+constexpr uint32_t V9F_COMPACT_META_3B = 1u << 5;
 constexpr uint32_t NEURAL_IRAB_MAGIC = 0x4241524Eu; // "NRAB"
+constexpr uint16_t NRAB_FLAG_SPARSE_W2R = 1u;
 
 enum DiacriticId : uint8_t {
     DIAC_NONE = 0,
@@ -164,9 +172,14 @@ constexpr uint8_t CORE_DIR_CTR3 = 2;
 struct CompressedFileHeader {
     uint32_t magic;             // TASH_COMP_MAGIC
     uint16_t method;            // TASH_COMP_DEFLATE (1 = raw RFC-1951 DEFLATE)
-    uint16_t flags;             // 0
+    uint16_t flags;             // 0 (or chunk count for TASH_COMP_DEFLATE_PF_MT)
     uint32_t uncompressed_size; // exact byte size of inner .tash image
     uint32_t crc32;             // IEEE CRC-32 of uncompressed .tash image
+};
+
+struct CompressedChunkEntry {
+    uint32_t comp_size;
+    uint32_t uncomp_size;
 };
 
 struct CompactBucketHeader {
@@ -187,11 +200,53 @@ struct CompactCoreBgEntry {
     int16_t alt_bonus;
 };
 
+struct CompactCoreBgEntry32 {
+    uint32_t key32;             // low 32 bits of key_hash (bucket = top 16 bits => 48-bit total key)
+    uint16_t best_core_h;
+    uint16_t alt_core_h;
+    int16_t best_bonus;
+    int16_t alt_bonus;
+};
+
+struct CompactCoreBg8Header {
+    uint32_t num_buckets;       // power of 2 (65536 = top 16 bits of key_hash)
+    uint32_t num_entries;
+    uint32_t num_alt;
+    uint32_t reserved;
+};
+
+struct CompactCoreBgMain8 {
+    uint32_t key32;
+    uint16_t best_core_h;
+    uint16_t best_bonus;        // exact lossless non-negative bonus [0..65535]
+};
+
+struct CompactCoreBgAlt4 {
+    uint16_t alt_core_h;
+    int16_t alt_bonus;          // exact lossless signed alt bonus
+};
+
 struct CompactValencyHeader {
     uint32_t num_words;
     uint32_t num_nonzero;
     uint32_t bitmap_words;
     uint32_t super_blocks;
+};
+
+struct CompactValencyDictHeader {
+    uint32_t num_words;
+    uint32_t num_nonzero;
+    uint32_t bitmap_words;
+    uint32_t super_blocks;
+    uint32_t dict_size;
+    uint32_t reserved;
+};
+
+struct SparseW2RHeader {
+    uint32_t num_nonzero;
+    uint32_t bitmap_words;
+    uint32_t super_blocks;
+    uint32_t reserved;
 };
 
 struct FileHeader {
@@ -413,6 +468,12 @@ struct WordMetaV8 {
     uint8_t role_flags;
 };
 
+struct WordMetaV9Compact {
+    uint8_t local_off;   // cand_start - block_base[wid >> 5] (0..255)
+    uint8_t len_cc;      // [0..4]: word_len (1..31), [5..7]: cand_count - 1 (0..7 => 1..8)
+    uint8_t role_flags;  // exact 8-bit role_flags
+};
+
 struct FstV5Header {
     uint32_t num_nodes;
     uint32_t num_internal;
@@ -512,6 +573,12 @@ struct FlatTreeNodeV3 {
     uint8_t kind_class; // (kind << 4) | (class_id & 0x0F)
 };
 #pragma pack(pop)
+
+static_assert(sizeof(CompressedChunkEntry) == 8, "CompressedChunkEntry must be 8 bytes");
+static_assert(sizeof(CompactCoreBgEntry32) == 12, "CompactCoreBgEntry32 must be 12 bytes");
+static_assert(sizeof(CompactValencyDictHeader) == 24, "CompactValencyDictHeader must be 24 bytes");
+static_assert(sizeof(SparseW2RHeader) == 16, "SparseW2RHeader must be 16 bytes");
+static_assert(sizeof(WordMetaV9Compact) == 3, "WordMetaV9Compact must be 3 bytes");
 
 inline uint32_t read_u24(const uint8_t* p) {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16);
