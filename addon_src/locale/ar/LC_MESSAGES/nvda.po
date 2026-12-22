@@ -2319,3 +2319,18 @@ msgstr "محدَّد: تُنطق الجملة الطويلة جزءًا جزءً
 msgid "Model: Khaled Neural (1 speaker, by Riad Assoum)"
 msgstr "النموذج: خالد العصبي (متحدث واحد، من صنع رياض أَسُّوم)"
 
+
+msgid "Automatic: as the text around them"
+msgstr "تلقائي: كالنص الذي حولها"
+
+msgid "Main voice"
+msgstr "الصوت الأساسي"
+
+msgid "Secondary voice"
+msgstr "الصوت الثانوي"
+
+msgid "Numbers read by"
+msgstr "قراءة الأرقام بـ"
+
+msgid "Punctuation and symbol names read by"
+msgstr "قراءة أسماء علامات الترقيم والرموز بـ"

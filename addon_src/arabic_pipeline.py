@@ -182,10 +182,17 @@ _ROMAN_OK = re.compile(r"(?:X{0,2})(?:IX|IV|V?I{0,3})")
 _PUA = 0xE000
 
 
-def _protect(text, mode):
-    if mode == "arabic":
-        return text, []
+def _protect(text, mode, mark_numbers=False):
     keep = []
+
+    def number(m):
+        num = _marked(m.group(0))
+        if NUM_ON not in num:
+            return num
+        keep.append(num)
+        return chr(_PUA + len(keep) - 1)
+    if mode == "arabic":
+        return (_SIGNED.sub(number, text) if mark_numbers else text), keep
 
     def repl(m):
         tok = m.group(0)
@@ -194,10 +201,16 @@ def _protect(text, mode):
             before = text[:m.start()].rstrip()
             if before and _AR.search(before[-1]):
                 return tok
+        if options.get("symbols_voice", "auto") == "secondary" and _SYMBOL_NAME is not None and re.search("[0-9]", tok) \
+                and not re.search(r"[^\W\d_]", _SYMBOL_NAME.sub(" ", tok)):
+            # 3.1: only the names of symbols are for the secondary voice; the numbers beside them follow their own setting
+            return _SYMBOL_NAME.sub(lambda n: keep.append(n.group(0)) or chr(_PUA + len(keep) - 1), tok)
         keep.append(tok)
         return chr(_PUA + len(keep) - 1)
     out = _ISLAND.sub(repl, text)
-    if mode == "secondary":
+    if mark_numbers:
+        out = _SIGNED.sub(number, out)
+    elif mode == "secondary":
         def num(m):
             keep.append(m.group(0))
             return chr(_PUA + len(keep) - 1)
@@ -287,8 +300,50 @@ def process_spans(text, diacritize=True, is_cancelled=None):
     return spans
 
 
-def process(text, diacritize=True, is_cancelled=None):
-    """is_cancelled, if given, is polled by the diacritizer between sentences."""
+# 3.1: a number for the secondary voice, in what process() gives the driver (never in what other callers get)
+NUM_ON, NUM_OFF = "\uf8fe", "\uf8ff"
+NUMBER = "[$\u20ac\u00a3\u00a5]?[0-9\u0660-\u0669]+(?:[.,:/\u066b\u066c-][0-9\u0660-\u0669]+)*(?:[ ]?[%\u066a]|[$\u20ac\u00a3\u00a5\u00b0])?"
+_SIGNED = re.compile("(?<![0-9\u0660-\u0669A-Za-z_\u00c0-\u024f.,:/\u066b\u066c-])[-\u2212]?" + NUMBER + "(?![0-9\u0660-\u0669])")
+# what is said in full only beside its number (10:30 ص، 5 كم، 200 د.إ، 1446 هـ)
+_UNIT = re.compile("(" + _SIGNED.pattern + ")(\\s*)((?:[\u0621-\u064a]\\.){1,3}[\u0621-\u064a]?|كغم|كجم|ملم|ملغ|هـ|م[²³]|[\u0621-\u064a]{1,2})(?![\u0621-\u0652])")
+_CLOCK = re.compile("([0-9\u0660-\u0669]{1,2}:[0-9\u0660-\u0669]{2})\\s*([صم])(?![\u0621-\u0652])")
+_FOLD_AR = str.maketrans("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u066b\u066c\u066a\u2212", "0123456789.,%-")
+
+
+def numbers_voice():
+    """"auto", "primary" or "secondary": the setting of its own, else what «Secondary voice first» says of numbers"""
+    v = options.get("numbers_voice", "auto")
+    return "secondary" if v == "auto" and options.get("mixed_priority", "auto") == "secondary" else v
+
+
+def _marked(num):
+    if options.get("numbers_voice", "auto") == "auto" and re.search("[\u0660-\u0669]", num):
+        return num          # 2.22: with «Secondary voice first», Arabic-Indic numbers stay with the Arabic voice
+    return NUM_ON + num.translate(_FOLD_AR) + NUM_OFF
+
+
+def _units_said(text):
+    """The unit after a number in words, since the number itself will not be there for the Arabic number reader."""
+    from .arabic import ar_textnorm
+
+    def said(m):
+        num, gap, unit = m.groups()
+        words = ar_textnorm.normalize("%s %s" % (num, unit), options.get("textnorm")).split()
+        alone = ar_textnorm.normalize(num, options.get("textnorm")).split()
+        if not words or words == alone or any(len(w) == 1 or c.isdigit() for w in words for c in w):
+            return m.group(0)
+        k = 0
+        while k < len(alone) and k < len(words) and words[k][:3] == alone[k][:3]:
+            k += 1
+        return num + " " + " ".join(words[k:] or words[-1:])
+    text = _CLOCK.sub(lambda m: m.group(1) + (" صباحًا" if m.group(2) == "ص" else " مساءً"), text)
+    return _UNIT.sub(said, text)
+
+
+def process(text, diacritize=True, is_cancelled=None, mark_numbers=False):
+    """is_cancelled, if given, is polled by the diacritizer between sentences. mark_numbers (the driver): numbers the
+    secondary voice is to read stay digits, between NUM_ON and NUM_OFF."""
+    mark_numbers = mark_numbers and numbers_voice() == "secondary"
     _provenance.rec = {"user": [], "authored": set(), "islands": []}
     if not text or not text.strip():
         return text
@@ -301,6 +356,8 @@ def process(text, diacritize=True, is_cancelled=None):
     if not text.strip():
         return text
     text = _fold_digits(text)
+    if mark_numbers and re.fullmatch("[0-9\u0660-\u0669]", text.strip()) and NUM_ON in _marked(text.strip()):
+        return _marked(text.strip())
     # 3.1: letters stored in their drawn forms (ﻣﺮﺣﺒﺎ، as some PDF files have them) are the ordinary letters, from the start:
     # a text of nothing else was not taken for Arabic, and was silent
     if _DRAWN.search(text):
@@ -351,7 +408,9 @@ def process(text, diacritize=True, is_cancelled=None):
     if not _AR.search(out):
         # numbers on their own (no Latin letters) are read as Arabic words
         # ("secondary voice first" leaves them to the secondary voice, as the setting says)
-        if options.get("mixed_priority", "auto") == "secondary":
+        if numbers_voice() == "secondary":
+            if mark_numbers and not re.search(r"[^\W\d_]", out):
+                return _SIGNED.sub(lambda m: _marked(m.group(0)), out)
             return out
         if re.search(r"[0-9\u0660-\u0669]", out) and not re.search(r"[A-Za-z]", out):
             try:
@@ -377,7 +436,10 @@ def process(text, diacritize=True, is_cancelled=None):
         out = _arabic_attached(out)
     # before Latin words become placeholders: NVDA's symbol names ("b colon") must still be readable
     out = _step(lambda s: _name_letters_before_symbols(s, pt.get_single_char_name), out)
-    out, keep = _protect(out, options.get("mixed_priority", "auto"))
+    mode = options.get("mixed_priority", "auto")
+    if mark_numbers:
+        out = _step(_units_said, out)
+    out, keep = _protect(out, "auto" if mark_numbers and mode == "secondary" else mode, mark_numbers)
     _provenance.rec["islands"] = keep
     # 2.2: the Arabic engine's safety pass (digits to words, letters it cannot read) runs on the Arabic text before the
     # Latin islands are put back, not on them: "iPhone 15 Pro" stays one English island instead of "iPhone", Arabic
@@ -508,17 +570,25 @@ _LONE_GRAPHEME = re.compile("\\s*[\u0621-\u064A][\u064B-\u0652\u0670]+\\s*")
 # its symbol names). A one-letter word followed by one of them stands alone and is named. Set by the
 # driver from NVDA's symbol data; empty outside NVDA.
 _LETTER_BEFORE_SYMBOL = None
+_SYMBOL_NAME = None           # 3.1: one of those names, in Latin letters
 
 
 def set_symbol_names(names):
     """Set the words that stand for punctuation (NVDA's symbol replacements); longest first, so
     "right paren" wins over "right"."""
-    global _LETTER_BEFORE_SYMBOL
+    global _LETTER_BEFORE_SYMBOL, _SYMBOL_NAME
     words = sorted({n.strip() for n in names if n and n.strip()}, key=len, reverse=True)
     _LETTER_BEFORE_SYMBOL = (re.compile(
         "(?<!%s)([%s])[\u064b-\u0652\u0670]*(?=\\s+(?:%s)(?!\\w))"
         % (_NOT_WORD_EDGE, _ONE_LETTER_WORDS, "|".join(map(re.escape, words))), re.IGNORECASE)
         if words else None)
+    latin = [w for w in words if re.match("[A-Za-z\u00c0-\u024f]", w)]
+    _SYMBOL_NAME = re.compile("(?<!\\w)(?:%s)(?!\\w)" % "|".join(map(re.escape, latin))) if latin else None
+
+
+def only_symbol_names(text):
+    """The text is names of symbols and nothing else"""
+    return _SYMBOL_NAME is not None and bool(_SYMBOL_NAME.search(text)) and not re.search(r"\w", _SYMBOL_NAME.sub(" ", text))
 
 
 def _letter_name(letter, name_of):

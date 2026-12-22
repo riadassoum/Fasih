@@ -68,7 +68,15 @@ finally:
 # script splitting (Arabic -> primary voice, other text -> secondary voice)
 src = DRIVER_SRC = open(os.path.join(REPO, "addon_src", "synthDrivers", "fasih", "__init__.py"), encoding="utf-8").read()
 a = src.index("_AR_RANGES = "); b = src.index("class SynthDriver(SynthDriver):", a)
-ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "threading": __import__("threading"), "os": os, "log": types.SimpleNamespace(error=print)}; exec(src[a:b], ns)
+_apspec = importlib.util.spec_from_file_location("fasih_ap_alone", os.path.join(REPO, "addon_src", "arabic_pipeline.py"))
+_apm = importlib.util.module_from_spec(_apspec); _apspec.loader.exec_module(_apm)
+ns = {"unicodedata": unicodedata, "re": re, "_": lambda t: t, "threading": __import__("threading"), "os": os, "log": types.SimpleNamespace(error=print), "arabic_pipeline": _apm}; exec(src[a:b], ns)
+# 3.1: a number marked for the secondary voice is a run of its own, with the space before it and the stop after it
+check("a marked number is a run of its own", ns["_split_by_voice"]("الغرفة %s5%s، والباب" % (_apm.NUM_ON, _apm.NUM_OFF)), [(True, "الغرفة "), (None, "5"), (True, "، والباب")])
+check("...with its brackets", ns["_split_by_voice"]("(%s5%s)." % (_apm.NUM_ON, _apm.NUM_OFF)), [(None, "(5).")])
+check("no marked number: split as before", ns["_split_by_voice"]("قال hello 5") == ns["_split_by_script"]("قال hello 5"), True)
+for _t, _w in [("iPhone 15 Pro", ["15"]), ("mp3 v2.5 a.com/12 at 5:30 PM", ["5:30"]), ("$999, OK", ["$999"])]:
+    check("numbers in Latin text for the main voice: " + _t, ns["_NUMBER_IN_LATIN"].findall(_t), _w)
 # quality settings: a change made while another is being written is never lost
 import threading, time as _time
 check("quality code in slice", "_quality_worker" in ns and "_atomic_write" in ns, True)
@@ -134,7 +142,7 @@ check("ZWNJ alone named", _apn["_clean_invisible"]("\u200c"), "مَانِعُ ٱ
 check("only invisibles: nothing sent", _apn["_clean_invisible"]("\u200c\u200f").strip(), "")
 # 2.22 (audit H1, H3): Latin islands in mixed text
 import time as _tm
-_isl = {"re": re}; exec(_aps[_aps.index("_LAT_WORD = "):_aps.index("def _step")], _isl)
+_isl = {"re": re, "options": {}, "_SYMBOL_NAME": None}; exec(_aps[_aps.index("_LAT_WORD = "):_aps.index("def _step")], _isl)
 _isl["_AR"] = re.compile("[\u0600-\u06FF]")
 for _tail in (",x", ", x", " \u0628", ""):
     _s = "\u0628 " + ",".join("1" for _ in range(4000)) + _tail

@@ -214,7 +214,7 @@ for lang in ("fr", "de", "", None):
 check("latin_text: an English voice with a region (en-us, en_GB) gets the rules",
       (neural.latin_text("Save\u060c", "en-us"), neural.latin_text("Save\u060c", "en_GB")) == ("Save,", "Save,"))
 drv_src = open(os.path.join(DRV, "__init__.py"), encoding="utf-8").read()
-_emit = drv_src[drv_src.index("def emit_latin"):][:1800]
+_emit = drv_src[drv_src.index("def emit_latin"):][:4000]
 check("the driver gives a neural or Phonon voice its Latin text through latin_text, with that voice's own language",
       "_neural_mod.latin_text(chunk, lang)" in _emit and "self._neural_voices()" in _emit)
 

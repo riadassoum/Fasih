@@ -117,6 +117,7 @@ These are in NVDA's voice settings. The secondary voice, Full case endings, Mixe
 - **Pausal ending (waqf)**: the last word of a sentence is read in its pausal form.
 - **Full case endings (classical reading)**: off by default, so case endings are dropped in the middle of a phrase as most people read (a comma is a pause too); turn it on for full i'rab, the last word of a sentence included (the pausal ending is not applied then).
 - **Mixed Arabic and Latin text**: Automatic (Latin text goes to the secondary voice exactly as written, with a number just before a Latin word, as in 5 PM), Arabic first (numbers, symbols and Roman numerals read in Arabic, as in 1.0), or Secondary voice first (numbers too).
+- **Numbers read by** and **Punctuation and symbol names read by**: Automatic (each goes with the text around it), Main voice or Secondary voice. A symbol's name is said in the language of the voice you choose (فاصلة or comma), taken from NVDA's own list for that language. A number inside a word, a version or a web address (mp3, v2.5) stays with it.
 
 ## Voice networks (Premium voices)
 

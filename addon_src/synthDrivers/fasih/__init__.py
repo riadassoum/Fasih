@@ -1264,16 +1264,16 @@ class _EitherSet:
 _prepare_lock = threading.Lock()     # one sentence is prepared at a time, also when a stopped one is still finishing
 
 
-def _prepare_piece(piece, cancel):
+def _prepare_piece(piece, cancel, numbers=True):
     try:
         with _prepare_lock:
-            return arabic_pipeline.process(piece, diacritize=True, is_cancelled=cancel.is_set)
+            return arabic_pipeline.process(piece, diacritize=True, is_cancelled=cancel.is_set, mark_numbers=numbers)
     except Exception:
         log.error("Fasih: text pipeline failed", exc_info=True)
         return piece
 
 
-def _prepare_ahead(piece, cancel):
+def _prepare_ahead(piece, cancel, numbers=True):
     """2.2: diacritizes a sentence on a thread of its own while the one before it is spoken. Returns (thread, result);
     the result list stays empty when the work was stopped or failed, and the sentence is then prepared again."""
     out = []
@@ -1281,7 +1281,7 @@ def _prepare_ahead(piece, cancel):
     def work():
         if cancel.is_set():
             return
-        r = _prepare_piece(piece, cancel)
+        r = _prepare_piece(piece, cancel, numbers)
         if not cancel.is_set():
             out.append(r)
     t = threading.Thread(target=work, name="FasihPrepareAhead", daemon=True)
@@ -1343,6 +1343,27 @@ def _neural_pieces(text, limit=400):
     return out
 
 
+# 3.1: a number in Latin text that the main voice is to read: not one inside a word, an address or a version (mp3, v2.5)
+_NUMBER_IN_LATIN = re.compile("(?<![\\w./@:=&?#-])" + arabic_pipeline.NUMBER + "(?![\\w/@=&#])")
+
+
+def _split_by_voice(text):
+    """_split_by_script, with the numbers marked for the secondary voice as runs of their own: (None, number)"""
+    if arabic_pipeline.NUM_ON not in text:
+        return _split_by_script(text)
+    runs = []
+    for k, part in enumerate(re.split("%s([^%s]*)%s" % (arabic_pipeline.NUM_ON, arabic_pipeline.NUM_OFF, arabic_pipeline.NUM_OFF), text)):
+        if k % 2:
+            if runs and not any(c.isalnum() for c in runs[-1][1]):
+                part = runs.pop()[1] + part             # an opening bracket or a space goes with the number
+            runs.append((None, part))
+        elif part and runs and not any(c.isalnum() for c in part):
+            runs[-1] = (runs[-1][0], runs[-1][1] + part)      # so does the full stop after it
+        elif part:
+            runs += _split_by_script(part)
+    return runs
+
+
 def _split_by_script(text):
     # (is_arabic, chunk) runs, after ClaritySynth. Spaces and punctuation ride with the current
     # run; marks (tashkeel) always belong to Arabic. A number placed between Arabic and Latin text
@@ -1391,6 +1412,8 @@ def _fasih_has_sharp():
 _MIXED = [("auto", _("Automatic: Latin text as written, by the secondary voice")),
           ("arabic", _("Arabic first: numbers, symbols and Roman numerals in Arabic")),
           ("secondary", _("Secondary voice first: numbers too"))]
+# 3.1: which voice reads numbers, and which says the names of punctuation marks and symbols
+_WHICH = [("auto", _("Automatic: as the text around them")), ("primary", _("Main voice")), ("secondary", _("Secondary voice"))]
 # Diacritizer choices. The second engine's display name is only in this line, the translation
 # list below and the .po files, so a rename is quick; "shams" is just the internal id.
 _DIAC = [("rawi_barq", _("Rawi + Barq (most accurate)")), ("rawi", _("Rawi")), ("shams", _("Barq (fastest)"))]
@@ -1822,6 +1845,8 @@ class SynthDriver(SynthDriver):
         # 2.2: for checking a vowelled text (a lesson, a poem, the Qur'an in Uthmani script): the harakat as written
         BooleanDriverSetting("proofreading", _("Proofreading: read the harakat exactly as written"), defaultVal=False, availableInSettingsRing=True),
         DriverSetting("mixedPriority", _("Mixed Arabic and Latin text"), defaultVal="auto", availableInSettingsRing=True),
+        DriverSetting("numbersVoice", _("Numbers read by"), defaultVal="auto", availableInSettingsRing=True),
+        DriverSetting("symbolsVoice", _("Punctuation and symbol names read by"), defaultVal="auto", availableInSettingsRing=True),
         DriverSetting("diacritizer", _("Diacritizer"), defaultVal="rawi_barq", availableInSettingsRing=True),
         BooleanDriverSetting("trimSilence", _("Start speaking without leading silence"), defaultVal=True),
         # 2.23: the longest piece of a long sentence given at once to any voice (compact, premium, Phonon, neural, Cadence
@@ -2377,6 +2402,44 @@ class SynthDriver(SynthDriver):
         if v in dict(_MIXED):
             arabic_pipeline.options["mixed_priority"] = v
 
+    def _get_availableNumbersvoices(self):
+        return OrderedDict((k, StringParameterInfo(k, n)) for k, n in _WHICH)
+
+    _get_availableSymbolsvoices = _get_availableNumbersvoices
+
+    def _get_numbersVoice(self):
+        return arabic_pipeline.options.get("numbers_voice", "auto")
+
+    def _set_numbersVoice(self, v):
+        if v in dict(_WHICH):
+            arabic_pipeline.options["numbers_voice"] = v
+
+    def _get_symbolsVoice(self):
+        return arabic_pipeline.options.get("symbols_voice", "auto")
+
+    def _set_symbolsVoice(self, v):
+        if v not in dict(_WHICH):
+            return
+        arabic_pipeline.options["symbols_voice"] = v
+        if self._standalone:
+            return
+        from . import symbol_names
+        if v == "auto":
+            symbol_names.remove()
+        else:
+            symbol_names.install(self._symbol_locale)
+
+    def _symbol_locale(self):
+        """The language NVDA's symbol names are wanted in, or None for the one NVDA chose"""
+        v = arabic_pipeline.options.get("symbols_voice", "auto")
+        if v == "primary":
+            return "ar"
+        sec = self._secondary_profile() if v == "secondary" else None
+        if not sec:
+            return None
+        lang = next((l for vid, _n, l in self._neural_voices() if vid == sec), "") if self._is_neural(sec) else self.__voice_languages.get(sec, "")
+        return lang.replace("-", "_").split("_")[0].lower() or None
+
     def _get_trimSilence(self):
         return _post_filter is not None and _post_filter.trim_enabled
 
@@ -2396,6 +2459,12 @@ class SynthDriver(SynthDriver):
             arabic_pipeline.set_diacritizer(v)
 
     def terminate(self):
+        if not self._standalone:
+            try:
+                from . import symbol_names
+                symbol_names.remove()
+            except Exception:
+                log.error("Fasih: NVDA's symbol names", exc_info=True)
         # 2.2: the base terminate() is now always called, as NVDA 2027.1 requires: it unregisters the driver from NVDA's
         # configuration events and, before 2027.1, saves its settings (NVDA 2027.1 saves them itself, at the right time).
         try:
@@ -2454,13 +2523,18 @@ class SynthDriver(SynthDriver):
                 proc = processors.fetchLocaleData("en")  # as processSpeechSymbols falls back
             import config
             level = config.conf["speech"]["symbolLevel"]
-            if self._symbol_source == (proc, level):
+            locale = self._symbol_locale()
+            if self._symbol_source == (proc, level, locale):
                 return
             # NVDA speaks a symbol's replacement when the user's level is at least the symbol's level
-            arabic_pipeline.set_symbol_names(s.replacement for s in proc.computedSymbols.values()
-                                             if s.replacement and any(c.isalpha() for c in s.replacement)
-                                             and s.level is not None and level >= s.level)
-            self._symbol_source = (proc, level)
+            names = [(k, s.replacement) for k, s in proc.computedSymbols.items()
+                     if s.replacement and any(c.isalpha() for c in s.replacement)
+                     and s.level is not None and level >= s.level]
+            if locale:
+                from . import symbol_names
+                names += [(k, symbol_names.translated(characterProcessing, k, n, locale)) for k, n in names]
+            arabic_pipeline.set_symbol_names(n for _k, n in names)
+            self._symbol_source = (proc, level, locale)
         except Exception:
             log.debugWarning("Fasih: could not read NVDA's symbol names", exc_info=True)
 
@@ -2469,7 +2543,8 @@ class SynthDriver(SynthDriver):
             _prof_t0[0] = time.time()
             _prof("--- speak (%d items)" % len(speechSequence))
         seq = _attach_lone_numbers(list(speechSequence),
-                                   arabic_first=arabic_pipeline.options.get("mixed_priority", "auto") == "arabic")
+                                   arabic_first=arabic_pipeline.options.get("mixed_priority", "auto") == "arabic"
+                                   or arabic_pipeline.numbers_voice() == "primary")
         primary = self.__profile.split("+")[0]
         if primary.startswith(_EXT_PREFIXES) and not self._is_neural(primary):
             # 2.2: a downloaded voice removed while in use (Remove checked): a Fasih voice reads until another is chosen
@@ -2594,10 +2669,35 @@ class SynthDriver(SynthDriver):
             # phrasing was learned on less Arabic and rushed the end of such a stretch
             arabic_pipeline.options["long_run_breaks"] = bilingual
 
-            def emit_latin(chunk):
+            def emit_run(kind, chunk):
+                if kind is None:
+                    emit_latin(chunk, number=True)       # 3.1: a number for the secondary voice, in Arabic text
+                elif kind:
+                    emit(primary, chunk)
+                else:
+                    emit_latin(chunk)
+
+            def emit_latin(chunk, number=False):
                 v = latin[0]
+                if not number and not char_mode and v and arabic_pipeline.numbers_voice() == "primary" \
+                        and _NUMBER_IN_LATIN.search(chunk):
+                    # 3.1: numbers in Latin text, when the main voice is to read them
+                    pos = 0
+                    for m in _NUMBER_IN_LATIN.finditer(chunk):
+                        if chunk[pos:m.start()].strip():
+                            emit_latin(chunk[pos:m.start()], number=True)
+                        said = arabic_pipeline.process(m.group(0), diacritize=True, is_cancelled=cancel.is_set)
+                        emit(primary, said.strip() + " ")
+                        pos = m.end()
+                    if chunk[pos:].strip():
+                        emit_latin(chunk[pos:], number=True)
+                    return
                 tagged = explicit[0] is not None and v == explicit[0]
                 bi = bilingual and not tagged          # an explicit tag wins over the bilingual voice's own English
+                if bi and v and (number and arabic_pipeline.numbers_voice() == "secondary"
+                                 or arabic_pipeline.options.get("symbols_voice", "auto") == "secondary"
+                                 and arabic_pipeline.only_symbol_names(chunk)):
+                    bi = False                         # 3.1: so does a number or a symbol's name set to the secondary voice
                 fr = bool(v) and not bi and self.__voice_languages.get(v, "").lower().startswith("fr")
                 if v and not bi and self._is_neural(v):
                     # 2.2: an English neural secondary voice: eSpeak NG reads the text (numbers, abbreviations) as
@@ -2682,13 +2782,13 @@ class SynthDriver(SynthDriver):
                             new = ahead[1][0] if ahead[1] else None
                             ahead = None
                         if new is None:
-                            new = _prepare_piece(piece, cancel)
+                            new = _prepare_piece(piece, cancel, bool(secondary))
                         if n_piece + 1 < len(pieces):
                             # 2.2: the next sentence is diacritized while this one is spoken, so the voice goes on to
                             # it without waiting for its harakat
-                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel)
-                        for is_ar, chunk in _split_by_script(new):
-                            emit(primary, chunk) if is_ar else emit_latin(chunk)
+                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel, bool(secondary))
+                        for is_ar, chunk in _split_by_voice(new):
+                            emit_run(is_ar, chunk)
                         if cancel.is_set():
                             return
                         if has_text(cur[1]):
@@ -2699,21 +2799,22 @@ class SynthDriver(SynthDriver):
                     try:
                         # 2.2: a stop reaches the diacritizer for short text too, not only for long text
                         with _prepare_lock:
-                            new = arabic_pipeline.process(item, diacritize=not char_mode, is_cancelled=cancel.is_set)
+                            new = arabic_pipeline.process(item, diacritize=not char_mode, is_cancelled=cancel.is_set,
+                                                          mark_numbers=bool(secondary))
                     except Exception:
                         log.error("Fasih: text pipeline failed", exc_info=True)
                         new = item
                     if cancel.is_set():
                         return
-                    if char_mode and new != item:
+                    if char_mode and new != item and arabic_pipeline.NUM_ON not in new:
                         # a letter/symbol name: read it as a word, then return to character mode. 2.2: with a space after
                         # it, so two names in one sequence are not joined into one word (أَلِفبَاء)
                         emit(primary, CharacterModeCommand(False))
                         emit(primary, new + " ")
                         emit(primary, CharacterModeCommand(True))
                         continue
-                    for is_ar, chunk in _split_by_script(new):
-                        emit(primary, chunk) if is_ar else emit_latin(chunk)
+                    for is_ar, chunk in _split_by_voice(new):
+                        emit_run(is_ar, chunk)
                     continue
                 if isinstance(item, CharacterModeCommand):
                     char_mode = item.state
