@@ -416,6 +416,21 @@ _ROMAN = [("XXI", 21), ("XIX", 19), ("XVIII", 18), ("XVII", 17),
 # Order matters: dates/times/currency must run before the bare-number pass so
 # their digits are consumed with the right meaning.
 # ---------------------------------------------------------------------------
+def _is_day(d, mo, y):
+    """The day exists: up to 30 in a Hijri month (years up to 1700), as long as its month in a Gregorian one"""
+    if not (1 <= mo <= 12 and 1 <= d):
+        return False
+    import calendar
+    return d <= (30 if y < 1700 else calendar.monthrange(y, mo)[1])
+
+
+def _gen_day(t, start):
+    """The day of a date is genitive after a preposition, and after the day or time it belongs to (يوم، بتاريخ، مساء)"""
+    before = re.sub("[\u064b-\u0652\u0670]", "", t[:start])
+    return _gen_at(before, len(before)) or bool(re.search(
+        r"(?<![\u0621-\u064A])[وف]?(?:[بل]?(?:يوم|تاريخ|صباح|مساء|ليلة|فجر)|[وف](?:في|من|حتى|منذ|قبل|بعد|إلى))\s*$", before))
+
+
 def _x_dates(t, opts):
     if not opts.get("dates"):
         return t
@@ -437,7 +452,7 @@ def _x_dates(t, opts):
         import calendar
         if d > calendar.monthrange(y, mo)[1]:
             return m.group(0)             # 2.2: 31/02/2026 is not a date
-        out = "%s من %s %s" % (_ordinal_def(d, gen=_gen_at(m.string, m.start())), _MONTHS[mo],
+        out = "%s من %s %s" % (_ordinal_def(d, gen=_gen_day(m.string, m.start())), _MONTHS[mo],
                                _cardinal(y, gen=True))
         if opts.get("hijri") and _Gregorian is not None:
             try:
@@ -455,7 +470,7 @@ def _x_dates(t, opts):
         "تشرين الأول", "تشرين الثاني", "كانون الأول", "كانون الثاني", "شباط", "آذار", "نيسان",
         "جانفي", "فيفري", "أفريل", "ماي", "جوان", "جويلية", "أوت"]), key=len, reverse=True))
     t = re.sub(r"(?<!\d)(\d{1,2})\s+(" + names + r")(?![\u0621-\u064A])(?:\s+(\d{3,4})(?!\d))?",
-               lambda m: "%s من %s%s" % (_ordinal_def(int(m.group(1)), gen=_gen_at(m.string, m.start())), m.group(2),
+               lambda m: "%s من %s%s" % (_ordinal_def(int(m.group(1)), gen=_gen_day(m.string, m.start())), m.group(2),
                                         (" " + _cardinal(m.group(3), gen=True)) if m.group(3) else "")
                if 1 <= int(m.group(1)) <= 31 else m.group(0), t)
     # A Hijri date in numbers (15/9/1447هـ, 1447/09/15 هـ) names a Hijri month, read after
@@ -466,7 +481,7 @@ def _x_dates(t, opts):
         if not (1 <= d <= 31 and 1 <= mo <= 12):
             return m.group(0)
         month = _HIJRI_MONTHS[mo].replace("ذو ", "ذي ")
-        return "%s من %s %s هجري" % (_ordinal_def(d, gen=_gen_at(m.string, m.start())), month, _cardinal(y, gen=True))
+        return "%s من %s %s هجري" % (_ordinal_def(d, gen=_gen_day(m.string, m.start())), month, _cardinal(y, gen=True))
     t = re.sub(r"(?<![\d/\-])(\d{1,2})[/\-](\d{1,2})[/\-](\d{3,4})\s*هجري", hijri, t)
     t = re.sub(r"(?<![\d/\-])(\d{3,4})[/\-](\d{1,2})[/\-](\d{1,2})\s*(?:هـ|هجري|ه(?![\u0621-\u064A]))",
                lambda m: hijri(m, True), t)
@@ -897,18 +912,18 @@ def normalize(text, opts=None):
         # dates written year first (2026-12-05) or with dots (05.12.2026) are dates, not sums or versions
         # 3.0: an ISO time stamp (2026-12-19T10:30): the date, then the time after الساعة (the T went to the English voice)
         t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})T(?=\d{1,2}:\d{2})", r"\3/\2/\1 الساعة ", t)
-        t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])", r"\3/\2/\1", t)
-        t = re.sub(r"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])", r"\1/\2/\3", t)
-        # a day-month-year date with dashes (15-3-2024, 15-3-1446هـ) is a date too, not a subtraction and a range
-        t = re.sub(r"(?<![\d./-])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d./-])",
-                   lambda m: "%s/%s/%s" % m.groups() if 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12
-                   else m.group(0), t)
+        t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d/-]|\.\d)", r"\3/\2/\1", t)
+        t = re.sub(r"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d|\.\d)", r"\1/\2/\3", t)
         # codes and phone numbers are read digit by digit: رمز التحقق 482913, 71-234567, 03 123 456
         if o.get("phone"):
           t = re.sub(r"((?:رمز|الرمز|كود|الكود|رقم الهاتف|رقم الجوال|رقم الموبايل|الهاتف|هاتف|جوال|موبايل|رقم الحساب|رمز التحقق|"
                    r"كلمة المرور|الرقم السري|PIN|OTP|code)\s*:?\s*)(\d[\d\s-]{2,}\d)",
                    lambda m: m.group(1) + _spell_digits(re.sub(r"\D", "", m.group(2))), t)
           t = re.sub(r"(?<![\d-])(\d{2,3})-(\d{6,7})(?![\d-])", lambda m: _spell_digits(m.group(1) + m.group(2)), t)
+        # a day-month-year date with dashes (15-3-2024, 15-3-1446هـ) is a date too, not a subtraction and a range; after
+        # the phone rules, so that رقم الهاتف 01-10-2030 stays a phone number
+        t = re.sub(r"(?<![\d./-])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d/-]|\.\d)",
+                   lambda m: "%s/%s/%s" % m.groups() if _is_day(*map(int, m.groups())) else m.group(0), t)
         # degrees and fractions
         t = re.sub(r"(\d)\s*°\s*(?:م|C|س)(?![\u0621-\u064Aa-zA-Z])", r"\1 درجة مئوية", t)
         t = re.sub(r"(\d)\s*°\s*F(?![a-zA-Z])", r"\1 درجة فهرنهايت", t)
