@@ -234,6 +234,10 @@ public:
     }
     bool preserve_input_diac() const { return preserve_input_diac_.load(std::memory_order_relaxed); }
     void set_style_flags(uint32_t flags) { style_flags_.store(flags, std::memory_order_relaxed); }
+    // Keep only the pass-2 laws that rewrite the inside of a word. Where a law changed nothing but the
+    // final vowel of a word, the decoder's own choice is kept for that word.
+    void set_core_only_overrides(bool v) { core_only_overrides_ = v; }
+    bool core_only_overrides() const { return core_only_overrides_; }
     uint32_t style_flags() const { return style_flags_.load(std::memory_order_relaxed); }
 
     struct V9DumpToken {
@@ -575,6 +579,7 @@ private:
     std::atomic<bool> restore_spelling_{true};
     std::atomic<bool> preserve_input_diac_{false};
     std::atomic<uint32_t> style_flags_{0};
+    bool core_only_overrides_ = true;
     struct WorkerPool;
     mutable std::mutex pool_mu_;
     mutable std::unique_ptr<WorkerPool> pool_;

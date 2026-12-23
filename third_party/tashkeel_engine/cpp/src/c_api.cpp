@@ -171,6 +171,10 @@ BARQ_API void barq_set_preserve_input_diac(void* handle, int enabled) {
     static_cast<tashkeel::Diacritizer*>(handle)->set_preserve_input_diac(enabled != 0);
 }
 
+BARQ_API void barq_set_core_only(void* handle, int enabled) {
+    static_cast<tashkeel::Diacritizer*>(handle)->set_core_only_overrides(enabled != 0);
+}
+
 BARQ_API void barq_set_style_flags(void* handle, uint32_t style_flags) {
     if (!handle) return;
     static_cast<tashkeel::Diacritizer*>(handle)->set_style_flags(style_flags);
@@ -243,6 +247,8 @@ BARQ_API int32_t tashkeel_get_weight(void* handle, uint32_t id) { return barq_ge
 BARQ_API int tashkeel_set_weight(void* handle, uint32_t id, int32_t value) { return barq_set_weight(handle, id, value); }
 BARQ_API void tashkeel_set_restore_spelling(void* handle, int enabled) { barq_set_restore_spelling(handle, enabled); }
 BARQ_API void tashkeel_set_preserve_input_diac(void* handle, int enabled) { barq_set_preserve_input_diac(handle, enabled); }
+BARQ_API void tashkeel_set_core_only(void* handle, int enabled) { barq_set_core_only(handle, enabled); }
+
 BARQ_API void tashkeel_set_style_flags(void* handle, uint32_t style_flags) { barq_set_style_flags(handle, style_flags); }
 BARQ_API uint32_t tashkeel_get_style_flags(void* handle) { return barq_get_style_flags(handle); }
 BARQ_API uint16_t* tashkeel_diacritize_utf16(void* handle, const uint16_t* in_utf16, size_t code_units, size_t* out_code_units) {

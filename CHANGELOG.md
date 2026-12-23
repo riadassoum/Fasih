@@ -16,7 +16,7 @@
 - **Phonon and memory**: when Fasih is closed or loaded again, the Phonon voice's helper now closes with it. Each time it stayed open with its model in memory, about 175 MB.
 - **Text copied from some PDF files**, whose Arabic letters are stored in their drawn forms (ﻣﺮﺣﺒﺎ), is read; it was silent when nothing else was on the line.
 - **Voice trainer**: hamzat al-wasl written with its vowel in a recording script (اُكْتُبْ، اِسْتَمِعْ) no longer gets a glottal stop in the labels (reported by Abdulmajeed Almarzoqi). A sentence the label maker cannot read is left out again instead of stopping the training.
-- **Newer Barq**: Barq is updated to Shamseddin's release of December 20, 2026 (PlanetBlindTech). It makes fewer mistakes, mostly in case endings: in my tests on hand-vowelled news, about one word error in nine fewer on its own, and one in fourteen fewer with Rawi + Barq, the default. It knows about 17,600 more words and loads faster.
+- **Newer Barq**: Barq is updated to Shamseddin's release of December 20, 2026 (PlanetBlindTech). It makes fewer mistakes, mostly in case endings: in my tests on hand-vowelled news, about one word error in six fewer on its own, and one in twelve fewer with Rawi + Barq, the default. It knows about 17,600 more words and loads faster.
 
 ## 3.0
 

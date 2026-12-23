@@ -6176,6 +6176,7 @@ std::string Diacritizer::diacritize_internal(
         std::vector<int32_t> dp_bg;
         std::vector<int32_t> back;
         std::vector<uint32_t> chosen;
+        std::vector<uint32_t> chosen_pre;
         std::vector<BeamHyp> beam_cur;
         std::vector<BeamHyp> beam_nxt;
         std::vector<BeamNode> beam_bp;
@@ -7877,6 +7878,7 @@ std::string Diacritizer::diacritize_internal(
     }
 
     auto& chosen = sc_buf.chosen;
+    auto& chosen_pre = sc_buf.chosen_pre;
     chosen.assign(W, 0);
     {
         int32_t best = NEG_INF;
@@ -10170,6 +10172,7 @@ std::string Diacritizer::diacritize_internal(
     auto& override_cands = sc_buf.override_cands;
     override_idx.assign(W, -1);
     override_cands.clear();
+    chosen_pre = chosen;   // the decoder's own choice, before the pass-2 laws
     apply_pass2_grammar(ctx, tok_val, chosen, override_idx, override_cands);
     apply_post_rules(ctx, tok_val, chosen, override_idx, override_cands);
 
@@ -10185,7 +10188,18 @@ std::string Diacritizer::diacritize_internal(
             for (size_t k = 0; k < t.n; ++k) utf8_append(out, ctx.cps[t.off + k]);
             continue;
         }
-        Cand c = (override_idx[sp.a] >= 0) ? override_cands[override_idx[sp.a]] : ctx.cands[t.cand_begin + chosen[sp.a]];
+        const Cand& cur = (override_idx[sp.a] >= 0) ? override_cands[override_idx[sp.a]]
+                                                    : ctx.cands[t.cand_begin + chosen[sp.a]];
+        const Cand* pick = &cur;
+        if (core_only_overrides_) {
+            const Cand& pre = ctx.cands[t.cand_begin + chosen_pre[sp.a]];
+            bool same_but_last = (pre.case_pos == cur.case_pos);
+            for (size_t k = 0; same_but_last && k + 1 < t.n; ++k) {
+                if (pre.diac[k] != cur.diac[k]) same_but_last = false;
+            }
+            if (same_but_last && pre.diac[t.n - 1] != cur.diac[t.n - 1]) pick = &pre;
+        }
+        Cand c = *pick;
         {
             const uint8_t* ts_em = &ctx.syms[t.off];
             auto strip_shadda = [](uint8_t d) -> uint8_t {
