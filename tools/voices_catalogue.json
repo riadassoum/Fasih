@@ -28,7 +28,8 @@
    "quality": "compact",
    "size": 12288780,
    "version": "1.3.1",
-   "description_ar": "درّبته PlanetBlindTech بوصفة فصيح."
+   "description_ar": "درّبته PlanetBlindTech بوصفة فصيح.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Aisha.wav"
   },
   {
    "id": "amani",
@@ -57,7 +58,8 @@
    "quality": "compact",
    "size": 20042530,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى معاصرة، مدرَّب على مدوّنة Arabic MSA 25K Saudi Male (moesaif، رخصة CC BY 4.0)."
+   "description_ar": "عربية فصحى معاصرة، مدرَّب على مدوّنة Arabic MSA 25K Saudi Male (moesaif، رخصة CC BY 4.0).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amjad.wav"
   },
   {
    "id": "amy",
@@ -119,7 +121,8 @@
    "quality": "compact",
    "size": 17506022,
    "version": "1.3.1",
-   "description_ar": "مدرَّب على قرابة 5.9 ساعات قرأها لفصيح المتحدّث الأوّل من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور."
+   "description_ar": "مدرَّب على قرابة 5.9 ساعات قرأها لفصيح المتحدّث الأوّل من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Bassel.wav"
   },
   {
    "dataMd5": "RvjUWrKl0unLFb9fZ0qnPA==",
@@ -134,7 +137,8 @@
    "size": 12096225,
    "version": "1.3.1",
    "description_ar": "صوت إنجليزي لقراءة النصوص الإنجليزية (اختره صوتًا إنجليزيًّا لفصيح بدل BDL)، مدرَّب على كلام Adult Male 1 من OpenEVV. بيانات صوته ملك IBM (Embedded ViaVoice) ولا تشملها رخصة فصيح: للاستخدام الشخصي غير التجاري فقط؛ انظر ملف NOTICE في الحزمة.",
-   "language": "English"
+   "language": "English",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Evan.wav"
   },
   {
    "dataMd5": "x2TiarRM3FvTdgnJTVG89g==",
@@ -148,7 +152,8 @@
    "quality": "compact",
    "size": 17043373,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى معاصرة، مدرَّب على ArVoice (MBZUAI)."
+   "description_ar": "عربية فصحى معاصرة، مدرَّب على ArVoice (MBZUAI).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Faris.wav"
   },
   {
    "author": "Riad Assoum",
@@ -179,7 +184,8 @@
    "quality": "compact",
    "size": 2497141,
    "version": "1.3.1",
-   "description_ar": "مدرَّب على كلام مستنسَخ بأداة OmniVoice (k2-fsa، رخصة Apache-2.0) من مجموعة يحيى النوساني لصوت عربي احترافي (NightPrince، رخصة CC0)."
+   "description_ar": "مدرَّب على كلام مستنسَخ بأداة OmniVoice (k2-fsa، رخصة Apache-2.0) من مجموعة يحيى النوساني لصوت عربي احترافي (NightPrince، رخصة CC0).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Hadi.wav"
   },
   {
    "dataMd5": "h4YVrdx0WMcP9ANxKrWFRw==",
@@ -208,7 +214,8 @@
    "quality": "compact",
    "size": 12884269,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى معاصرة، مدرَّبة على ArVoice (MBZUAI)."
+   "description_ar": "عربية فصحى معاصرة، مدرَّبة على ArVoice (MBZUAI).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Huda.wav"
   },
   {
    "dataMd5": "rTH9kp8Ak7GqZoXjmjh0yg==",
@@ -222,7 +229,8 @@
    "quality": "compact",
    "size": 17230891,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى تراثية، مدرَّب على مدوّنة ClArTTS (MBZUAI)."
+   "description_ar": "عربية فصحى تراثية، مدرَّب على مدوّنة ClArTTS (MBZUAI).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jamal.wav"
   },
   {
    "id": "jameel",
@@ -281,7 +289,8 @@
    "quality": "compact",
    "size": 16049099,
    "version": "1.3.1",
-   "description_ar": "مدرَّب على ArVoice (MBZUAI)."
+   "description_ar": "مدرَّب على ArVoice (MBZUAI).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Karim.wav"
   },
   {
    "id": "khaled",
@@ -310,7 +319,8 @@
    "quality": "compact",
    "size": 12512477,
    "version": "1.3.1",
-   "description_ar": "صوت شابّ، مدرَّب على كلام مولَّد بنموذج Nabra-82M."
+   "description_ar": "صوت شابّ، مدرَّب على كلام مولَّد بنموذج Nabra-82M.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Lamees.wav"
   },
   {
    "id": "leen",
@@ -354,7 +364,8 @@
    "quality": "compact",
    "size": 16751505,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى معاصرة واضحة، مدرَّب على قرابة 7.7 ساعات قرأها لفصيح صوت كريم من Piper (rhasspy، رخصة MIT)، غالبًا جملتين إلى أربع في كلّ مرّة ليبقى ثابتًا في المقاطع الطويلة. للاستخدام غير التجاري فقط."
+   "description_ar": "عربية فصحى معاصرة واضحة، مدرَّب على قرابة 7.7 ساعات قرأها لفصيح صوت كريم من Piper (rhasspy، رخصة MIT)، غالبًا جملتين إلى أربع في كلّ مرّة ليبقى ثابتًا في المقاطع الطويلة. للاستخدام غير التجاري فقط.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nabil.wav"
   },
   {
    "id": "nadine",
@@ -401,7 +412,8 @@
    "quality": "compact",
    "size": 22878137,
    "version": "1.3.1",
-   "description_ar": "مدرَّبة على NeoBoy/arabic-tts-wav-24k."
+   "description_ar": "مدرَّبة على NeoBoy/arabic-tts-wav-24k.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nour.wav"
   },
   {
    "dataMd5": "yz12m6E9YLJqOdZv7Ui/NQ==",
@@ -415,7 +427,8 @@
    "quality": "compact",
    "size": 13852817,
    "version": "1.3.1",
-   "description_ar": "مدرَّبة على قرابة 7 ساعات قرأها لفصيح المتحدّث الثاني من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور."
+   "description_ar": "مدرَّبة على قرابة 7 ساعات قرأها لفصيح المتحدّث الثاني من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rana.wav"
   },
   {
    "id": "rawan",
@@ -444,7 +457,8 @@
    "quality": "compact",
    "size": 11137134,
    "version": "1.3.1",
-   "description_ar": "درّبتها PlanetBlindTech بوصفة فصيح."
+   "description_ar": "درّبتها PlanetBlindTech بوصفة فصيح.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Reem.wav"
   },
   {
    "dataMd5": "heI1JM8Znkazuey+BzeFHQ==",
@@ -458,7 +472,8 @@
    "quality": "compact",
    "size": 13847435,
    "version": "1.3.1",
-   "description_ar": "مدرَّبة على ArVoice (MBZUAI)."
+   "description_ar": "مدرَّبة على ArVoice (MBZUAI).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rima.wav"
   },
   {
    "id": "saleh",
@@ -502,7 +517,8 @@
    "quality": "compact",
    "size": 6948975,
    "version": "1.3.1",
-   "description_ar": "عربية فصحى معاصرة بلون دمشقي، مدرَّب على مدوّنة الكلام العربي لنوّار حلبي."
+   "description_ar": "عربية فصحى معاصرة بلون دمشقي، مدرَّب على مدوّنة الكلام العربي لنوّار حلبي.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Sami.wav"
   },
   {
    "dataMd5": "xH5z4IpuL9XOGg8npMoL5g==",
@@ -516,7 +532,8 @@
    "quality": "compact",
    "size": 5325089,
    "version": "1.3.1",
-   "description_ar": "صوت حكّاءة، مدرَّبة على قراءة عايدة بومعزة لألف ليلة وليلة في LibriVox (ملك عامّ)."
+   "description_ar": "صوت حكّاءة، مدرَّبة على قراءة عايدة بومعزة لألف ليلة وليلة في LibriVox (ملك عامّ).",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Shahrazad.wav"
   },
   {
    "author": "Riad Assoum",
@@ -547,7 +564,8 @@
    "quality": "compact",
    "size": 18398480,
    "version": "1.3.1",
-   "description_ar": "صوت PlanetBlindTech، أُعيد تدريبه بوصفة فصيح على مدوّنتهم."
+   "description_ar": "صوت PlanetBlindTech، أُعيد تدريبه بوصفة فصيح على مدوّنتهم.",
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Zayd.wav"
   },
   {
    "id": "ahmed-premium",

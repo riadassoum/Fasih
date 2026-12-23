@@ -20,6 +20,7 @@ check("the catalogue record lists the 54 published voices or more", len(names) >
 check("no name twice", len(names) == len(set(names)))
 check("every entry has a SHA-256", all(re.fullmatch(r"[0-9a-f]{64}", v.get("dataSha256", "")) for v in cat["voices"]))
 check("every entry has a size and a download address", all(v.get("size", 0) > 0 and v.get("dataUrl", "").startswith("https://") for v in cat["voices"]))
+check("every voice has the address of its sample (Listen)", all(v.get("sampleUrl", "").startswith("https://") for v in cat["voices"] if v.get("kind") != "language"))
 for name in ("Ahmed", "Bassam", "Khaled", "Rawan Premium", "Gilles Premium", "Riad Premium", "German"):
     check("the catalogue keeps %s" % name, name in names)
 

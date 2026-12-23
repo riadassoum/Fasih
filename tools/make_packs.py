@@ -203,6 +203,15 @@ if lost:
 unhashed = sorted(v["name"] for v in voices if len(v.get("dataSha256", "")) != 64)
 if unhashed:
     sys.exit("make_packs: no SHA-256 for %s" % ", ".join(unhashed))
+# 3.1: every voice carries the address of its sample, or its Listen button stays unavailable. The first voices' samples
+# (addon_src/samples) are no longer in the add-on and are on the releases page with the others.
+_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for v in voices:
+    if not v.get("sampleUrl") and any(os.path.isfile(os.path.join(_root, *d, v["name"] + ".wav")) for d in (("samples_online",), ("addon_src", "samples"))):
+        v["sampleUrl"] = BASE + "Fasih-sample-%s.wav" % v["name"].replace(" ", "-")
+mute = sorted(v["name"] for v in voices if not v.get("sampleUrl") and v.get("kind") != "language")
+if mute:
+    print("make_packs: WARNING: no sample for %s: Listen will not be available" % ", ".join(mute))
 catalogue = {"version": 1, "voices": voices}
 json.dump(catalogue, open(os.path.join(OUT, "voices.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 if not os.environ.get("FASIH_DRY"):        # FASIH_DRY=1: only OUTDIR is written, the records in tools/ stay as they are
