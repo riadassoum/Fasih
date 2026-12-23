@@ -1,0 +1,1025 @@
+# Made by tools/lexicons/build_homograph_model.py from Google's Wikipedia homograph data (Apache 2.0).
+# W: word, key for a negative score, key for a positive one, whether the shared weights count. F: feature, weight.
+W	abstract	abstract	abstractalt	1
+W	abuse	abuse	abuseverb	1
+W	abuses	abuses	abusesalt	1
+W	advocate	advocate	advocateverb	1
+W	affect	affectalt	affect	0
+W	affiliate	affiliate	affiliatealt	1
+W	aged	agedalt	aged	0
+W	aggregate	aggregate	aggregatealt	1
+W	alternate	alternate	alternateverb	1
+W	analyses	analyses	analysesalt	1
+W	animate	animatealt	animate	1
+W	appropriate	appropriate	appropriateverb	1
+W	approximate	approximate	approximateverb	1
+W	articulate	articulatealt	articulate	1
+W	associate	associate	associatealt	1
+W	attribute	attribute	attributealt	1
+W	bass	bassalt	bass	0
+W	blessed	blessedalt	blessed	0
+W	bow	bowribbon	bow	0
+W	buffet	buffetalt	buffet	0
+W	celtic	celticalt	celtic	0
+W	close	close	closeverb	1
+W	combine	combinealt	combine	1
+W	compound	compound	compoundverb	1
+W	compress	compressalt	compress	0
+W	conduct	conductnoun	conduct	1
+W	confines	confines	confinesalt	1
+W	conflict	conflict	conflictverb	1
+W	conjugate	conjugate	conjugatealt	1
+W	conscript	conscript	conscriptalt	1
+W	console	console	consoleverb	1
+W	construct	constructalt	construct	1
+W	consummate	consummate	consummatealt	1
+W	contest	contest	contestverb	1
+W	contract	contract	contractverb	1
+W	contrast	contrast	contrastalt	1
+W	converse	converse	conversealt	1
+W	convert	convertnoun	convert	1
+W	convict	convict	convictverb	1
+W	coordinate	coordinate	coordinatealt	1
+W	decrease	decreasealt	decrease	1
+W	defect	defect	defectverb	1
+W	degenerate	degenerate	degeneratealt	1
+W	delegate	delegate	delegateverb	1
+W	deliberate	deliberate	deliberatealt	1
+W	deviate	deviatealt	deviate	1
+W	diagnoses	diagnoses	diagnosesalt	1
+W	diffuse	diffuse	diffusealt	1
+W	discard	discardalt	discard	1
+W	discharge	discharge	dischargealt	1
+W	discount	discount	discountverb	1
+W	document	document	documentalt	1
+W	dove	dovealt	dove	0
+W	duplicate	duplicate	duplicateverb	1
+W	escort	escort	escortalt	1
+W	estimate	estimate	estimateverb	1
+W	excuse	excuse	excuseverb	1
+W	expatriate	expatriate	expatriatealt	1
+W	exploit	exploitalt	exploit	1
+W	export	export	exportalt	1
+W	expose	exposealt	expose	1
+W	extract	extractalt	extract	1
+W	fragment	fragment	fragmentalt	1
+W	frequent	frequent	frequentalt	1
+W	graduate	graduate	graduateverb	1
+W	house	house	houseverb	1
+W	impact	impact	impactalt	1
+W	implant	implant	implantalt	1
+W	implement	implementalt	implement	1
+W	import	import	importalt	1
+W	incline	incline	inclinealt	1
+W	increase	increase	increasealt	1
+W	increment	increment	incrementalt	1
+W	initiate	initiatealt	initiate	1
+W	insert	insert	insertalt	1
+W	insult	insult	insultalt	1
+W	intrigue	intriguealt	intrigue	0
+W	invalid	invalidnoun	invalid	0
+W	invert	invertalt	invert	1
+W	invite	invitealt	invite	1
+W	isolate	isolatealt	isolate	0
+W	laminate	laminate	laminatealt	1
+W	lead	leadmetal	lead	0
+W	learned	learnedalt	learned	0
+W	live	liveverb	live	0
+W	lives	livesalt	lives	0
+W	minute	minuteadj	minute	0
+W	misuse	misuse	misusealt	1
+W	mobile	mobilealt	mobile	0
+W	moderate	moderate	moderateverb	1
+W	nestle	nestlealt	nestle	0
+W	ornament	ornament	ornamentalt	1
+W	overthrow	overthrowalt	overthrow	1
+W	pasty	pastyalt	pasty	0
+W	perfect	perfect	perfectverb	1
+W	perfume	perfume	perfumealt	1
+W	permit	permit	permitverb	1
+W	pervert	pervert	pervertalt	1
+W	postulate	postulate	postulatealt	1
+W	precipitate	precipitatealt	precipitate	1
+W	predicate	predicate	predicatealt	1
+W	present	present	presentverb	1
+W	produce	producenoun	produce	1
+W	progress	progress	progressverb	1
+W	project	project	projectverb	1
+W	protest	protest	protestverb	1
+W	read	readpast	read	0
+W	reading	readingalt	reading	0
+W	rebel	rebel	rebelverb	1
+W	record	record	recordverb	1
+W	recount	recount	recountalt	1
+W	refund	refund	refundverb	1
+W	refuse	refusealt	refuse	1
+W	reject	rejectnoun	reject	1
+W	resume	resumealt	resume	1
+W	retard	retardalt	retard	1
+W	sake	sakealt	sake	0
+W	separate	separate	separateverb	1
+W	sow	sowalt	sow	0
+W	subordinate	subordinate	subordinatealt	1
+W	supplement	supplement	supplementalt	1
+W	suspect	suspect	suspectverb	1
+W	syndicate	syndicate	syndicatealt	1
+W	tear	tearalt	tear	0
+W	transform	transformalt	transform	0
+W	transplant	transplant	transplantalt	1
+W	transport	transport	transportverb	1
+W	upset	upsetalt	upset	1
+W	use	useverb	use	0
+W	uses	usesalt	uses	0
+W	wind	windverb	wind	0
+W	winds	windsverb	winds	0
+W	wound	woundpast	wound	0
+F	abstract|	-1.39
+F	abuses|c1-s	-0.39
+F	abuses|c1T	-2.53
+F	abuses|d1w	2.26
+F	abuses|p1=to	-0.61
+F	abuse|c1w	-0.13
+F	abuse|c2w	-0.49
+F	abuse|d1P	-0.1
+F	advocate|	0.29
+F	advocate|c2w	0.07
+F	advocate|cww	1.51
+F	advocate|d2D	0.21
+F	advocate|dPD	0.41
+F	affect|	2.51
+F	affect|c1-ive	-2.51
+F	affect|c3T	-2.51
+F	affect|d1D	0.95
+F	affect|d1w	0.17
+F	affect|d2w	0.73
+F	affiliate|	-0.96
+F	affiliate|c1w	-0.21
+F	aged|	2.39
+F	aged|c1P	-0.59
+F	aged|c1w	0.14
+F	aged|c2.	-0.45
+F	aged|d19	2
+F	aged|d1w	-0.57
+F	aged|d2w	-1.04
+F	aged|p2=,	-0.71
+F	aged|xPw	-1.23
+F	aggregate|d1.	0.8
+F	aggregate|d1P	0.46
+F	alternate|	-0.3
+F	alternate|d1-s	-0.68
+F	alternate|d1P	2.31
+F	alternate|d1w	-0.15
+F	alternate|d2-s	-0.17
+F	analyses|c2D	0.15
+F	analyses|c3#	0.07
+F	analyses|cww	1.36
+F	animate|	0.38
+F	animate|c2C	0.63
+F	animate|c2w	0.53
+F	animate|c3w	0.12
+F	animate|d1.	0.86
+F	animate|n2=,	-0.26
+F	animate|n2=.	0.66
+F	animate|x..	1
+F	appropriate|	-2.02
+F	articulate|	0.15
+F	articulate|c1T	0.06
+F	articulate|c1w	1.33
+F	articulate|d2D	0.7
+F	articulate|p1=to	0.27
+F	articulate|xww	1.69
+F	associate|c1T	-0.33
+F	associate|c2w	0.16
+F	associate|d1w	-0.22
+F	associate|n2=with	0.67
+F	associate|p1=to	-1
+F	attribute|	1.21
+F	bass|	2.04
+F	bass|c1-ed	-0.37
+F	bass|c1D	0.35
+F	bass|c2-s	0.87
+F	bass|c3#	-0.18
+F	bass|d1P	0.09
+F	bass|d1w	1.12
+F	bass|d2.	0.77
+F	bass|d2w	-0.5
+F	bass|n1=,	-1.8
+F	bass|p1=smallmouth	-1.46
+F	bass|yCw.	-1.32
+F	blessed|	0.46
+F	blessed|CAP	-2.14
+F	blessed|Cap	-1.48
+F	blessed|c1B	0.42
+F	blessed|c1D	-1.96
+F	blessed|c1w	0.62
+F	blessed|d1B	-0.77
+F	blessed|d1C	1.14
+F	blessed|d1D	0.7
+F	blessed|d1P	2.74
+F	blessed|d1U	0.7
+F	blessed|d1w	-0.05
+F	blessed|dww	-0.29
+F	blessed|p1=the	-0.53
+F	bow|CAP	-0.93
+F	bow|c-sD	-0.86
+F	bow|c1-'s	0.7
+F	bow|c1-ous	0.02
+F	bow|c1.	-0.12
+F	bow|c1w	-0.09
+F	bow|c2.	-0.4
+F	bow|c29	0.12
+F	bow|c3#	-0.07
+F	bow|c3-s	0.02
+F	bow|c3D	0.09
+F	bow|c3w	-0.06
+F	bow|cwD	0.27
+F	bow|d-'s.	0.12
+F	bow|d.#	0.18
+F	bow|d1-'s	0.23
+F	bow|d1-s	-0.26
+F	bow|d1.	-0.52
+F	bow|d1w	0.71
+F	bow|d2#	0.09
+F	bow|d2-ing	0.29
+F	bow|d2P	-0.14
+F	bow|n1=,	-0.39
+F	bow|n1=.	0.06
+F	bow|n2="	0.17
+F	bow|n2=None	0.05
+F	bow|n2=arrow	-0.82
+F	bow|n2=stern	0.64
+F	bow|p1=a	-0.29
+F	bow|p1=bulbous	0.21
+F	bow|p1=her	1.11
+F	bow|p1=the	1.06
+F	bow|p2=,	-0.65
+F	bow|p2=of	-0.57
+F	bow|xDP	-0.24
+F	bow|xwP	0.49
+F	bow|xww	-0.07
+F	bow|yDwP	0.31
+F	bow|ywP-'s	0.36
+F	buffet|	3.09
+F	buffet|CAP	-0.28
+F	buffet|c3.	-0.36
+F	buffet|d1.	-0.31
+F	buffet|d1D	-1.28
+F	buffet|dDw	-0.78
+F	buffet|n1=the	-0.85
+F	celtic|c1D	0.38
+F	celtic|c1w	-0.49
+F	celtic|c2.	0.14
+F	celtic|c2P	0.2
+F	celtic|c2w	-0.51
+F	celtic|cPD	0.61
+F	celtic|d-sw	-0.42
+F	celtic|d1-s	1.4
+F	celtic|d1B	-0.17
+F	celtic|d1P	-0.9
+F	celtic|d1w	2.23
+F	celtic|d2#	-0.17
+F	celtic|d2-ic	0.31
+F	celtic|d2.	0.5
+F	celtic|d2D	-1.03
+F	celtic|d2P	0.29
+F	celtic|d2w	-0.34
+F	celtic|n1="	-0.32
+F	celtic|n1=,	0.97
+F	celtic|p1=at	-1.04
+F	celtic|p1=for	-0.46
+F	close|c1D	2.53
+F	close|d1P	0.39
+F	close|d1T	-0.96
+F	close|d2#	0.15
+F	close|dPD	1.84
+F	close|n1=.	0.42
+F	close|n1=to	-0.21
+F	close|n2=None	0.74
+F	close|p2=at	5.33
+F	combine|	4.35
+F	combine|c1w	0.12
+F	compound|	-0.2
+F	compress|	1.45
+F	compress|c1T	1.37
+F	compress|c1w	-0.75
+F	compress|c3P	-1.08
+F	compress|c3w	0.9
+F	compress|d1D	1.2
+F	compress|d2w	1.25
+F	conduct|	0.78
+F	conduct|c1w	0.11
+F	conduct|c2w	1.2
+F	conduct|c3P	0.41
+F	conduct|d2.	0.61
+F	conduct|n2=,	2.11
+F	confines|	1.32
+F	confines|c2w	1.02
+F	confines|c3#	1.49
+F	confines|d1w	0.22
+F	conjugate|	-0.65
+F	conscript|	-0.32
+F	console|	-1.13
+F	construct|	2.29
+F	consummate|cCw	1.69
+F	consummate|p2=and	0.8
+F	contract|	-0.14
+F	contrast|	-0.02
+F	converse|	1.62
+F	converse|Cap	-0.93
+F	converse|c1w	1.88
+F	converse|c3w	0.23
+F	converse|d.#	0.25
+F	converse|d1P	1.08
+F	convert|	2.08
+F	convert|c1w	-0.01
+F	coordinate|	1.01
+F	coordinate|c2w	0.56
+F	coordinate|c3.	0.24
+F	decrease|	2.5
+F	decrease|c3P	0.64
+F	decrease|n1=in	-0.51
+F	defect|c1w	-0.38
+F	defect|d1.	0.16
+F	degenerate|c1-s	2.47
+F	degenerate|c1.	-0.24
+F	deliberate|	-1.18
+F	deviate|	4.38
+F	deviate|d1P	0.33
+F	diagnoses|c3#	0.88
+F	diagnoses|c3P	-0.07
+F	diagnoses|d1w	0.12
+F	diagnoses|d2P	1.07
+F	diffuse|c3w	0.03
+F	diffuse|d1P	0.24
+F	diffuse|d2w	0.53
+F	diffuse|n2=the	1.6
+F	diffuse|p1=and	-0.66
+F	discard|	3.19
+F	discard|c1C	0.01
+F	discharge|n2=the	0.59
+F	discount|	-1.35
+F	document|d1-s	0.1
+F	dove|	1.7
+F	dove|c1D	1.23
+F	dove|c3D	0.86
+F	dove|c3w	-0.5
+F	dove|d1.	0.73
+F	dove|d1P	-1.87
+F	dove|d2.	0.3
+F	duplicate|	-0.25
+F	duplicate|c1-s	-0.08
+F	duplicate|d1-s	-0.05
+F	estimate|	1
+F	estimate|c2w	0.16
+F	estimate|c3w	0.19
+F	estimate|d1D	0.06
+F	excuse|CAP	1.24
+F	excuse|dDw	0.2
+F	expatriate|	-0.77
+F	exploit|	2.32
+F	exploit|d1w	0.22
+F	exploit|xww	0.3
+F	export|d2w	0.42
+F	expose|	2.92
+F	expose|c2-s	0.98
+F	expose|d1-s	2.62
+F	extract|	0.62
+F	extract|d1-s	1.39
+F	frequent|	-1.13
+F	graduate|	-0.08
+F	graduate|d1w	-2.05
+F	impact|	-0.65
+F	implant|c2w	-1.07
+F	implant|d1w	-0.19
+F	implement|	1.98
+F	import|c1-s	-0.96
+F	import|c1C	-0.07
+F	import|c2-er	0.25
+F	import|d1.	0.12
+F	import|p1=and	-0.35
+F	incline|cDw	2.3
+F	incline|d1w	-0.31
+F	increase|	1.99
+F	increase|c3P	1.37
+F	increment|c3w	-0.57
+F	increment|d1.	0.31
+F	initiate|	2.93
+F	insert|	1.94
+F	insert|CAP	3.96
+F	insert|c1.	1.38
+F	insert|c1w	-0.17
+F	insert|c3-s	0.83
+F	insert|d2P	0.11
+F	insert|n1=,	0.07
+F	insult|c3T	0.21
+F	insult|d1w	0.49
+F	intrigue|	2.81
+F	intrigue|c1P	0.15
+F	intrigue|c1T	-1.43
+F	intrigue|d1.	1.56
+F	intrigue|d2.	-2.56
+F	intrigue|p1=to	-1.1
+F	invalid|	2.47
+F	invalid|CAP	-2.08
+F	invalid|c1D	-3.56
+F	invalid|c2D	-0.96
+F	invalid|cwD	-1.15
+F	invalid|d-er.	-0.12
+F	invalid|d1w	1.6
+F	invalid|d2w	0.71
+F	invalid|n2=the	-0.5
+F	invalid|p2=a	-1.35
+F	invalid|xD.	-0.17
+F	invert|	1.89
+F	invert|c1-s	-0.25
+F	invert|c2D	-0.66
+F	invert|c2w	0.85
+F	invert|c3-s	0.73
+F	invert|n1=sugar	-1.75
+F	invert|n2=.	1.04
+F	invite|	2.51
+F	invite|d1-s	0.58
+F	invite|d1T	-0.02
+F	invite|n1=to	-0.07
+F	isolate|	0.2
+F	isolate|c1-al	-0.14
+F	isolate|c1-ly	0.64
+F	isolate|c1D	-0.25
+F	isolate|c1T	1.89
+F	isolate|c1w	-0.57
+F	isolate|c2D	-1.58
+F	isolate|cww	-0.17
+F	isolate|d1-s	0.46
+F	isolate|d1D	1.89
+F	isolate|d1P	-0.68
+F	isolate|d2-s	0.42
+F	isolate|d2D	-0.31
+F	isolate|d2P	0.32
+F	isolate|d2w	0.52
+F	isolate|n1=of	-0.61
+F	isolate|p1=and	0.26
+F	isolate|p1=to	1.39
+F	isolate|p2=a	-0.3
+F	laminate|	-0.68
+F	lead|	0.98
+F	lead|Cap	-0.05
+F	lead|c##	-0.09
+F	lead|c1D	0.34
+F	lead|c1P	-0.37
+F	lead|c1T	0.07
+F	lead|c2C	-0.26
+F	lead|c2D	0.8
+F	lead|c3C	0.1
+F	lead|c3w	0.22
+F	lead|cww	-0.98
+F	lead|d-s.	0.32
+F	lead|d1-ed	-0.15
+F	lead|d1B	-3.02
+F	lead|d1D	0.71
+F	lead|d1T	0.32
+F	lead|d1w	0.42
+F	lead|d2P	0.01
+F	lead|d2w	0.1
+F	lead|n1=roles	0.42
+F	lead|n1=to	1.42
+F	lead|p1=of	-0.81
+F	lead|p1=the	0.96
+F	lead|p1=to	0.11
+F	lead|xP-ed	-0.17
+F	learned|	2.47
+F	learned|c1H	0.37
+F	learned|c1P	-1.08
+F	learned|c3#	0.72
+F	learned|d1-s	-1.5
+F	learned|d1D	0.42
+F	learned|d2.	-0.38
+F	learned|n2=of	-1.2
+F	lives|c1-ly	0.03
+F	lives|c1A	0.02
+F	lives|c1D	-3.15
+F	lives|c1H	1.4
+F	lives|c1Q	-0.45
+F	lives|c1w	0.08
+F	lives|c2-ed	-0.49
+F	lives|c2-er	0.09
+F	lives|c2P	-0.52
+F	lives|c3#	1.94
+F	lives|c3-s	-0.31
+F	lives|c3.	0.87
+F	lives|d1P	0.5
+F	lives|n1=in	1.38
+F	lives|n1=on	0.37
+F	lives|p1=currently	0.28
+F	lives|p2=their	-1.9
+F	live|	0.67
+F	live|CAP	0.12
+F	live|Cap	0.07
+F	live|c1-ed	0.46
+F	live|c1D	0.91
+F	live|c1M	-0.56
+F	live|c1P	0.39
+F	live|c1T	-1.51
+F	live|c1w	0.79
+F	live|c2-ed	0.39
+F	live|c2w	-0.51
+F	live|d1-ly	-0.79
+F	live|d1-s	1.45
+F	live|d1D	-0.05
+F	live|d1w	0.89
+F	live|d2-er	-0.03
+F	live|d2P	0.43
+F	live|n1=a	-0.34
+F	live|n1=in	-3.24
+F	live|p1=to	-1.47
+F	minute|	2.25
+F	minute|c19	0.25
+F	minute|c1w	0.78
+F	minute|c2D	1.23
+F	minute|xDw	-2.95
+F	minute|xPw	-4.33
+F	mobile|	2.95
+F	mobile|CAP	-0.55
+F	mobile|c1P	-0.22
+F	mobile|c1w	0.18
+F	mobile|c2w	-0.34
+F	mobile|c3.	-1.71
+F	mobile|d1w	1.14
+F	moderate|	-2.62
+F	moderate|c2w	-1.89
+F	nestle|	-0.9
+F	nestle|CAP	4.71
+F	nestle|Cap	4.08
+F	nestle|c1-s	-0.18
+F	nestle|dPD	-0.05
+F	ornament|	-1.64
+F	ornament|c1C	-0.48
+F	ornament|c3w	-0.64
+F	overthrow|	0.17
+F	overthrow|c2w	0.15
+F	overthrow|d1w	0.27
+F	overthrow|d2w	0.39
+F	pasty|	0.46
+F	pasty|CAP	1.35
+F	pasty|Cap	0.17
+F	pasty|c1D	1.48
+F	pasty|c1w	0.89
+F	pasty|c2D	1.64
+F	pasty|c2V	-0.07
+F	pasty|c3C	-1.51
+F	pasty|c3D	0.11
+F	pasty|c3w	0.58
+F	pasty|cBw	-0.76
+F	pasty|d.w	-0.78
+F	pasty|d1w	-0.99
+F	pasty|d2w	-0.31
+F	pasty|n1=products	-1.26
+F	pasty|n2=.	-0.44
+F	pasty|p1=cornish	0.05
+F	pasty|p1=the	0.13
+F	pasty|yBw.	-1.01
+F	perfect|	-1.04
+F	perfume|	-0.5
+F	permit|	1.23
+F	permit|c1-s	0.72
+F	permit|d1w	0.02
+F	pervert|c3#	2.34
+F	postulate|	0.18
+F	postulate|c1-s	0.91
+F	precipitate|	2.06
+F	precipitate|d1D	-0.3
+F	precipitate|d1w	0.73
+F	predicate|	-1.16
+F	present|	-0.98
+F	produce|	2.36
+F	produce|d1-s	0.74
+F	produce|dww	0.04
+F	progress|c1-s	1.1
+F	progress|d1P	-0.31
+F	progress|d2w	-0.71
+F	progress|n2=the	0.68
+F	progress|x-s.	1.59
+F	protest|	-0.03
+F	reading|	3.28
+F	reading|CAP	-5.33
+F	reading|Cap	-1.17
+F	reading|c1w	0.1
+F	reading|c2D	0.28
+F	reading|p1=,	-1.17
+F	read|	0.83
+F	read|CAP	0.58
+F	read|c1B	-2.25
+F	read|c1H	-2.53
+F	read|c1M	0.89
+F	read|c1T	0.41
+F	read|c2B	-1.82
+F	read|c2M	0.49
+F	read|c2P	0.1
+F	read|c3#	-0.47
+F	read|c3-s	0.44
+F	read|c3.	0.47
+F	read|cMA	0.33
+F	read|d1A	0.54
+F	read|d1P	-0.31
+F	read|d1w	-0.88
+F	read|d2-s	0.05
+F	read|d2w	-0.3
+F	read|n1=by	-1.14
+F	read|n1=only	0.08
+F	read|n1=the	0.06
+F	read|n2="	-0.02
+F	read|n2=the	-0.23
+F	read|n2=write	0.06
+F	read|p1=also	-0.9
+F	read|p1=to	1.68
+F	read|p2=,	-2.03
+F	read|p2=he	-0.94
+F	read|xD.	-0.67
+F	read|xww	-0.3
+F	rebel|d1w	-1.51
+F	rebel|n1=.	0.71
+F	record|	-0.3
+F	recount|	1.37
+F	recount|c2-ed	-0.44
+F	recount|c2P	1.74
+F	recount|d29	-2.91
+F	recount|dPD	1.56
+F	recount|n1=of	3.47
+F	refund|c2w	-0.42
+F	refuse|	1.79
+F	refuse|d1T	2.22
+F	refuse|d1w	0.91
+F	refuse|n1=to	1.6
+F	reject|	3.8
+F	reject|d2-s	0.1
+F	resume|	3.17
+F	retard|	2.77
+F	retard|c1C	0.11
+F	retard|c1w	0.22
+F	retard|c2w	0.65
+F	retard|p1="	-1.22
+F	sake|	-1.47
+F	sake|c3P	3.26
+F	sake|p2=for	5.78
+F	separate|	-0.13
+F	separate|d.#	0.14
+F	separate|d2#	0.09
+F	separate|n1=.	0.46
+F	separate|n2=None	1.28
+F	sow|CAP	-0.07
+F	sow|c1.	-0.3
+F	sow|c1C	0.68
+F	sow|c1D	-2.38
+F	sow|c1S	1.99
+F	sow|c1T	2.27
+F	sow|c1w	-0.3
+F	sow|c3D	-0.06
+F	sow|c3P	-0.06
+F	sow|d..	-0.09
+F	sow|d1-s	-0.12
+F	sow|d1.	-0.24
+F	sow|d1D	1.96
+F	sow|d2P	0.65
+F	sow|d2w	0.13
+F	sow|n1=,	0.59
+F	sow|p1=to	0.47
+F	sow|p2="	-0.85
+F	sow|p2=the	-0.85
+F	subordinate|	-1.21
+F	subordinate|c2w	-0.19
+F	subordinate|c3w	-0.42
+F	suspect|	0.71
+F	syndicate|	-0.19
+F	tear|	1.18
+F	tear|c-ingD	-0.89
+F	tear|c1T	0.24
+F	tear|c2-ed	-0.19
+F	tear|c2D	0.74
+F	tear|c2w	0.54
+F	tear|c3-er	-0.23
+F	tear|c3-s	-0.43
+F	tear|c3P	0.13
+F	tear|c3w	0.39
+F	tear|d1-s	-1.09
+F	tear|d1P	0.11
+F	tear|d2.	-0.35
+F	tear|d2w	0.78
+F	tear|n1=down	0.41
+F	tear|n1=drop	-2.42
+F	tear|n1=gas	-3.36
+F	tear|p1=to	0.58
+F	tear|xD.	-0.62
+F	transform|	0.36
+F	transform|c1-er	-0.39
+F	transform|c1-ly	1.08
+F	transform|c1.	1.07
+F	transform|c1D	-1.56
+F	transform|c1M	0.72
+F	transform|c1T	1.89
+F	transform|c1w	-0.34
+F	transform|c2D	-1.53
+F	transform|c2w	-0.15
+F	transform|c3w	0.17
+F	transform|d1.	-0.84
+F	transform|d1B	-0.84
+F	transform|d1D	1.21
+F	transform|d1w	0.26
+F	transform|n1=into	1.61
+F	transform|n2=into	0.04
+F	transform|p1=fourier	-0.98
+F	transform|p1=to	0.92
+F	transform|p2=the	-0.21
+F	transform|xw.	-0.41
+F	transplant|d1-s	-1.01
+F	transport|	-0.71
+F	transport|d2C	0.31
+F	upset|c#w	1.03
+F	upset|c2w	-0.27
+F	upset|c3.	0.41
+F	upset|d1w	1.39
+F	upset|d2w	-0.21
+F	upset|n1=about	-0.73
+F	upset|n1=in	1.23
+F	upset|n1=with	-1.52
+F	upset|n2=the	1.49
+F	upset|xB.	2.37
+F	upset|xBP	2.38
+F	upset|y#ww	0.13
+F	uses|	1.39
+F	uses|CAP	-0.07
+F	uses|c1-al	-1.86
+F	uses|c1H	0.15
+F	uses|c1w	1.05
+F	uses|c3#	1.14
+F	uses|c3-tion	-0.35
+F	uses|c3w	0.44
+F	uses|d.#	-0.38
+F	uses|d1.	-0.03
+F	uses|d1D	1.23
+F	uses|d1P	-0.54
+F	uses|d1w	0.54
+F	uses|d2#	-0.08
+F	uses|n1=.	-0.07
+F	uses|n1=of	-2.6
+F	uses|n2=None	-0.26
+F	use|c1-s	-1.01
+F	use|c1A	-1.39
+F	use|c1P	0.93
+F	use|c1T	-0.49
+F	use|c1w	0.9
+F	use|c2D	0.6
+F	use|c2P	1.38
+F	use|d1.	0.77
+F	use|d1D	-2.6
+F	use|d1P	3.03
+F	use|d1w	-0.9
+F	use|d2-s	-0.4
+F	use|p1=to	-0.19
+F	use|p2=a	0.13
+F	winds|	2.96
+F	winds|c1H	-2.66
+F	winds|c2w	0.5
+F	winds|cDw	-2.05
+F	winds|n1=through	-1.93
+F	winds|n1=up	-0.61
+F	winds|p1=strong	0.06
+F	wind|	2.91
+F	wind|c2-s	-0.77
+F	wind|c2D	0.24
+F	wind|c2w	0.4
+F	wind|d1w	-0.72
+F	wind|d2.	0.54
+F	wind|d2w	-0.5
+F	wind|n1=down	-1.94
+F	wind|p1=the	0.29
+F	wound|	1.89
+F	wound|c1-ly	-0.36
+F	wound|c1-s	-2.28
+F	wound|c1B	-1.31
+F	wound|c1D	1.45
+F	wound|d1w	-2.44
+F	wound|d2-s	-0.4
+F	wound|d2B	0.05
+F	wound|dw.	0.86
+F	wound|n1=on	-0.7
+F	wound|n1=up	-2.05
+F	wound|n2=,	0.36
+F	wound|p1=gunshot	0.29
+F	|	-2.75
+F	|CAP	-2.81
+F	|c#-s	2.37
+F	|c#D	-0.06
+F	|c#w	0.2
+F	|c-erC	-0.33
+F	|c-erw	0.51
+F	|c-s-ly	0.05
+F	|c-sA	0.69
+F	|c-sD	0.4
+F	|c-sw	-0.25
+F	|c-tionT	-0.92
+F	|c.9	-0.16
+F	|c.D	0.06
+F	|c.w	0.06
+F	|c1-'s	-0.83
+F	|c1-al	-2.36
+F	|c1-ed	-0.91
+F	|c1-ic	-0.8
+F	|c1-ing	-0.79
+F	|c1-ly	2.6
+F	|c1-s	2.33
+F	|c1.	0.57
+F	|c19	-0.3
+F	|c1A	2.4
+F	|c1B	-0.5
+F	|c1C	1.41
+F	|c1D	-1.5
+F	|c1H	4.03
+F	|c1M	7.23
+F	|c1O	3.29
+F	|c1P	-2.21
+F	|c1S	5.09
+F	|c1T	3.22
+F	|c2-'s	-0.16
+F	|c2-ed	-0.16
+F	|c2-ing	-0.46
+F	|c2-ment	-0.28
+F	|c2-s	0.98
+F	|c2.	0.24
+F	|c29	-0.97
+F	|c2A	0.18
+F	|c2B	-1.15
+F	|c2D	-0.14
+F	|c2M	2.19
+F	|c2O	1.53
+F	|c2P	-0.53
+F	|c2S	1.3
+F	|c2T	0.85
+F	|c3-al	-0.52
+F	|c3-ed	-0.08
+F	|c3-ing	-0.56
+F	|c3-ly	-0.63
+F	|c3-s	0.12
+F	|c39	-0.43
+F	|c3A	0.12
+F	|c3B	-0.26
+F	|c3C	0.49
+F	|c3D	-0.33
+F	|c3M	0.91
+F	|c3O	0.89
+F	|c3P	-0.43
+F	|c3T	0.98
+F	|cBT	0.19
+F	|cCw	0.79
+F	|cD-ly	-0.36
+F	|cD-s	1.54
+F	|cD.	-1.05
+F	|cDw	0.19
+F	|cOO	0.88
+F	|cPD	-0.14
+F	|cQ-ly	0.07
+F	|cQw	-0.84
+F	|cTw	-0.53
+F	|cw-s	-0.14
+F	|cw.	0.17
+F	|cwC	0.5
+F	|cwD	-0.6
+F	|cwT	-0.08
+F	|d-edP	-0.49
+F	|d-er-s	-0.6
+F	|d-ing.	-0.63
+F	|d-ivew	0.68
+F	|d-lyP	1.03
+F	|d-s-ed	0.1
+F	|d-s.	-0.2
+F	|d-sT	0.11
+F	|d-tionw	-0.1
+F	|d.C	-0.48
+F	|d1-'s	2.51
+F	|d1-al	0.37
+F	|d1-ed	-0.77
+F	|d1-er	-0.38
+F	|d1-ity	-0.12
+F	|d1-ive	0.94
+F	|d1-ly	1.42
+F	|d1-s	-0.77
+F	|d1-tion	-0.32
+F	|d1.	-1.02
+F	|d19	0.44
+F	|d1B	-2.41
+F	|d1C	-0.48
+F	|d1D	3.96
+F	|d1P	-0.51
+F	|d1Q	1.61
+F	|d1T	-0.09
+F	|d1U	5.97
+F	|d1V	-0.56
+F	|d2-al	0.27
+F	|d2-ed	-0.68
+F	|d2-ity	0.41
+F	|d2-s	0.23
+F	|d2.	-0.57
+F	|d2B	-1.52
+F	|d2H	-0.2
+F	|d2M	-0.98
+F	|d2O	0.09
+F	|d2T	0.59
+F	|d2V	-0.72
+F	|dC-s	0.44
+F	|dCw	-0.26
+F	|dP-s	-0.23
+F	|dPw	0.25
+F	|dTD	-0.8
+F	|dw-s	0.13
+F	|dw.	-0.33
+F	|n1=(	-0.98
+F	|n1=,	0.07
+F	|n1=and	-0.19
+F	|n1=every	-0.53
+F	|n1=for	-0.4
+F	|n1=goods	0.53
+F	|n1=held	-0.32
+F	|n1=in	-0.39
+F	|n1=into	1.36
+F	|n1=it	1.74
+F	|n1=of	-2.8
+F	|n1=on	-0.2
+F	|n1=others	0.41
+F	|n1=over	-0.03
+F	|n1=that	-2.34
+F	|n1=the	0.16
+F	|n1=through	0.05
+F	|n1=unique	1.33
+F	|n1=which	-1.3
+F	|n1=with	0.47
+F	|n2="	0.87
+F	|n2=(	-0.57
+F	|n2=7	0.63
+F	|n2=and	0.15
+F	|n2=as	0.87
+F	|n2=for	-0.05
+F	|n2=from	0.06
+F	|n2=he	-0.15
+F	|n2=in	-0.12
+F	|n2=into	0.64
+F	|n2=jones	0.36
+F	|n2=of	-0.21
+F	|n2=state	-0.54
+F	|n2=the	0.35
+F	|n2=to	0.05
+F	|n2=using	0.26
+F	|n2=with	0.49
+F	|p1=)	0.36
+F	|p1=a	-1.59
+F	|p1=also	0.49
+F	|p1=an	-1.89
+F	|p1=and	0.09
+F	|p1=either	3.01
+F	|p1=helped	3.57
+F	|p1=his	-0.19
+F	|p1=is	-0.73
+F	|p1=of	-0.11
+F	|p1=people	0.57
+F	|p1=re	2.03
+F	|p1=rights	-0.77
+F	|p1=some	1.43
+F	|p1=that	3.45
+F	|p1=the	-1.69
+F	|p1=then	1.41
+F	|p1=they	0.36
+F	|p1=to	2.61
+F	|p1=which	3.51
+F	|p2=,	0.07
+F	|p2=.	-0.27
+F	|p2=a	-2.97
+F	|p2=an	-2.56
+F	|p2=and	0.55
+F	|p2=due	-2.31
+F	|p2=his	0.22
+F	|p2=human	-1.87
+F	|p2=the	-0.76
+F	|p2=to	0.72
+F	|p2=used	0.3
+F	|x#w	-0.22
+F	|x-erD	0.45
+F	|x-ly.	-1.27
+F	|x-lyP	0.39
+F	|x-sP	0.1
+F	|x..	0.81
+F	|xC-er	-1.13
+F	|xCT	-0.19
+F	|xCw	0.13
+F	|xP-s	0.44
+F	|xT.	0.73
+F	|xTC	0.57
+F	|xw.	-0.46
+F	|y##w	-0.43
+F	|y#ww	0.44
+F	|y-s-sw	-0.16
+F	|y-sT-s	-0.91
+F	|yDwP	-0.5
+F	|yw-sw	0.42
+F	|yw.w	0.23
+F	|ywC-s	0.9
+F	|ywT-s	-0.4
+F	|yww-s	0.63
+F	|yww.	-0.37
+F	|ywwP	-0.2

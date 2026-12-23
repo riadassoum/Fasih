@@ -21,7 +21,8 @@ Fasih itself is under the GNU General Public License, version 3 or later (LICENS
 ## Dictionaries
 
 - **English lexicon**: built from RHVoice's own, the CMU Pronouncing Dictionary (Carnegie Mellon University, BSD licence), Wiktionary pronunciations gathered by WikiPron (Wiktionary's text under Creative Commons Attribution-ShareAlike, CC-BY-SA-4.0.txt) and espeak-ng (GNU General Public License 3 or later, licenses/LICENSE).
-- **French lexicon**: ipa-dict (open-dict-data, MIT licence), corrected and extended from Wiktionary (CC-BY-SA-4.0.txt) and espeak-ng.
+- **English words with two readings** (en_homograph_model.tsv): learnt from Google's Wikipedia homograph data (github.com/google-research-datasets/WikipediaHomographData), Apache License 2.0 (Apache-2.0.txt).
+- **French lexicon**: ipa-dict (open-dict-data, MIT licence), corrected and extended from Wiktionary and Lexique 3 (Boris New and Christophe Pallier, lexique.org), both CC-BY-SA-4.0.txt, and espeak-ng.
 - **British English pronunciations**: espeak-ng's en-GB data (GNU General Public License 3 or later).
 
 ## Convert text to audio

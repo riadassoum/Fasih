@@ -10,8 +10,8 @@ OUT=${1:-$HERE/French}
 LEX=${LEX:-$HERE/fr_lexicon.txt}
 # 2.2: the lexicon is built again whenever its corrections (fr_extra.tsv) or its builder are newer than it, not only when
 # it is missing; the downloaded sources are kept in build/fr_lexsrc so that needs no network the second time
-EXTRA=$HERE/../tools/lexicons/fr_extra.tsv; BUILDER=$HERE/../tools/lexicons/build_fr_lexicon.py
-if [ ! -s "$LEX" ] || [ "$EXTRA" -nt "$LEX" ] || [ "$BUILDER" -nt "$LEX" ]; then
+EXTRA=$HERE/../tools/lexicons/fr_extra.tsv; BUILDER=$HERE/../tools/lexicons/build_fr_lexicon.py; LEXIQUE=$HERE/../tools/lexicons/fr_lexique.tsv
+if [ ! -s "$LEX" ] || [ "$EXTRA" -nt "$LEX" ] || [ "$LEXIQUE" -nt "$LEX" ] || [ "$BUILDER" -nt "$LEX" ]; then
   SRC=${LEXSRC:-$HERE/../build/fr_lexsrc}; mkdir -p "$SRC"
   [ -s "$SRC/fr_FR.txt" ] || curl -fsSL -o "$SRC/fr_FR.txt" https://raw.githubusercontent.com/open-dict-data/ipa-dict/master/data/fr_FR.txt
   [ -s "$SRC/fra.tsv" ] || curl -fsSL -o "$SRC/fra.tsv" https://raw.githubusercontent.com/CUNY-CL/wikipron/master/data/scrape/tsv/fra_latn_broad.tsv
@@ -29,6 +29,7 @@ for f in g2p syl tok downcase gpos spell numbers key msg lseq; do
   python3 "$RH/src/scripts/general/att2bin" $f.att "$OUT/$f.fst"
 done
 python3 "$RH/src/scripts/general/dtree2bin" phrasing.tree "$OUT/phrasing.dt"
+python3 "$RH/src/scripts/general/dtree2bin" dur-mod.tree "$OUT/dur-mod.dt"
 cp phonemes.xml "$OUT/"
 cp "$HERE/../lang/Arabic/labelling.xml" "$OUT/labelling.xml"
 python3 - "$OUT/graph.txt" <<'PY'

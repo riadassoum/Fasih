@@ -90,50 +90,68 @@ w("alphabet.foma", "define Letter [" + " | ".join(q(c) for c in LOWER) + "] ;\n"
   "define Apos %' | %’ ;\n")
 
 # ------------------------------------------------------------------ letter-to-sound fallback
-# (graphemes, phones, left context, right context); applied in one leftmost-longest pass,
-# every rule seeing the original spelling. "#" = word boundary. Unmatched letters are silent.
+# For words the lexicon lacks: names, new words, rare forms. (graphemes, phones, left context, right context); applied one
+# after another, longer spellings first. "#" = word boundary.
+# 3.1: written again and measured on 12,000 words of Lexique 3 with the lexicon switched off: 31% of them were wrong,
+# mostly because a silent final e was erased before the consonant in front of it was looked at (croisade read "croisa").
+# A silent letter now leaves a mark until the end, and c, g and s take their soft sound from the spelling, first of all.
 FRONT = '[e|i|y|é|è|ê|ë|î|ï]'
 NV = '[C - [n|m]]'                  # not followed by a vowel or n/m: nasal context (or the end)
+END, ENDS = ".#.", '[s] .#.'
 R = []
 def r(g, p, L="", Rc=""):
     R.append((g, p, L, Rc))
+def rs(g, p, L=""):
+    """a word ending, with and without the plural s"""
+    r(g, p, L, END); r(g + "s", p, L, END)
 for g in ("aim", "ain", "eim", "ein"): r(g, "en", "", NV)
-r("oin", "w en", "", NV); r("ien", "j en", "", NV)
-for g in ("an", "am", "en", "em"): r(g, "an", "", NV)
+r("ien", "j an", "", "[ç|t] [e|é|i|a|è]"); r("oin", "w en", "", NV); r("ien", "j en", "", NV); r("yen", "j en", "", NV); r("éen", "e en", "", NV)
+for g in ("an", "am", "en", "em", "aen", "aon"): r(g, "an", "", NV)
 for g in ("on", "om"): r(g, "on", "", NV)
 for g in ("in", "im", "yn", "ym", "un", "um"): r(g, "en", "", NV)
-r("eau", "o"); r("au", "o"); r("ou", "u"); r("où", "u"); r("oû", "u"); r("ou", "w", "", "V")
-r("oi", "w a"); r("oî", "w a"); r("oy", "w a j", "", "V")
+r("um", "O m", "", END); r("ium", "j O m", "", END)
+r("eau", "o"); r("au", "o"); r("ou", "u"); r("où", "u"); r("oû", "u"); r("ou", "w", "", '[a|e|é|è|i]')
+r("oi", "w a"); r("oî", "w a"); r("oy", "w a j", "", "V"); r("oê", "w a"); r("uy", "hw i j", "", "V")
 for g in ("ai", "aî", "ei", "ê"): r(g, "E")
-r("ay", "E j", "", "V"); r("eu", "eu"); r("œu", "eu"); r("eû", "eu"); r("œ", "eu")
-# 2.1: a final -ce / -ge keeps its soft consonant (inférence, not inférenk), and -ement / -ément / -amment
-# words are adverbs or nouns (authentiquement, entraînement): the m and the nasal are heard
-r("ci", "s j", "", "V"); r("ci", "s i"); r("cé", "s e"); r("cè", "s E"); r("cy", "s i")
-r("gi", "zh j", "", "V"); r("gi", "zh i"); r("gé", "zh e"); r("gè", "zh E"); r("gy", "zh i")
-r("ce", "s", "", ".#."); r("ces", "s", "", ".#."); r("ge", "zh", "", ".#."); r("ges", "zh", "", ".#.")
-r("ement", "ax m an", "C", ".#."); r("ément", "e m an", "", ".#."); r("emment", "a m an", "", ".#.")
-r("amment", "a m an", "", ".#."); r("ements", "ax m an", "C", ".#.")
-r("er", "e", "V C*", ".#."); r("ez", "e", "", ".#."); r("et", "E", "", ".#.")
-r("es", "", "V C*", ".#."); r("ent", "", "V C*", ".#.")
-r("ail", "a j", "", ".#."); r("eil", "E j", "", ".#."); r("ouil", "u j", "", ".#.")
-r("aill", "a j"); r("eill", "E j"); r("ouill", "u j"); r("ill", "i j", "C", "")
+r("ay", "E j", "", "V"); r("ey", "E j", "", "V"); r("ay", "E"); r("ey", "E")
+r("eu", "eu"); r("œu", "eu"); r("eû", "eu"); r("œ", "eu"); r("oeu", "eu")
+r("ement", "ax m an", "C", END); r("ements", "ax m an", "C", END); r("ement", "m an", "V", END); r("ements", "m an", "V", END)
+rs("ément", "e m an"); rs("emment", "a m an"); rs("amment", "a m an"); rs("ment", "m an")
+r("aient", "E", "", END); r("oient", "w a", "", END); r("uent", "y", "C", END); r("quent", "k", "", END); r("guent", "g", "", END)
+r("ents", "an", "", END); r("ient", "j an", "[c|ç]", END); r("ient", "i", "[f|l|r|p|d|g|b]", END); r("ients", "j an", "", END)
+for g in ("cent", "gent", "quent", "lent", "dent"):
+    pass                              # verbs and adjectives alike: the verb's silent ending stays the rule
+r("er", "e", "V C*", END); r("ers", "e", "V C*", END); r("ier", "j e", "", END); r("iers", "j e", "", END)
+r("ez", "e", "", END); rs("et", "E"); r("ets", "E", "", END)
+r("es", "", "V C*", END); r("ent", "", "V C*", END)
+rs("ail", "a j"); rs("eil", "E j"); rs("euil", "eu j"); rs("ouil", "u j"); rs("ueil", "eu j")
+r("aill", "a j"); r("eill", "E j"); r("ouill", "u j"); r("euill", "eu j"); r("ueill", "eu j"); r("uill", "hw i j"); r("ill", "i j", "C", "")
 r("a", "a"); r("à", "a"); r("â", "a"); r("é", "e"); r("è", "E"); r("ë", "E")
-r("i", "i"); r("î", "i"); r("ï", "i"); r("i", "j", "", "V")
-r("o", "O"); r("o", "o", "", ".#."); r("o", "o", "", "[s|t|x] .#."); r("ô", "o")
+r("i", "i"); r("î", "i"); r("ï", "i"); r("i", "j", "", "V"); r("i", "i j", "[b|c|d|f|g|k|p|t|v] [r|l]", "V"); r("ï", "j", "V", "V")
+r("o", "O"); r("o", "o", "", END); r("o", "o", "", "[s|t|x] .#."); r("ô", "o"); r("o", "o", "", "[z]")
 r("u", "y"); r("û", "y"); r("ù", "y"); r("ü", "y"); r("u", "hw", "", "[i|é|è|e|a]")
-r("y", "i"); r("y", "j", "V", "V")
-r("e", "", "V C*", ".#."); r("e", "E", "", "[C - [r|l]] C"); r("e", "E", "", "[x]"); r("e", "ax")
-r("ch", "sh"); r("ph", "f"); r("th", "t"); r("gn", "gn"); r("qu", "k"); r("gu", "g", "", FRONT)
-r("ge", "zh", "", "[a|o|u]"); r("c", "s", "", FRONT); r("ç", "s"); r("c", "k"); r("cc", "k s", "", FRONT)
-r("cc", "k"); r("ck", "k"); r("sc", "s", "", FRONT)
-r("g", "zh", "", FRONT); r("g", "g"); r("ss", "s"); r("s", "z", "V", "V"); r("s", "s")
-r("tion", "s j on"); r("x", "k s"); r("x", "g z", ".#. e", "V"); r("z", "z"); r("h", ""); r("j", "zh")
-r("w", "w"); r("k", "k"); r("q", "k")
+r("y", "i"); r("y", "j", "V", "V"); r("y", "j", "", "V")
+r("e", "", "V C*", END); r("e", "", "V", "")
+r("e", "E", "", "[C - [s|t|d|z|x|p]] .#."); r("e", "ax", ".#. r", "{ss}"); r("e", "ax", "", "{gn}"); r("e", "ax")
+r("ch", "sh"); r("ch", "k", "", "[r|l|n|m|t]"); r("sch", "sh"); r("ph", "f"); r("th", "t"); r("rh", "r"); r("gn", "gn"); r("qu", "k"); r("cqu", "k")
+r("que", "k", "", END); r("ques", "k", "", END); r("gue", "g", "", END); r("gues", "g", "", END)
+r("gu", "g", "", FRONT); r("gu", "g", "", "[an|on]") if False else None
+r("ç", "s"); r("sç", "s"); r("c", "k"); r("cç", "k s"); r("cc", "k"); r("ck", "k")
+r("g", "g"); r("gg", "g"); r("ss", "s"); r("s", "s"); r("ct", "k t", "", END); r("cts", "k t", "", END)
+r("tion", "s j on", "", NV); r("tions", "s j on", "", END); r("stion", "s t j on", "", NV); r("stions", "s t j on", "", END)
+r("tionn", "s j O n"); r("stionn", "s t j O n"); r("tieu", "s j eu"); r("tiel", "s j E l"); r("tial", "s j a l"); r("tiau", "s j o")
+r("x", "k s"); r("x", "g z", ".#. e", "V"); r("exh", "E g z", ".#."); r("z", "z"); r("zz", "z"); r("h", ""); r("j", "zh")
+r("w", "w"); r("aw", "o"); r("k", "k"); r("q", "k"); r("kk", "k"); r("xç", "k s")
+r("psych", "p s i k"); r("tech", "t E k"); r("sh", "sh"); r("oo", "u"); r("ee", "i")
+r("ayent", "E j", "", END); r("oyent", "w a", "", END); r("uyent", "hw i", "", END); r("yent", "j", "", END)
+r("ke", "k", "", END); r("kes", "k", "", END); r("kent", "k", "", END)
 for c in "bdflmnprtv":
     r(c, c); r(c + c, c)
 for c in "tdsxzpg":
-    r(c, "", "", ".#.")
-r("ll", "l")
+    r(c, "", "", END)
+for c in ("ts", "ds", "ps", "gs", "rds", "rts", "rd", "rt", "rs"):
+    r(c, "r" if c[0] == "r" else "", "", END)
+r("mb", "", "", END) if False else None
 
 def ctx(s):
     s = s.replace("[C - [n|m]]", "\x01").replace("[C - [r|l]]", "\x02")
@@ -144,7 +162,7 @@ def grs(g):
     return "{" + g + "}" if len(g) > 1 else q(g)
 
 def phs(p):
-    return "[" + " ".join(q("#" + x) for x in p.split()) + "]" if p else "0"
+    return "[" + " ".join(q("#" + x) for x in p.split()) + "]" if p else q("#_")      # silent: marked, erased at the end
 
 # one rule after another: longer spellings first, and within a length the rules with a context
 # before the general one (the outputs are #-symbols, so a later rule never rewrites them)
@@ -165,11 +183,20 @@ define VPh [{" | ".join(q("#" + x) for x in VOWELS)}] ;
 define CPh [{" | ".join(q("#" + x) for x in CONS + GLIDES)}] ;
 define VX V | VPh ;
 define CX C | CPh ;
-define NMC [CX - ["n" | "m" | "#n" | "#m"]] | .#. ;
+define NMC [CX - ["n" | "m" | "#n" | "#m" | "#j" | "#w" | "#hw"]] | .#. ;
 define NRC [CX - ["r" | "l" | "#r" | "#l"]] ;
-define LTS {rules} ;
+# the soft c, g and s, from the spelling itself
+define Soft [["c" -> "ç" || _ {FRONT}] .o. [{{ge}} -> "j" || _ [a|o|â|ô]] .o. ["g" -> "j" || _ {FRONT}] .o.
+  ["s" -> "z" || V _ V] .o. ["s" -> "z" || .#. t r a n _ V] .o. ["s" -> "z" || .#. d é _ h] .o. [{{tz}} -> "z"] .o.
+  [{{cqu}} -> k, {{qu}} -> k] .o. [{{gu}} -> {{gg}} || _ [{FRONT[1:-1]}|a|o]] .o. ["b" -> "p" || _ [s|t|ç]] .o.
+  ["e" -> 0 || .#. _ {{emm}}] .o.
+  ["e" -> "#ax" || .#. r _ {{ss}}] .o. ["e" -> "è" || _ [{{tt}}|{{ll}}|{{nn}}|{{rr}}|{{ss}}|{{ff}}|{{pp}}|{{cc}}|{{mm}}|{{bb}}|{{dd}}|"x"]] .o.
+  ["e" -> "è" || _ [[[C - ["n"|"m"|"h"]] [C - ["r"|"l"|"h"]]] - [{{ss}}|{{gn}}]] Letter] .o.
+  ["e" -> "è" || _ [C - ["n"|"m"|"h"]] [C - ["r"|"l"|"h"|"s"]] .#.] .o. ["e" -> "è" || _ l s .#.]] ;
+define LTS Soft .o.
+  {rules} ;
 define Ren [{" | ".join(f'{q("#" + x)}:{q(x)}' for x in PH)}] ;
-define Clean [[Letter | %'] -> 0] .o. Ren* ;
+define Clean [[Letter | %' | "#_"] -> 0] .o. Ren* ;
 define Rules LTS .o. Clean ;
 define Word Lex .P. Rules ;
 define Clitic [{{l'}}:"l" | {{d'}}:"d" | {{j'}}:"zh" | {{c'}}:"s" | {{s'}}:"s" | {{n'}}:"n" | {{m'}}:"m" | {{t'}}:"t" |
@@ -305,6 +332,23 @@ w("phrasing.tree", """((R:Word.n.name is 0)
     ((NB))))
   ((NB))))
 """)
+
+# ------------------------------------------------------------------ how long vowels last (3.1)
+# Elise against the speaker she is made from (SIWIS: 420 sentences, the same text, aligned phone by phone): a vowel between
+# consonants lasts as long as hers (1% off), but two vowels in a row were 16% too short, the same vowel twice (a eu une)
+# 35%, the last vowel before a pause 22% and the last consonant 19%. RHVoice reads this as dur-mod.dt: percent of the
+# compact voice's own length (premium voices are recordings and do not read it).
+PAIR, SAME, FINAL_V, FINAL_C = 116, 135, 122, 119
+_yes = lambda question, a, b: "((%s)\n %s\n %s)" % (question, a, b)
+_len = lambda n: "((%d))" % n
+_vow = " ".join('"%s"' % v for v in VOWELS)
+_same = _len(PAIR)
+for _v in VOWELS:
+    _same = _yes("name is %s" % _v, _yes("p.name is %s" % _v, _len(SAME), _yes("n.name is %s" % _v, _len(SAME), _len(PAIR))), _same)
+_pair = _yes("p.name in (%s)" % _vow, _same, _yes("n.name in (%s)" % _vow, _same, _len(100)))
+w("dur-mod.tree", _yes("name in (%s)" % _vow,
+                      _yes("n.name is pau", _len(FINAL_V), _yes("n.n.name is pau", _len(FINAL_V), _pair)),
+                      _yes("name is pau", _len(100), _yes("n.name is pau", _len(FINAL_C), _len(100)))) + "\n")
 
 # ------------------------------------------------------------------ phonemes.xml
 VF = {"i": ("h", "f", "-", "-"), "e": ("m", "f", "-", "-"), "E": ("m", "f", "-", "-"), "a": ("l", "c", "-", "-"),

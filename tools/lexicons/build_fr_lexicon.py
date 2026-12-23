@@ -2,6 +2,7 @@
 
 Sources:
  1. fr_extra.tsv: Fasih's own entries (computing, brands, names), which override everything;
+ 1b. fr_lexique.tsv (3.1): words and corrections from Lexique 3 (CC BY-SA 4.0);
  2. ipa-dict fr_FR (MIT), about 246,000 word forms, corrected by Wiktionary (WikiPron, CC BY-SA) where the two disagree:
     ipa-dict has real mistakes in frequent words (viennent read « vienn », faisait with è, fasse with an r);
     ipa-dict is kept when one of Wiktionary's variants agrees with it, and for verbs in -ent, which Wiktionary
@@ -49,6 +50,12 @@ for line in open(EXTRA, encoding="utf-8"):
     line = line.split("#")[0].strip()
     if line:
         w, p = line.split("\t"); lex[w] = p; src[w] = "extra"
+
+# 3.1: Lexique's words and the corrections made with it (see the file's first lines)
+for line in open(os.path.join(os.path.dirname(os.path.abspath(EXTRA)), "fr_lexique.tsv"), encoding="utf-8"):
+    if line[0] != "#":
+        w, p = line.rstrip("\n").split("\t")
+        if w not in lex: lex[w] = p; src[w] = "lexique"
 
 wp = {}
 for line in open(WP, encoding="utf-8"):

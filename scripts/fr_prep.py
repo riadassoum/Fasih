@@ -14,7 +14,7 @@ NO_LIAISON_NEXT = {
     "honte", "hors", "huit", "huitième", "hibou", "hiboux", "hall", "halte", "hamac", "hameau", "hanche",
     "handicap", "hangar", "hareng", "harpe", "hausse", "hérisson", "hêtre", "hockey", "homard", "hongrois",
     "hollande", "hublot", "huer", "hurler", "hutte", "onze", "onzième", "oui", "ouistiti", "yaourt", "yoga",
-    "yacht", "et", "ou", "où",
+    "yacht", "et", "ou", "où", "égale",
 }
 # word -> liaison consonant (the common, obligatory or near-obligatory ones)
 LINK = {}
@@ -37,11 +37,12 @@ for w in ("petits petites grands grandes bons bonnes beaux belles nouveaux nouve
 for w in "comment fort vont avaient seront serait sont ont".split():
     LINK.setdefault(w, "t")
 LINK["ont"] = "t"
+LINK.update({"cents": "z", "vingts": "z"})     # 3.1: deux cents euros, quatre-vingts ans
 
 ABBR = [(r"\bM\.\s", "Monsieur "), (r"\bMM\.\s", "Messieurs "), (r"\bMme\b\.?", "Madame"),
         (r"\bMlle\b\.?", "Mademoiselle"), (r"\bDr\b\.?", "Docteur"), (r"\bSt\b\.?", "Saint"),
         (r"\betc\.", "et cetera"), (r"\bp\.\s?ex\.", "par exemple"), (r"\bn°\s?", "numéro "),
-        (r"(\d)\s?%", r"\1 pour cent"), (r"(\d)\s?€", r"\1 euros"), (r"(\d)\s?\$", r"\1 dollars")]
+        (r"(\d)\s?%", r"\1 pour cent")]
 _L = "A-Za-zÀ-ÖØ-öø-ÿŒœ"
 _TOKEN = re.compile("‿?[" + _L + "]+(?:'[" + _L + "]+)*'?|[^\\s" + _L + "‿]+|\\s+")
 
@@ -85,7 +86,7 @@ def number_words(n):
 
 def _ordinal(n):
     if n == 1: return "premier"
-    w = number_words(n)
+    w = {1000: "mill", 10 ** 6: "million", 10 ** 9: "milliard"}.get(n) or number_words(n)      # millionième, not un millionième
     if w.endswith("cinq"): return w + "uième"
     if w.endswith("neuf"): return w[:-1] + "vième"
     if w.endswith("e"): w = w[:-1]
@@ -109,8 +110,59 @@ def _decimal(whole, frac):
     return w + " virgule " + " ".join(parts)
 
 
+def _hour(h, m, s=None):
+    return "%d heure%s" % (int(h), "s" if int(h) > 1 else "") + (" %d" % int(m) if int(m) or s else "") + (" minutes %d secondes" % int(s) if s else "")
+
+
+_FRACTION = {"2": ("demi", "demis"), "3": ("tiers", "tiers"), "4": ("quart", "quarts")}
+_VULGAR = {"½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4"}
+
+
+_RAISED = str.maketrans("ᵉʳᵐˢˡᵒᵈ", "ermslod")
+
+
+def _span(m):
+    a, b = m.group(1), m.group(2)
+    return a + " à " + b if int(a) < int(b) and a[0] != "0" else m.group(0)
+
+
+def _maths(text):
+    """3.1: what was left unread, or read wrongly: a minus before a number, 14:30, 1/2, 3 × 4 = 12, 15,99 €"""
+    text = re.sub("(\\d)([½⅓⅔¼¾])", lambda m: m.group(1) + " et " + _VULGAR[m.group(2)], text)
+    text = re.sub("[½⅓⅔¼¾]", lambda m: _VULGAR[m.group(0)], text)
+    # ranges (1939-1945, 10-15 personnes, 5–7) and amounts in millions (2,5 M€, 3 milliards $)
+    text = re.sub(r"(?<![\w,./+-])(1[0-9]\d\d|20\d\d)\s?[-–]\s?(1[0-9]\d\d|20\d\d)(?![\w,./-]\d|\d|\s?=)", _span, text)
+    text = re.sub(r"(?<=[\d%])\s?–\s?(?=\d)", " à ", text)
+    text = re.sub(r"(?<![\w,./:+-])(\d{1,2})-(\d{1,3})(?=\s?[%€]|\s?(?:km|kg|cm|mm|ml|h|min)\b|\s+[a-zà-ÿ]{2,})(?!\s?[-=/+])", _span, text)
+    text = re.sub(r"\b([Pp]ages?|[Ll]ignes?|[Vv]ersets?|[Cc]hapitres?|pp?\.)(\s+)(\d{1,4})-(\d{1,4})(?![\w-])", lambda m: m.group(1) + m.group(2) + (
+        m.group(3) + " à " if int(m.group(3)) < int(m.group(4)) else m.group(3) + "-") + m.group(4), text)
+    for sign, many in (("€", "d'euros"), ("$", "de dollars"), ("£", "de livres")):
+        for unit, word in ((r"M|[Mm]illions?", "million"), (r"Mds?|[Mm]illiards?", "milliard")):
+            text = re.sub(r"\b(\d+(?:[.,]\d+)?)\s?(?:" + unit + r")\s?" + re.escape(sign), lambda m: "%s %s%s %s" % (
+                m.group(1).replace(".", ","), word, "s" if float(m.group(1).replace(",", ".")) >= 2 else "", many), text)
+        text = re.sub(r"\b(\d+(?:,\d+)?)\s?k" + re.escape(sign), lambda m: m.group(1) + " mille " + many.split("'")[-1].split(" ")[-1], text)
+    text = re.sub(r"(?<![\d/.,-])(\d{1,3}) (?=([1-9])/(\d)(?![\d/.,-]))", lambda m: m.group(1) + " et " if int(m.group(2)) < int(m.group(3)) and
+                  m.group(3) in _FRACTION else m.group(0), text)               # 1 1/2
+    text = re.sub(r"\b([01]?\d|2[0-4]):([0-5]\d)(?::([0-5]\d))?\b(?![:/])", lambda m: _hour(*m.groups()), text)
+    text = re.sub(r"\b([01]?\d|2[0-4])\s?h(?:\s?([0-5]\d))?\b(?!\w)", lambda m: _hour(m.group(1), m.group(2) or 0), text)
+    text = re.sub(r"(?<![\d/.,-])([1-3])/([234])(?![\d/.,-]\d|\d)", lambda m: m.group(0) if int(m.group(1)) >= int(m.group(2)) else
+                  m.group(1) + " " + _FRACTION[m.group(2)][int(m.group(1)) > 1], text)
+    text = re.sub(r"(?<=\d)\s*[×✕]\s*(?=\d)", " fois ", text)
+    text = re.sub(r"(?<=\d)\s*÷\s*(?=\d)", " divisé par ", text)
+    text = re.sub(r"(?<=\d)\s*=\s*(?=[-−]?\d)", " égale ", text)
+    text = re.sub(r"(?<=\d)\s*\+\s*(?=\d)", " plus ", text)
+    text = re.sub(r"(?<=\d)\s+[-−]\s+(?=\d)", " moins ", text)
+    text = re.sub(r"(?:(?<=^)|(?<=[\s(«]))[-−–](?=\d)", "moins ", text)
+    for sign, one, many in (("€", "euro", "euros"), ("$", "dollar", "dollars"), ("£", "livre", "livres")):
+        text = re.sub(r"\b(\d{1,9}),(\d{2})\s?" + re.escape(sign), lambda m: "%s %s %d" % (m.group(1), one if int(m.group(1)) < 2 else many, int(m.group(2)))
+                      if int(m.group(2)) else "%s %s" % (m.group(1), one if int(m.group(1)) < 2 else many), text)
+        text = re.sub(r"\b1\s?" + re.escape(sign) + r"(?!\w)|(?<!\S)" + re.escape(sign) + r"\s?1\b(?![.,]?\d)", "1 " + one, text)
+        text = re.sub(r"(\d)\s?" + re.escape(sign), r"\1 " + many, text)
+        text = re.sub(r"(?<!\w)" + re.escape(sign) + r"\s?(\d+(?:[.,]\d+)?)", lambda m: m.group(1) + " " + many, text)
+    return text
+
+
 def _numbers(text):
-    text = re.sub(r"\b(\d{1,2})\s?h\s?(\d{2})\b", lambda m: f"{m.group(1)} heures {m.group(2)}", text)
     text = re.sub(r"\b1(er|re|ère)\b", lambda m: "premier" if m.group(1) == "er" else "première", text)
     text = re.sub(r"\b(\d{1,12})(e|ème|eme)\b", lambda m: _ordinal(int(m.group(1))), text)
     text = re.sub(r"\b(\d+),(\d+)\b", lambda m: _decimal(m.group(1), m.group(2)), text)
@@ -118,6 +170,9 @@ def _numbers(text):
     def card(m):
         n = m.group(1)
         if len(n) > 12: return _digits(n)
+        zeros = len(n) - len(n.lstrip("0")) if len(n) > 1 else 0
+        if zeros:                                # 3.1: 06 12 34, 007: the zeros are heard
+            return " ".join(["zéro"] * zeros + ([number_words(int(n))] if int(n) else []))
         w = number_words(int(n))
         nxt = text[m.end():].lstrip().split(" ")[0].lower().strip(".,;:!?") if m.end() < len(text) else ""
         if nxt in FEM and (w == "un" or w.endswith((" un", "-un"))):
@@ -284,7 +339,42 @@ SUBJ_PL = {"ils", "elles", "qui", "ne", "n'", "se", "s'", "y"}
 OBJ_PRON = {"le", "la", "les", "l'", "leur", "lui", "me", "m'", "te", "t'", "nous", "vous", "en"}
 DETERMINERS = set("le la les l' un une des du de d' ce cet cette ces mon ton son ma ta sa mes tes ses notre votre nos vos leur leurs "
                   "quelques plusieurs chaque aucun aucune".split())
-NUM_SILENT = {"six": "sixc", "dix": "dixc", "huit": "huitc"}
+NUM_SILENT = {"six": "sixc", "dix": "dixc", "huit": "huitc", "dixhuit": "dixhuitc"}
+_NUMBER_WORDS = set("""un une deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize vingt vingtt trente
+ quarante cinquante soixante quatre zéro virgule dixsept dixhuit dixneuf""".split())       # 06 12: six is said in full
+# 3.1: compounds whose parts are not read as they are alone (the t of peut-être, the z of dix-huit): one lexicon entry each,
+# without the hyphens (tools/lexicons/fr_lexique.tsv)
+COMPOUNDS = {"arrière-petits-enfants": "arrièrepetitsenfants", "avant-hier": "avanthier", "baby-foot": "babyfoot",
+             "baby-sitter": "babysitter", "baby-sitters": "babysitters", "baby-sitting": "babysitting", "back-up": "backup",
+             "base-ball": "baseball", "basket-ball": "basketball", "beaux-arts": "beauxarts", "best-seller": "bestseller",
+             "best-sellers": "bestsellers", "bien-aimé": "bienaimé", "bien-aimée": "bienaimée", "bien-aimées": "bienaimées",
+             "bien-aimés": "bienaimés", "bien-être": "bienêtre", "c'est-à-dire": "cestàdire", "check-list": "checklist",
+             "check-up": "checkup", "chef-d'oeuvre": "chefdoeuvre", "chef-d'œuvre": "chefdœuvre", "chefs-d'oeuvre":
+             "chefsdoeuvre", "chefs-d'œuvre": "chefsdœuvre", "chewing-gum": "chewinggum", "chewing-gums": "chewinggums",
+             "cow-boy": "cowboy", "cow-boys": "cowboys", "croque-monsieur": "croquemonsieur", "dix-huit": "dixhuit",
+             "dix-huitième": "dixhuitième", "dix-neuf": "dixneuf", "dix-neuve": "dixneuve", "dix-neuvième": "dixneuvième",
+             "dix-sept": "dixsept", "dix-septième": "dixseptième", "etats-unis": "etatsunis", "face-à-face": "faceàface",
+             "fast-food": "fastfood", "fast-foods": "fastfoods", "feed-back": "feedback", "foot-ball": "football",
+             "grand-oncle": "grandoncle", "guet-apens": "guetapens", "hand-ball": "handball", "haut-parleur": "hautparleur",
+             "high-tech": "hightech", "hold-up": "holdup", "jean-jacques": "jeanjacques", "jet-set": "jetset", "juke-box":
+             "jukebox", "knock-out": "knockout", "living-room": "livingroom", "log-in": "login", "milk-shake": "milkshake",
+             "milk-shakes": "milkshakes", "mot-à-mot": "motàmot", "moyen-âge": "moyenâge", "new-york": "newyork", "new-yorkais":
+             "newyorkais", "night-club": "nightclub", "night-clubs": "nightclubs", "non-être": "nonêtre", "peut-être":
+             "peutêtre", "pick-up": "pickup", "pied-à-terre": "piedàterre", "pin-up": "pinup", "ping-pong": "pingpong",
+             "play-back": "playback", "play-list": "playlist", "plug-in": "plugin", "plug-ins": "plugins", "pop-up": "popup",
+             "pop-ups": "popups", "porc-épic": "porcépic", "post-it": "postit", "pot-au-feu": "potaufeu", "prêt-à-porter":
+             "prêtàporter", "pull-over": "pullover", "pull-overs": "pullovers", "quant-à-soi": "quantàsoi", "quelques-unes":
+             "quelquesunes", "quelques-uns": "quelquesuns", "saint-esprit": "saintesprit", "saint-exupéry": "saintexupéry",
+             "saint-étienne": "saintétienne", "side-car": "sidecar", "sous-ensemble": "sousensemble", "sous-ensembles":
+             "sousensembles", "sous-entend": "sousentend", "sous-entendre": "sousentendre", "sous-entendu": "sousentendu",
+             "sous-entendus": "sousentendus", "sous-estime": "sousestime", "sous-estimer": "sousestimer", "sous-estimez":
+             "sousestimez", "sous-estimé": "sousestimé", "sous-officier": "sousofficier", "sous-officiers": "sousofficiers",
+             "stand-by": "standby", "start-up": "startup", "start-ups": "startups", "strip-tease": "striptease", "t-shirt":
+             "tshirt", "t-shirts": "tshirts", "tee-shirt": "teeshirt", "tee-shirts": "teeshirts", "tout-à-l'égout":
+             "toutàlégout", "tête-à-tête": "têteàtête", "vingt-et-un": "vingtetun", "vis-à-vis": "visàvis", "volley-ball":
+             "volleyball", "week-end": "weekend", "week-ends": "weekends", "états-unis": "étatsunis"}
+_COMPOUND = re.compile(r"(?<![\w-])(" + "|".join(sorted(map(re.escape, COMPOUNDS), key=len, reverse=True)) + r")(?![\w'-])", re.I)
+_COMPOUND_NUM = re.compile(r"(?<!\w)(dix-(?:sept|huit|neuf)(?:ième)?)(?!\w)", re.I)
 _CONS = set("bcdfgjklmnpqrstvwxzç")
 
 
@@ -310,7 +400,7 @@ def _homographs(toks):
                 toks[k] = toks[k] + "vb"
         elif tail in TIONS_VERBS and p1 in ("nous", "‿znous"):
             toks[k] = toks[k] + "vb"
-        elif tail in NUM_SILENT and n1 and n1[:1] in _CONS and n1 not in ("cents", "mille", "millions", "milliards") \
+        elif tail in NUM_SILENT and n1 and n1[:1] in _CONS and n1 not in ("cents", "mille", "millions", "milliards") and n1 not in _NUMBER_WORDS \
                 and not n1.startswith(LIAISON) and k + 2 < len(toks) and toks[k + 1] == " ":
             toks[k] = NUM_SILENT[tail]          # six livres (si), dix jours (di), huit personnes (ɥi)
         elif tail == "tous":
@@ -328,6 +418,14 @@ def _homographs(toks):
                 toks[k] = "plusfin"
             elif p1 == "de" and n1 is None:
                 toks[k] = "plusfin"
+        elif w == "as" and p1 in ("un", "des", "les", "cet", "ces", "deux", "trois", "quatre"):
+            toks[k] = "asnom"                   # 3.1: un as, les quatre as (the s is heard; tu as)
+        elif w == "os" and p1 in DETERMINERS and p1 not in ("un", "l'", "cet", "d'", "du", "le"):
+            toks[k] = "ospl"                    # les os (o)
+        elif w == "fils" and n1 in ("électriques", "électrique", "barbelés", "conducteurs", "métalliques", "dentaires", "tendus"):
+            toks[k] = "filsfil"                 # des fils électriques
+        elif w == "quant" and n1 in ("à", "au", "aux"):
+            toks[k] = "quantt"
         elif w in ("l'est", "l'est-ce") and p1 in ("à", "de", "vers", "dans", "par", "depuis", "nord", "sud"):
             toks[k] = "l'estpoint"
         elif w == "est" and p1 in ("nord", "sud"):
@@ -338,12 +436,21 @@ def _homographs(toks):
 def prepare(text):
     import unicodedata
     text = unicodedata.normalize("NFC", text).replace("’", "'").replace("ʼ", "'")   # 2.2: é sent as e + ◌́ too
+    text = text.translate(_RAISED)                    # 3.1: Mᵐᵉ, 1ᵉʳ, Nᵒ
     for pat, rep in ABBR:
         text = re.sub(pat, rep, text)
     # numbers with a thousands space or dot (1 000, 1.000) are joined, then read in words
-    text = re.sub(r"(?<=\d)[   .](?=\d{3}\b)", "", text)
+    text = re.sub(r"(?<![\w./-])(\d{1,2})([.-])(\d{1,2})\2(\d{4})(?![\w/-]|\.\d)", lambda m: "%s/%s/%s" % (m.group(1), m.group(3), m.group(4))
+                  if 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(3)) <= 12 else m.group(0), text)      # 02.03.2003, 02-03-2003
+    # 3.1: not an address (192.168.1.1), and also before an ordinal's e
+    text = re.sub(r"(?<![\d.])\d{1,3}(?:[   .]\d{3})+(?!\d|\.\d)", lambda m: re.sub(r"\D", "", m.group(0)), text)
+    text = re.sub(r"(?<=\d) degrés? C\b", " degrés Celsius", text)        # NVDA names the ° itself
+    text = _maths(text)
     text = _symbols(text)
     text = _numbers(text)
+    text = _COMPOUND_NUM.sub(lambda m: m.group(1).replace("-", ""), text)      # also within soixante-dix-huit
+    text = _COMPOUND.sub(lambda m: COMPOUNDS[m.group(1).lower()], text)
+    text = re.sub(r"(?<![\w-])vingt(?=-(?:deux|trois|quatre|cinq|six|sept|huit|neuf))", "vingtt", text, flags=re.I)   # vingt-deux: the t is heard
     toks = _homographs(_TOKEN.findall(text))
     for i, t in enumerate(toks):
         if not (t[:1].isalpha() or t.startswith(LIAISON)) or i + 2 >= len(toks):
@@ -367,7 +474,9 @@ def prepare(text):
                 c = None
         if w == "vingt" and low == "et":
             c = "t"
-        if w == "neuf" and low in ("heures", "ans", "hommes"):
+        if w == "cent" and low.startswith(("un", "onz", "huit")):
+            continue                             # cent un, cent onze
+        if w in ("neuf", "dixneuf") and low in ("heures", "ans", "hommes", "heure", "autres"):
             toks[i] = t[:-1] + "ve"          # neuf‿heures: the f itself becomes v (read as neuve)
             continue
         if not c or (_no_liaison(low) and not (w == "vingt" and low == "et")):
