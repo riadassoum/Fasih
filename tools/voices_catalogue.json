@@ -621,9 +621,9 @@
    "language": "French",
    "version": "1.0",
    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Elise-Premium.zip",
-   "dataMd5": "0HerJtAnUgX7UoDo8WEiOg==",
-   "dataSha256": "ae691095f95dbc10ecb961f5f69b6495c55d61b5c0f2d49ff260b821b76ade54",
-   "size": 214903476,
+   "dataMd5": "MCdTr0CpaekkyFlsGFiynQ==",
+   "dataSha256": "05c4864ceb9aea41e00e26715b9a5431f5bbb543b1154bfe2cacfa1b295ec589",
+   "size": 214955394,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Elise-Premium.wav",
    "description_ar": "صوت فرنسي نسائي ممتاز، بناه رياض أَسُّوم من 8175 تسجيلًا في الاستوديو (9.17 ساعات) من قاعدة SIWIS الفرنسية لتركيب الكلام (Honnet وLazaridis وGarner وYamagishi، معهد Idiap، برخصة CC BY 4.0)، وهي المدونة نفسها التي دُرّبت عليها إليز المضغوطة."
   },

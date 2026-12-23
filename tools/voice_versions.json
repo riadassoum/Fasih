@@ -66,8 +66,8 @@
  },
  "Elise Premium": {
   "entry": {
-   "dataMd5": "0HerJtAnUgX7UoDo8WEiOg==",
-   "dataSha256": "ae691095f95dbc10ecb961f5f69b6495c55d61b5c0f2d49ff260b821b76ade54",
+   "dataMd5": "MCdTr0CpaekkyFlsGFiynQ==",
+   "dataSha256": "05c4864ceb9aea41e00e26715b9a5431f5bbb543b1154bfe2cacfa1b295ec589",
    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Elise-Premium.zip",
    "description": "A premium French female voice, built by Riad Assoum from 8,175 studio recordings (9.17 hours) of the SIWIS French Speech Synthesis Database (Honnet, Lazaridis, Garner and Yamagishi, Idiap, CC BY 4.0), the same corpus as the compact Elise.",
    "description_ar": "\u0635\u0648\u062a \u0641\u0631\u0646\u0633\u064a \u0646\u0633\u0627\u0626\u064a \u0645\u0645\u062a\u0627\u0632\u060c \u0628\u0646\u0627\u0647 \u0631\u064a\u0627\u0636 \u0623\u064e\u0633\u064f\u0651\u0648\u0645 \u0645\u0646 8175 \u062a\u0633\u062c\u064a\u0644\u064b\u0627 \u0641\u064a \u0627\u0644\u0627\u0633\u062a\u0648\u062f\u064a\u0648 (9.17 \u0633\u0627\u0639\u0627\u062a) \u0645\u0646 \u0642\u0627\u0639\u062f\u0629 SIWIS \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629 \u0644\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0643\u0644\u0627\u0645 (Honnet \u0648Lazaridis \u0648Garner \u0648Yamagishi\u060c \u0645\u0639\u0647\u062f Idiap\u060c \u0628\u0631\u062e\u0635\u0629 CC BY 4.0)\u060c \u0648\u0647\u064a \u0627\u0644\u0645\u062f\u0648\u0646\u0629 \u0646\u0641\u0633\u0647\u0627 \u0627\u0644\u062a\u064a \u062f\u064f\u0631\u0651\u0628\u062a \u0639\u0644\u064a\u0647\u0627 \u0625\u0644\u064a\u0632 \u0627\u0644\u0645\u0636\u063a\u0648\u0637\u0629.",
@@ -78,10 +78,10 @@
    "name_ar": "\u0625\u0644\u064a\u0632 \u0627\u0644\u0645\u0645\u062a\u0627\u0632\u0629",
    "quality": "premium",
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Elise-Premium.wav",
-   "size": 214903476,
+   "size": 214955394,
    "version": "1.0"
   },
-  "sha256": "43bcfc3efb9de31d76a307a715e869c15d62631ed0461accc72848294e586a3a",
+  "sha256": "c13f89eaaea0a14b690027e8acf8addb60ddbda999261cef1702a5d032792e89",
   "version": "1.0"
  },
  "Evan": {
