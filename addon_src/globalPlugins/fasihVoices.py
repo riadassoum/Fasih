@@ -1236,7 +1236,7 @@ def _catalogue():
 # pack, so RHVoice never sees them and they survive Fasih updates. A newer model of the same kind is a new entry here.
 _HF = "https://huggingface.co/nipponjo/tts-arabic-onnx/resolve/ab2743a274e5efbca8c2863dbe303ec18ee6593b/"
 _GH_TEXT = "https://raw.githubusercontent.com/nipponjo/tts_arabic/main/tts_arabic/text/"
-_PH = "https://huggingface.co/Phoonnx/phoonnx-mixertts/resolve/1dea7b69a8429dc1b7b51d51ccbc86ee6a9473f5/"
+_PH = "https://huggingface.co/OpenVoiceOS-Model-Exports/mixertts-en_us-ljspeech-%s-espeak/resolve/%s/"     # 3.1: the Phoonnx copy was closed
 NEURAL_CATALOGUE = [
 	# (kind, key, label, size in MB, files: [(url, sha256, saved as, members to extract from a zip or None)], extra)
 	("runtime", "runtime", lambda: _("Neural engine: ONNX Runtime 1.32 (Microsoft) and the Arabic text reader (nipponjo)"), 17, [
@@ -1256,8 +1256,8 @@ NEURAL_CATALOGUE = [
 		(_GH_TEXT + "phonetise_buckwalter.py", "f837d8303e4b76f3936b9dcdf2b354c48187a5d16b3033a14663cbb85d4b6182", "text/phonetise_buckwalter.py", None),
 		(_GH_TEXT + "symbols.py", "25c1a7d8c34844e3693be03c832184f5c922d262e5bd1faeb5b3edef9ff7648d", "text/symbols.py", None),
 	], {"library": "onnxruntime.dll"}),
-	# English (2.2): the LJ Speech MixerTTS models by nipponjo (github.com/nipponjo/mixer-tts-pytorch), from the phoonnx
-	# mirror; they read IPA, which eSpeak NG makes from the text. They serve as secondary voices of the Arabic voices.
+	# English (2.2): the LJ Speech MixerTTS models by nipponjo (github.com/nipponjo/mixer-tts-pytorch), from the
+	# OpenVoiceOS (phoonnx) exports; they read IPA, which eSpeak NG makes from the text. They serve as secondary voices of the Arabic voices.
 	("espeak", "espeak", lambda: _("English text reader: eSpeak NG (needed by the English neural voices)"), 9, [
 		("https://files.pythonhosted.org/packages/9d/ed/a3d872fbad4f3a3f3db0e8c31768ab14e77cd77306de16b8b20b1e1df7ea/espeakng_loader-0.2.4-py3-none-win_amd64.whl",
 		 "41f1e08ac9deda2efd1ea9de0b81dab9f5ae3c4b24284f76533d0a7b1dd7abd7", "",
@@ -1281,18 +1281,18 @@ NEURAL_CATALOGUE = [
 		(_HF + "fp_ms.onnx", "0b39f82763dfc4c99a468e8d51ecc73e6fc02a70ef8dc0d5ed25bf18b917a1ce", "models/fp_ms.onnx", None),
 	], {"short": "FastPitch", "speaker_count": 4, "order": 3, "gain_db": [-11.8, -7.1, -6.7, -7.7]}),
 	("models", "en-mixer128", lambda: _("English model: MixerTTS (1 speaker, secondary voice)"), 12, [
-		(_PH + "ljspeech-128/model.onnx", "5d030f321369454374b325c8383823f2139115c2b723fd02f89b0191f3aa7686", "models/en-mixer128.onnx", None),
-		(_PH + "ljspeech-128/config.json", "02d9c77ec03e63f1a15772bd753da0989120c7afda68966f436124c8d66eb365", "models/en-mixer128.json", None),
+		(_PH % ("128", "9a5412409dd87b71a1e187d085f962ed27238241") + "model.onnx", "5d030f321369454374b325c8383823f2139115c2b723fd02f89b0191f3aa7686", "models/en-mixer128.onnx", None),
+		(_PH % ("128", "9a5412409dd87b71a1e187d085f962ed27238241") + "config.json", "feb441c5e15797c674a5af3603cdc8a2f1bfcc645b321e663f05ef0d61b6e3be", "models/en-mixer128.json", None),
 	], {"short": "Mixer English", "speakers": ["LJ"], "order": 11, "lang": "en", "symbols": "models/en-mixer128.json",
 		"espeak_voice": "en-us", "gain_db": [-1.1], "pace_scale": 1.14}),
 	("models", "en-mixer80", lambda: _("English model: MixerTTS Lite (1 speaker, secondary voice)"), 7, [
-		(_PH + "ljspeech-80/model.onnx", "862054dc265070b5b9c01760bb6f14c317bfdeec81341a54123c6cf8ea2b98f3", "models/en-mixer80.onnx", None),
-		(_PH + "ljspeech-80/config.json", "02d9c77ec03e63f1a15772bd753da0989120c7afda68966f436124c8d66eb365", "models/en-mixer80.json", None),
+		(_PH % ("80", "4c335a2a1a97de56c7d0f7b2c08b9fa4f9e0eac9") + "model.onnx", "862054dc265070b5b9c01760bb6f14c317bfdeec81341a54123c6cf8ea2b98f3", "models/en-mixer80.onnx", None),
+		(_PH % ("80", "4c335a2a1a97de56c7d0f7b2c08b9fa4f9e0eac9") + "config.json", "feb441c5e15797c674a5af3603cdc8a2f1bfcc645b321e663f05ef0d61b6e3be", "models/en-mixer80.json", None),
 	], {"short": "Mixer English Lite", "speakers": ["LJ"], "order": 12, "lang": "en", "symbols": "models/en-mixer80.json",
 		"espeak_voice": "en-us", "gain_db": [-0.6], "pace_scale": 1.15}),
 	("models", "en-mixer384", lambda: _("English model: MixerTTS Large (1 speaker, secondary voice)"), 79, [
-		(_PH + "ljspeech-384/model.onnx", "29205fc6f8cca8f4e481b40acf992054bfb5c36d2df74042ae509fc4bc6036c7", "models/en-mixer384.onnx", None),
-		(_PH + "ljspeech-384/config.json", "02d9c77ec03e63f1a15772bd753da0989120c7afda68966f436124c8d66eb365", "models/en-mixer384.json", None),
+		(_PH % ("384", "b5c49b372e76eb5bb92ef69f926be34e2fd6856f") + "model.onnx", "29205fc6f8cca8f4e481b40acf992054bfb5c36d2df74042ae509fc4bc6036c7", "models/en-mixer384.onnx", None),
+		(_PH % ("384", "b5c49b372e76eb5bb92ef69f926be34e2fd6856f") + "config.json", "feb441c5e15797c674a5af3603cdc8a2f1bfcc645b321e663f05ef0d61b6e3be", "models/en-mixer384.json", None),
 	], {"short": "Mixer English Large", "speakers": ["LJ"], "order": 13, "lang": "en", "symbols": "models/en-mixer384.json",
 		"espeak_voice": "en-us", "gain_db": [-0.1], "pace_scale": 1.15}),
 	("vocoders", "vocos22", lambda: _("Vocoder: Vocos, 22 kHz (needed by every neural voice; this one or the next)"), 59, [
