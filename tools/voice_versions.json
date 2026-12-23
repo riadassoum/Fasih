@@ -358,8 +358,8 @@
  },
  "Nadine": {
   "entry": {
-   "dataMd5": "dFhQoZjN+kUGSwByhafCDQ==",
-   "dataSha256": "aa4ad6b45e320b6411d11cfab7475cc2c64c85b01528c04c0b30321a3efb7817",
+   "dataMd5": "qhab3dtZorWunMy6KwSPhg==",
+   "dataSha256": "ffaa70097864a609ea3ed02902d3f14fc875d2619258a251ec926d3e9c8d2da2",
    "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Nadine.zip",
    "description": "A French female voice, trained by Riad Assoum on about 8 hours of LibriVox readings by Nadine Eckert-Boulet (public domain), from the French data of the Blizzard Challenge 2023 prepared by GIPSA-lab (CC BY 4.0).",
    "description_ar": "\u0635\u0648\u062a \u0641\u0631\u0646\u0633\u064a \u0646\u0633\u0627\u0626\u064a\u060c \u062f\u0631\u0651\u0628\u0647 \u0631\u064a\u0627\u0636 \u0623\u064e\u0633\u064f\u0651\u0648\u0645 \u0639\u0644\u0649 \u0646\u062d\u0648 8 \u0633\u0627\u0639\u0627\u062a \u0645\u0646 \u0642\u0631\u0627\u0621\u0627\u062a Nadine Eckert-Boulet \u0641\u064a LibriVox (\u0645\u0644\u0643 \u0639\u0627\u0645)\u060c \u0645\u0646 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0641\u0631\u0646\u0633\u064a\u0629 \u0644\u062a\u062d\u062f\u064a Blizzard 2023 \u0627\u0644\u062a\u064a \u0623\u0639\u062f\u0651\u0647\u0627 \u0645\u062e\u062a\u0628\u0631 GIPSA-lab (\u0631\u062e\u0635\u0629 CC BY 4.0).",
@@ -370,10 +370,10 @@
    "name_ar": "\u0646\u0627\u062f\u064a\u0646",
    "quality": "compact",
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nadine.wav",
-   "size": 11679957,
+   "size": 11674758,
    "version": "1.0"
   },
-  "sha256": "f94fa7ecdfd12e2fa4c5dd7d22b8fe44e2c34ca64daed2a746c49893cabb7bca",
+  "sha256": "e79e724f1b0dc2215f85e368c491fbf857e35fbdf02e239cbe851ec09cb1fa31",
   "version": "1.0"
  },
  "Nadine Premium": {

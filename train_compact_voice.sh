@@ -81,7 +81,11 @@ rm -rf "$TMPV"
 stage "modulation postfilter (measured against the recordings)"
 MS="$R/msdata"; rm -rf "$MS"; mkdir -p "$MS/voices/$NAME/24000" "$MS/languages"
 ln -sfn "$LDIR" "$MS/languages/$LANG_"; cp "$V/voice.info" "$V/voice.params" "$MS/voices/$NAME/"
-cp "$V/24000/bpf.txt" "$MS/voices/$NAME/24000/"; cp "$VAR/base.data" "$MS/voices/$NAME/24000/voice.data"
+cp "$V/24000/bpf.txt" "$MS/voices/$NAME/24000/"
+# 3.1: a voice whose pace is changed is measured at the reader's own pace, as the recordings are (a faster voice looks
+# steadier than it is, and was given louder jumps to make up for it)
+if [ "${RHV_DUR_SCALE:-1}" = 1 ]; then cp "$VAR/base.data" "$MS/voices/$NAME/24000/voice.data"
+else wr 0 "RHV_DUR_SCALE=1" "$MS/voices/$NAME/24000/voice.data"; fi
 RHVOICE_LIB="$RB/src/lib/libRHVoice.so" python3 "$REPO/tools/ms_estimate.py" "$NAME" "$MS" "$R/corpus" "$VAR/ms_gain.txt" | tail -n 1
 rm -rf "$MS"
 stage "compact voice ready: $V (copy it to voices/$NAME to build it into the add-on, or pack it with tools/make_packs.py)"

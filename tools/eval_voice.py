@@ -111,10 +111,13 @@ text = {}
 for line in open(os.path.join(root, "corpus", "text.tsv"), encoding="utf-8"):
     u, _d, t = line.rstrip("\n").split("\t"); text[u] = t
 mcd, lsd, gvr, f0s, gvd = [], [], [], [], []
+silent = 0
 for uid in open(hold).read().split():
     y = synth(mark_wasl(text[uid]))
     if outdir:
         os.makedirs(outdir, exist_ok=True); sf.write(os.path.join(outdir, uid + ".wav"), y / 32768, 24000)
+    if not np.abs(y).max() > 1:          # 3.1: a silent voice was measured as one with no variance, and got the strongest correction
+        silent += 1; continue
     x, _ = sf.read(os.path.join(root, "corpus", "wav", uid + ".wav")); x = x * 32768.0
     mn, sn, fn = analyse(x); ms, ss, fs = analyse(y)
     pi, pj = dtw_mc(mn[:, 1:25].copy(), ms[:, 1:25].copy())
@@ -127,6 +130,8 @@ for uid in open(hold).read().split():
     gvd.append(np.log(ms.var(0) / mn.var(0)))
     v = (fn[pi] > 0) & (fs[pj] > 0)
     f0s.append(np.sqrt(((1200 * np.log2(fn[pi][v] / fs[pj][v])) ** 2).mean()) if v.sum() > 20 else np.nan)
+if silent > len(mcd):
+    sys.exit("%s says nothing in %d of %d sentences: nothing can be measured" % (voice, silent, silent + len(mcd)))
 print(f"{voice}: MCD {np.mean(mcd):.3f} dB | LSD {np.mean(lsd):.3f} dB | GV ratio {np.mean(gvr):.3f} | F0 RMSE {np.nanmean(f0s):.0f} cents | {len(mcd)} utts")
 if os.environ.get("EVAL_SAVE_GV"):
     np.save(os.environ["EVAL_SAVE_GV"], np.exp(np.mean(gvd, 0)))   # per-coefficient variance ratio synth/natural

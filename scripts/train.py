@@ -633,6 +633,8 @@ def cmd_write(out_path):
     vs = os.environ.get("RHV_VSCALE")
     if vs:
         ratio = np.load(vs).astype(np.float64)
+        if not np.all(np.isfinite(ratio)) or np.median(ratio[1:25]) < 0.05:
+            sys.exit("%s was measured on a silent voice: delete it and calibrate again" % vs)
         wgt = float(os.environ.get("RHV_VSCALE_W", "1"))
         alpha = np.ones(D_MGC)
         k = min(len(ratio), D_MGC)

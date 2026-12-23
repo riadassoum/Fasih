@@ -75,6 +75,13 @@ open(script, "w", encoding="utf-8").write(code)
 subprocess.run([sys.executable, script], env=dict(os.environ, RHVOICE_DUMP_MGC=dump), cwd=here, check=True)
 gen = np.fromfile(dump, np.float32).reshape(-1, ORDER + 1).astype(np.float64)
 
+if len(gen) < len(nat) // 4:
+    sys.exit("%s says almost nothing (%d frames against %d): nothing can be measured" % (voice, len(gen), len(nat)))
+# 3.1: holes of digital silence in a recording (an edit, a noise gate) are not the speaker's loudness moving: they counted as
+# such and made the voice swing in volume. Nothing goes lower than 60 dB under the loud speech, on both sides.
+for z in (nat, gen):
+    z[:, 0] = np.maximum(z[:, 0], np.percentile(z[:, 0], 90) - 60 / 8.686)
+
 mn, mg = ms(nat), ms(gen)
 g = np.exp(0.5 * K_WEIGHT * (mn - mg))
 f = np.arange(L // 2 + 1) * FR / L
