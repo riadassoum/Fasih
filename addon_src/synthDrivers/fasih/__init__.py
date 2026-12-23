@@ -2578,7 +2578,7 @@ class SynthDriver(SynthDriver):
             primary = "Aseel" if "Aseel" in ar else (ar[0] if ar else primary)
         secondary = self._secondary_profile()
         # a French secondary voice: liaison and abbreviations written for it (fr_prep)
-        arabic_pipeline.options["lone_alif_tanween"] = primary.lower().startswith("khaled")
+        arabic_pipeline.options["lone_alif_tanween"] = primary.lower().startswith("khaled") and "premium" not in primary.lower()   # 3.1: the engine fixes the premium one
         # 2.23: a Phonon voice set to read with its own diacritics: Fasih's diacritizer is left out, and only the harakat the
         # writer put (or the user's dictionary gave) reach it, kept exactly as Fasih keeps them for its own voices
         arabic_pipeline.options["skip_diacritizer"] = primary.startswith("phonon:") and self._phonon_own_diacritics()

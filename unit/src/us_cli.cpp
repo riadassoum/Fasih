@@ -36,6 +36,7 @@ int main(int argc,char** argv)
   {
     std::vector<fasih_us::target> T;
     for(size_t i=0;i<labs.size();++i){ fasih_us::target l,r; if(v.parse_label(labs[i],ut,l,r)){T.push_back(l);T.push_back(r);} else {l.phone=-1; l.pause_ms=(i==0)?30:(i+1==labs.size())?60:180; T.push_back(l);} }
+    fasih_us::mark_lone(v,T);
     auto ts0=std::chrono::steady_clock::now();
     auto sel=fasih_us::select_units(v,T);
     auto ts1=std::chrono::steady_clock::now();

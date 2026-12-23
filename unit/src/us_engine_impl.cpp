@@ -211,6 +211,9 @@ namespace RHVoice
           }
       }
     first_target.push_back(T.size());
+    // 3.1: a letter's name or a very short word by itself (up to five sounds; fading out by seven): said at the pace it was
+    // recorded at, not at the faster one that brings the voice's sentences to the pace of Fasih's other voices, which hurried it
+    const double lone=fasih_us::mark_lone(*db,T);
     // label of every target
     std::vector<int> lab_of(T.size());
     for(std::size_t l=0;l+1<first_target.size();++l)
@@ -218,7 +221,8 @@ namespace RHVoice
     std::vector<label_sequence::iterator> labs;
     for(auto it=input->lbegin();it!=input->lend();++it) labs.push_back(it);
     // the voice's own rate factor (weights.txt "rate"), so premium voices speak at the same pace as the others
-    const double speed=((rate>0)?rate:1.0)*(db->get_weights().rate>0?db->get_weights().rate:1.0);
+    const double own=db->get_weights().rate>0?db->get_weights().rate:1.0;
+    const double speed=((rate>0)?rate:1.0)*(own>1.0?std::pow(own,1.0-lone):own);
     // 2.2: a voice with pitch marks changes pitch by PSOLA, period by period, so its timbre stays the speaker's;
     // the speed changer then only changes the speed (it resampled, moving the timbre with the pitch)
     const bool psola_pitch=prosody_on&&db->has_marks()&&!db->has_mel();
@@ -261,6 +265,7 @@ namespace RHVoice
     // phrase by phrase: a pause cuts the search anyway, so each phrase is spoken as soon as it is ready
     std::size_t c0=0;
     bool ok=true;
+    double hiss_ms=0;
     if(std::FILE* po=fasih_us::prof_out()) std::fprintf(po,"premium: %zu half-phones, ready to choose %.0f ms into the message (network check %.0f ms, labels %.0f ms: making them %.0f ms, reading them %.0f ms)\n",T.size(),fasih_us::prof_ms()-t_msg,t_net-t_msg,fasih_us::prof_ms()-t_net,ms_name,ms_parse);
     // 2.22: the sound starts once what is ready covers the time the next piece will take to choose. The engine times its
     // own pieces (choosing, joining and smoothing, per half-phone looked at), so on a fast computer the first piece is
@@ -341,7 +346,7 @@ namespace RHVoice
               }
             else
               {
-                fasih_us::seam sm; sm.open_start=carries_on; sm.open_end=more;
+                fasih_us::seam sm; sm.open_start=carries_on; sm.open_end=more; sm.carry=&hiss_ms;
                 if(psola_pitch)
                   {
                     // the end of this piece: the phrase goes on (0), a pause inside the sentence ('c'), or its end

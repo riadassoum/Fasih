@@ -1015,6 +1015,33 @@ namespace fasih_us
     }
   }
 
+  double mark_lone(const voice& v,std::vector<target>& T)
+  {
+    size_t sounds=0, phrases=0, first=T.size(), last=0;
+    for(size_t k=0;k<T.size();++k)
+      if(T[k].phone>=0){ ++sounds; if(k==0||T[k-1].phone<0) ++phrases; first=std::min(first,k); last=k; }
+    if(phrases!=1||v.is_vowel.empty()) return 0;
+    const double lone=std::max(0.0,std::min(1.0,(14.0-double(sounds))/4.0));
+    if(lone<=0) return 0;
+    for(size_t k=first;k<=last;++k)
+      {
+        target& t=T[k];
+        if(size_t(t.phone)>=v.is_vowel.size()) continue;
+        // a consonant inside the word is not twice as long as the voice usually says it: the l of أَلِف was predicted, and said,
+        // three times as long in Khaled (heard as اللف)
+        const bool inside=T[k].phone!=T[first].phone&&T[k].phone!=T[last].phone;
+        if(inside&&!v.is_vowel[t.phone]&&t.pred)
+          {
+            std::vector<float> d;
+            for(uint32_t id: v.candidates(t.phone,t.half,-1)) d.push_back(v.units()[id].logdur);
+            if(d.size()<20) continue;
+            std::nth_element(d.begin(),d.begin()+d.size()/2,d.end());
+            if(t.pdur>d[d.size()/2]+0.69f) t.pdur=d[d.size()/2]+0.18f;      // only when over twice as long
+          }
+      }
+    return lone;
+  }
+
   select_result select_units(const voice& v,const std::vector<target>& T,int64_t exclude_utt,int64_t prev_unit)
   {
     const auto& U=v.units();
@@ -1395,7 +1422,10 @@ namespace fasih_us
         {
           while(k+1<mk.size()&&std::fabs(mk[k+1]-t)<=std::fabs(mk[k]-t)) ++k;
           while(from_end&&k>0&&std::fabs(mk[k-1]-t)<=std::fabs(mk[k]-t)) --k;
-          bool voiced=vo[k];
+          // 3.1: a creaky end of a word has periods longer than 20 ms: such a mark was redrawn as one 5 ms slice repeated
+          // until the next mark (a buzz on the last n or m of a word). It is copied as it is, like unvoiced sound
+          auto paired=[&](size_t a,size_t b){ const int64_t d=mk[b]-mk[a]; return vo[a]&&vo[b]&&d>=sr/500&&d<=sr/50; };
+          const bool voiced=vo[k]&&((k>0&&paired(k-1,k))||(k+1<mk.size()&&paired(k,k+1)));
           int P=voiced?period(k):UV;
           // 2.2: a voiced grain spans exactly from the previous pitch mark to the next one (each side its own half
           // window), so two grains never mix parts of periods of different lengths, which was heard as a slight noise
@@ -1425,7 +1455,9 @@ namespace fasih_us
       for(int64_t i=0;i<n;++i)
         {
           float raw=s.buf[z0+i];
-          float y=(ws[i]>0.3f)?o[i]/ws[i]:raw;
+          // 3.1: where the periods hardly overlap the recording comes in gradually: switching to it at one sample was a click
+          const float a=std::max(0.0f,std::min(1.0f,(ws[i]-0.2f)/0.4f)), al=a*a*(3-2*a);
+          float y=al>0?al*(o[i]/ws[i])+(1-al)*raw:raw;
           float bl=1.0f;
           if(i<X&&z0>0) bl=float(i)/X;          // fade in from the original
           if(n-1-i<X&&z1<L) bl=std::min(bl,float(n-1-i)/X);
@@ -1637,6 +1669,7 @@ namespace fasih_us
       }
     double tail_pause=pending_pause;
     const size_t n=segs.size();
+    if(sm.carry&&n>0&&segs[0].after_pause){ segs[0].pause+=*sm.carry; *sm.carry=0; }
     // which joins are inside a phone (next piece starts with a right half)
     std::vector<char> mid(n,0), joined(n,0);
     for(size_t i=1;i<n;++i){ joined[i]=!segs[i].after_pause; mid[i]=joined[i]&&U[first_u[i]].half==1; }
@@ -1730,6 +1763,50 @@ namespace fasih_us
           { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);},true); }
         if(s.gb!=1.0)
           { double g=s.gb; psola(v,s,std::max<int64_t>(0,lb-r-sr/200),nb,[&](int64_t i){ if(i>=lb) return g; if(i<=lb-r) return 1.0; return std::pow(g,double(i-(lb-r))/r);}); }
+      }
+    // 3.1: the last sound of a phrase, when it is voiced (سين، السلام), sometimes ends with a breath or the start of the
+    // recording's next sound: a hiss much louder than the sound's own, cut off at the end (heard as a crackle). The phrase
+    // ends where that hiss begins.
+    std::vector<char> trimmed(n,0);
+    for(size_t i=0;i<n;++i)
+      {
+        if((i+1<n&&joined[i+1])||(i+1==n&&cont_end)) continue;
+        piece& s=segs[i];
+        const unit& e=U[last_u[i]];
+        if(size_t(e.phone)>=v.is_noise.size()||v.is_noise[e.phone]||v.is_stop[e.phone]) continue;
+        int64_t from=int64_t(e.start);
+        for(size_t j=s.us.size();j-->0;){ const unit& x=U[s.us[j].second]; if(x.phone!=e.phone) break; from=int64_t(x.start); if(x.half==0) break; }
+        const int fr=sr/250;                                       // 4 ms
+        const int64_t a=from-int64_t(s.A), b=int64_t(s.b-s.A); const int nf=int((b-a)/fr);
+        if(a<2||nf<10) continue;
+        // the sound itself, and the release written after it when the recording has a pause there
+        const int64_t rel=v.recorded_before_pause(last_u[i])?std::min<int64_t>(EXT_OUT,int64_t(s.buf.size())-b):0;
+        const int nt=nf+int(rel/fr);
+        std::vector<double> hs(nt);
+        for(int f=0;f<nt;++f)
+          {
+            double x=1e-12; const int64_t p0=b-int64_t(nf-f)*fr;
+            for(int64_t p=p0;p<p0+fr;++p){ double d=s.buf[p]-2*s.buf[p-1]+s.buf[p-2]; x+=d*d; }
+            hs[f]=std::sqrt(x/fr);
+          }
+        std::vector<double> body(hs.begin()+nf/5,hs.begin()+std::max(nf/5+1,nf*6/10));
+        std::nth_element(body.begin(),body.begin()+body.size()*3/4,body.end());
+        const double lim=2.0*body[body.size()*3/4]+1e-5;           // twice the sound's own hiss
+        // a long breath fills part of that measure too: six frames running (24 ms) are held against the quiet part instead
+        std::nth_element(body.begin(),body.begin()+body.size()*35/100,body.end());
+        const double quiet=4.0*body[body.size()*35/100]+1e-5;
+        // it begins where three frames running (12 ms: longer than the pulse of a creaky voice) are over that
+        int start=-1;
+        for(int f=nf*4/10;f+2<nt&&start<0;++f) if(hs[f]>lim&&hs[f+1]>lim&&hs[f+2]>lim) start=f;
+        for(int f=nf*4/10,run=0;f<nt;++f){ run=hs[f]>quiet?run+1:0; if(run==6){ const int at=f-5; if(start<0||at<start) start=at; break; } }
+        if(start<0&&nt==nf&&hs[nf-1]>lim){ start=nf-1; if(hs[nf-2]>lim) start=nf-2; }      // or in its very last frames
+        if(start<0) continue;
+        const int64_t cut=std::min(b,b-int64_t(nf-start)*fr-fr/2);
+        if(cut<=a+sr/50) continue;
+        s.b=s.A+uint64_t(cut); trimmed[i]=1;
+        // the pause inside the sentence keeps its place (after the last sound of all there is only a short silence)
+        if(i+1<n) segs[i+1].pause+=1000.0*(b-cut)/sr; else if(sm.carry) *sm.carry=1000.0*(b-cut)/sr;
+        if(std::FILE* po=prof_out()) std::fprintf(po,"phrase end: %.0f ms of hiss left out\n",1000.0*(b-cut)/sr);
       }
     // loudness: inside a phone both sides meet at the same level
     for(size_t i=1;i<n;++i)
@@ -1834,14 +1911,14 @@ namespace fasih_us
         else
           {
             // phrase end: the recording's own release when a pause followed it there
-            int64_t ext=v.recorded_before_pause(last_u[i])?std::min<int64_t>(EXT_OUT,int64_t(s.A+s.buf.size()-s.b)):0;
+            int64_t ext=(v.recorded_before_pause(last_u[i])&&!trimmed[i])?std::min<int64_t>(EXT_OUT,int64_t(s.A+s.buf.size()-s.b)):0;
             if(ext>0)
               {
                 // only a real release: the recording must fade after the unit, not carry on (a drawn-out vowel)
                 double before=rms(s,int64_t(s.b)-sr/100,int64_t(s.b)), after=rms(s,int64_t(s.b)+ext/2,int64_t(s.b)+ext);
                 if(before<1e-4||after>0.35*before) ext=0;
               }
-            int64_t f=ext?ext:std::min<int64_t>(sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
+            int64_t f=ext?ext:std::min<int64_t>(trimmed[i]?sr/50:sr/100,int64_t(s.b-s.a)/2);   // no release: a 10 ms fade, gentle on fricatives
             if(!ext&&h_phone>=0&&v.units()[last_u[i]].phone==h_phone)
               {
                 // 2.23: a pausal h (the ة or ه of a word said with a pause after it) taken from inside a word (أنّهُ) is

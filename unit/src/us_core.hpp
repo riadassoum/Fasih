@@ -47,7 +47,8 @@ namespace fasih_us
 
   // 2.2: how a streamed piece meets its neighbours: open_start, it carries straight on from the previous piece (no
   // onset fade, no pause); open_end, the next piece carries straight on from it (no release, no fade)
-  struct seam {bool open_start{false}, open_end{false};};
+  // carry (3.1): hiss (ms) left out at the end of a phrase, given back to the pause before the next one
+  struct seam {bool open_start{false}, open_end{false}; double* carry{nullptr};};
 
   // 2.2: the join network (after Google's unit embeddings and Apple's learned join costs, trained the way recent
   // contrastive methods are). Once per voice, the engine measures each unit's real sound (log-mel spectra 12 ms in
@@ -278,6 +279,9 @@ namespace fasih_us
   };
 
   // prev_unit: the unit already spoken just before t[0] (chunked streaming), or -1
+  // 3.1: how much the half-phones are a letter's name or a very short word said by itself (1 up to five sounds, 0 from seven);
+  // the predicted length of its inner consonants is kept to what the voice usually says
+  double mark_lone(const voice& v,std::vector<target>& t);
   select_result select_units(const voice& v,const std::vector<target>& t,int64_t exclude_utt=-1,int64_t prev_unit=-1);
 
   // concatenate the selected units into 16-bit samples (pauses scaled by pause_scale); pr: the pitch to play them at
