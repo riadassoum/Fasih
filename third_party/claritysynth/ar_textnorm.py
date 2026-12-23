@@ -252,8 +252,10 @@ _ORD_M = ["", "الأول", "الثاني", "الثالث", "الرابع", "ا�
 _ORD_F = ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"]
 
 
-def _ordinal_def(n, fem=False):
-    """الأول ... التاسع والتسعون (definite), otherwise ال + cardinal."""
+def _ordinal_def(n, fem=False, gen=False):
+    """الأول ... التاسع والتسعون (definite), otherwise ال + cardinal.
+
+    gen: genitive, after a preposition (في العشرين من مارس): the tens take ين."""
     n = int(n)
     tbl = _ORD_F if fem else _ORD_M
     if 1 <= n <= 10:
@@ -265,7 +267,7 @@ def _ordinal_def(n, fem=False):
         return u + (" عشرة" if fem else " عشر")
     if n < 100:
         t, u = divmod(n, 10)
-        tens = "ال" + _TENS[t]
+        tens = "ال" + (_TENS[t][:-2] + "ين" if gen else _TENS[t])
         if not u:
             return tens
         unit = ("الحادية" if fem else "الحادي") if u == 1 else tbl[u]
@@ -435,7 +437,7 @@ def _x_dates(t, opts):
         import calendar
         if d > calendar.monthrange(y, mo)[1]:
             return m.group(0)             # 2.2: 31/02/2026 is not a date
-        out = "%s من %s %s" % (_ordinal_def(d), _MONTHS[mo],
+        out = "%s من %s %s" % (_ordinal_def(d, gen=_gen_at(m.string, m.start())), _MONTHS[mo],
                                _cardinal(y, gen=True))
         if opts.get("hijri") and _Gregorian is not None:
             try:
@@ -453,7 +455,7 @@ def _x_dates(t, opts):
         "تشرين الأول", "تشرين الثاني", "كانون الأول", "كانون الثاني", "شباط", "آذار", "نيسان",
         "جانفي", "فيفري", "أفريل", "ماي", "جوان", "جويلية", "أوت"]), key=len, reverse=True))
     t = re.sub(r"(?<!\d)(\d{1,2})\s+(" + names + r")(?![\u0621-\u064A])(?:\s+(\d{3,4})(?!\d))?",
-               lambda m: "%s من %s%s" % (_ordinal_def(int(m.group(1))), m.group(2),
+               lambda m: "%s من %s%s" % (_ordinal_def(int(m.group(1)), gen=_gen_at(m.string, m.start())), m.group(2),
                                         (" " + _cardinal(m.group(3), gen=True)) if m.group(3) else "")
                if 1 <= int(m.group(1)) <= 31 else m.group(0), t)
     # A Hijri date in numbers (15/9/1447هـ, 1447/09/15 هـ) names a Hijri month, read after
@@ -464,7 +466,7 @@ def _x_dates(t, opts):
         if not (1 <= d <= 31 and 1 <= mo <= 12):
             return m.group(0)
         month = _HIJRI_MONTHS[mo].replace("ذو ", "ذي ")
-        return "%s من %s %s هجري" % (_ordinal_def(d), month, _cardinal(y, gen=True))
+        return "%s من %s %s هجري" % (_ordinal_def(d, gen=_gen_at(m.string, m.start())), month, _cardinal(y, gen=True))
     t = re.sub(r"(?<![\d/\-])(\d{1,2})[/\-](\d{1,2})[/\-](\d{3,4})\s*هجري", hijri, t)
     t = re.sub(r"(?<![\d/\-])(\d{3,4})[/\-](\d{1,2})[/\-](\d{1,2})\s*(?:هـ|هجري|ه(?![\u0621-\u064A]))",
                lambda m: hijri(m, True), t)
@@ -897,6 +899,10 @@ def normalize(text, opts=None):
         t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})T(?=\d{1,2}:\d{2})", r"\3/\2/\1 الساعة ", t)
         t = re.sub(r"(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d./-])", r"\3/\2/\1", t)
         t = re.sub(r"(?<![\d./])(\d{1,2})\.(\d{1,2})\.(\d{4})(?![\d.])", r"\1/\2/\3", t)
+        # a day-month-year date with dashes (15-3-2024, 15-3-1446هـ) is a date too, not a subtraction and a range
+        t = re.sub(r"(?<![\d./-])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d./-])",
+                   lambda m: "%s/%s/%s" % m.groups() if 1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12
+                   else m.group(0), t)
         # codes and phone numbers are read digit by digit: رمز التحقق 482913, 71-234567, 03 123 456
         if o.get("phone"):
           t = re.sub(r"((?:رمز|الرمز|كود|الكود|رقم الهاتف|رقم الجوال|رقم الموبايل|الهاتف|هاتف|جوال|موبايل|رقم الحساب|رمز التحقق|"
