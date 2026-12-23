@@ -96,6 +96,10 @@ try:
 except ImportError:
     pass
 
+# 3.1: a plural in -tions sounds like its singular: exceptions, éditions and 35 more had the verb's hard t (nous éditions)
+for w in list(lex):
+    if w.endswith("tions") and lex[w].endswith("tjɔ̃") and lex.get(w[:-1], "").endswith("sjɔ̃"):
+        lex[w] = lex[w[:-1]]; src[w] = "singular"
 # homograph keys written by scripts/fr_prep.py when the sentence shows the reading (2.1)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import fr_prep

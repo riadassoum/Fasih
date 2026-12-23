@@ -331,7 +331,7 @@ _PRON = {"il", "ils", "elle", "elles", "on", "en", "y", "je", "nous", "vous"}
 # 2.2: only words the lexicon has a verb key for (convergentvb, mentionsvb, intentionsvb, exceptionsvb, éditionsvb do not
 # exist: "nous mentions" was read with an invented "v b"); tests/test_french.py checks every key against the lexicon
 ENT_VERBS = set("""président content différent excellent précédent violent parent couvent résident ferment influent excédent
- émergent affluent divergent adhérent référent confluent négligent expédient somnolent""".split())
+ émergent affluent divergent adhérent référent confluent négligent expédient somnolent pressent""".split())
 TIONS_VERBS = set("""relations actions formations stations options notions directions infections promotions portions
  exécutions auditions inventions injections affections objections contractions rations interceptions potions sécrétions exemptions
  assertions adoptions acceptions prospections translations détections désertions""".split())
@@ -376,6 +376,37 @@ COMPOUNDS = {"arrière-petits-enfants": "arrièrepetitsenfants", "avant-hier": "
 _COMPOUND = re.compile(r"(?<![\w-])(" + "|".join(sorted(map(re.escape, COMPOUNDS), key=len, reverse=True)) + r")(?![\w'-])", re.I)
 _COMPOUND_NUM = re.compile(r"(?<!\w)(dix-(?:sept|huit|neuf)(?:ième)?)(?!\w)", re.I)
 _CONS = set("bcdfgjklmnpqrstvwxzç")
+
+
+# 3.1: the lexicon's own reading is the common one (je lis, je vis, il est fier, le scanner); the other has a key
+_SUBJ12 = {"je", "tu", "ne", "me", "te", "lui", "leur", "nous", "vous"}
+_NOUN_DET = {"un", "une", "des", "du", "au", "aux", "ce", "cet", "cette", "ces", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "nos",
+             "votre", "vos", "leurs", "chaque", "deux", "trois", "quatre", "quelques", "plusieurs", "grand", "bon", "jeune", "beau", "petit"}
+_INF_BEFORE = {"à", "de", "pour", "sans", "peut", "peux", "pouvez", "peuvent", "pouvoir", "veut", "veux", "voulez", "va", "vais", "vas", "allez", "vont", "faut",
+               "doit", "dois", "devez", "puis", "faire", "ne", "pas", "me", "te", "se", "y"}
+_TWO = {"lis", "vis", "sens", "fier", "scanner", "reporter", "supporter", "sus"}
+
+
+def _two_readings(w, p1, p2, n1):
+    """key of the rarer reading of w here, or None"""
+    after_det = p1 in _NOUN_DET or (p1 in ("le", "la", "les") and p2 not in _SUBJ12 and (w not in ("scanner", "reporter", "supporter") or p2 not in _INF_BEFORE - {"de", "à", "pour", "sans"}) and n1 not in ("tu", "je"))
+    if w == "lis":                             # un lis, la fleur de lis (the s is heard)
+        return "lisfleur" if after_det or (p1 == "de" and p2 in ("fleur", "fleurs")) else None
+    if w == "vis":                             # une vis, un pas de vis
+        return "visnom" if after_det or p1 in ("de", "à", "sans") else None
+    if w == "sens":                            # je sens, tu ne sens rien (not le sens, bon sens)
+        verb = p1 in ("je", "tu", "ne", "me", "te") or (p1 or "").endswith(("'en", "'y")) or n1 == "tu" or \
+            (p1 in ("le", "la", "les", "en", "y", "nous", "vous") and p2 in ("je", "tu", "ne"))
+        return "sensverbe" if verb else None
+    if w == "fier":                            # se fier à, vous fier à (not il est fier)
+        return "fierverbe" if p1 in ("se", "me", "te", "y") or (p1 or "").endswith("'y") or (p1 in ("nous", "vous") and n1 in ("à", "au", "aux", "uniquement")) else None
+    if w == "scanner":                         # scanner un document (not le scanner)
+        return "scannerverbe" if not after_det and (p1 in _INF_BEFORE or n1 in ("un", "une", "le", "la", "les", "des", "ce", "cette", "ces", "votre", "vos", "l'image", "du", "mon", "ma")) else None
+    if w in ("reporter", "supporter"):         # un reporter, le supporter (not reporter la date)
+        return w + "nom" if after_det and n1 not in ("le", "la", "les", "un", "une", "des", "cette", "ce", "ces") else None
+    if w == "sus":
+        return "susadverbe" if p1 == "en" else None
+    return None
 
 
 def _homographs(toks):
@@ -424,6 +455,8 @@ def _homographs(toks):
             toks[k] = "ospl"                    # les os (o)
         elif w == "fils" and n1 in ("électriques", "électrique", "barbelés", "conducteurs", "métalliques", "dentaires", "tendus"):
             toks[k] = "filsfil"                 # des fils électriques
+        elif w in _TWO:
+            toks[k] = _two_readings(w, p1, p2, n1) or toks[k]
         elif w == "quant" and n1 in ("à", "au", "aux"):
             toks[k] = "quantt"
         elif w in ("l'est", "l'est-ce") and p1 in ("à", "de", "vers", "dans", "par", "depuis", "nord", "sud"):

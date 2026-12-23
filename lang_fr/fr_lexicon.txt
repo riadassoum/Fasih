@@ -5358,7 +5358,7 @@ adaptez	/adapte/
 adaptiez	/adaptje/
 adaptif	/adaptif/
 adaption	/adapsjɔ̃/
-adaptions	/adaptjɔ̃/
+adaptions	/adapsjɔ̃/
 adaptive	/adaptiv/
 adaptons	/adaptɔ̃/
 adaptâmes	/adaptam/
@@ -6524,7 +6524,7 @@ adulassions	/adylasjɔ̃/
 adulateur	/adylatœʁ/
 adulateurs	/adylatœʁ/
 adulation	/adylasjɔ̃/
-adulations	/adylatjɔ̃/
+adulations	/adylasjɔ̃/
 adulatoire	/adylatwaʁ/
 adulatrice	/adylatʁis/
 adulatrices	/adylatʁis/
@@ -37838,7 +37838,7 @@ biréacteur	/biʁeaktœʁ/
 biréacteurs	/biʁeaktœʁ/
 biréfringence	/biʁefʁɛ̃ʒɑ̃s/
 biréli	/biʁeli/
-bis	/bi/
+bis	/bis/
 bisa	/biza/
 bisaiguë	/bizeɡy/
 bisaillon	/bizajɔ̃/
@@ -53494,7 +53494,7 @@ captiez	/kaptje/
 captif	/kaptif/
 captifs	/kaptif/
 caption	/kapsjɔ̃/
-captions	/kaptjɔ̃/
+captions	/kapsjɔ̃/
 captiva	/kaptiva/
 captivai	/kaptivɛ/
 captivaient	/kaptivɛ/
@@ -71056,7 +71056,7 @@ compacteurs	/kɔ̃paktœʁ/
 compactez	/kɔ̃pakte/
 compactiez	/kɔ̃paktje/
 compaction	/kɔ̃paksjɔ̃/
-compactions	/kɔ̃paktjɔ̃/
+compactions	/kɔ̃paksjɔ̃/
 compactons	/kɔ̃paktɔ̃/
 compacts	/kɔ̃pakt/
 compactâmes	/kɔ̃paktam/
@@ -71768,7 +71768,7 @@ complétiez	/kɔ̃pletje/
 complétif	/kɔ̃pletif/
 complétifs	/kɔ̃pletif/
 complétion	/kɔ̃plesjɔ̃/
-complétions	/kɔ̃pletjɔ̃/
+complétions	/kɔ̃plesjɔ̃/
 complétiste	/kɔ̃pletist/
 complétive	/kɔ̃pletiv/
 complétives	/kɔ̃pletiv/
@@ -72885,7 +72885,7 @@ concoctes	/kɔ̃kɔkt/
 concoctez	/kɔ̃kɔkte/
 concoctiez	/kɔ̃kɔktje/
 concoction	/kɔ̃kɔksjɔ̃/
-concoctions	/kɔ̃kɔktjɔ̃/
+concoctions	/kɔ̃kɔksjɔ̃/
 concoctons	/kɔ̃kɔktɔ̃/
 concoctâmes	/kɔ̃kɔktam/
 concoctât	/kɔ̃kɔkta/
@@ -74797,7 +74797,7 @@ connectez	/kɔnɛkte/
 connecticut	/kɔnɛktikœt/
 connectiez	/kɔnɛktje/
 connection	/kɔnɛksjɔ̃/
-connections	/kɔnɛktjɔ̃/
+connections	/kɔnɛksjɔ̃/
 connectique	/kɔnɛktik/
 connectiques	/kɔnɛktik/
 connectivité	/kɔnɛktivite/
@@ -75670,7 +75670,7 @@ constates	/kɔ̃stat/
 constatez	/kɔ̃state/
 constatiez	/kɔ̃statje/
 constation	/kɔ̃stasjɔ̃/
-constations	/kɔ̃statjɔ̃/
+constations	/kɔ̃stasjɔ̃/
 constatons	/kɔ̃statɔ̃/
 constats	/kɔ̃sta/
 constatâmes	/kɔ̃statam/
@@ -76355,7 +76355,7 @@ contentieuses	/kɔ̃tɑ̃sjøz/
 contentieux	/kɔ̃tɑ̃sjø/
 contentiez	/kɔ̃tɑ̃tje/
 contention	/kɔ̃tɑ̃sjɔ̃/
-contentions	/kɔ̃tɑ̃tjɔ̃/
+contentions	/kɔ̃tɑ̃sjɔ̃/
 contento	/kɔ̃tɛnto/
 contentons	/kɔ̃tɑ̃tɔ̃/
 contents	/kɔ̃tɑ̃/
@@ -84866,7 +84866,7 @@ cuirasseront	/kɥiʁasəʁɔ̃/
 cuirasses	/kɥiʁas/
 cuirassez	/kɥiʁase/
 cuirassier	/kɥiʁasje/
-cuirassiers	/kyiʁasje/
+cuirassiers	/kɥiʁasje/
 cuirassiez	/kɥiʁasje/
 cuirassions	/kɥiʁasjɔ̃/
 cuirassons	/kɥiʁasɔ̃/
@@ -88059,7 +88059,7 @@ datiez	/datje/
 datif	/datif/
 datifs	/datif/
 dation	/dasjɔ̃/
-dations	/datjɔ̃/
+dations	/dasjɔ̃/
 dative	/dativ/
 datives	/dativ/
 dato	/dato/
@@ -91751,7 +91751,7 @@ dictionaire	/diksjonɛʁ/
 dictionnaire	/diksjɔnɛʁ/
 dictionnaires	/diksjɔnɛʁ/
 dictionnairique	/diksjɔneʁik/
-dictions	/diktjɔ̃/
+dictions	/diksjɔ̃/
 dicton	/diktɔ̃/
 dictons	/diktɔ̃/
 dictum	/diktɔm/
@@ -92458,7 +92458,7 @@ dilates	/dilat/
 dilatez	/dilate/
 dilatiez	/dilatje/
 dilation	/dilasjɔ̃/
-dilations	/dilatjɔ̃/
+dilations	/dilasjɔ̃/
 dilatoire	/dilatwaʁ/
 dilatoires	/dilatwaʁ/
 dilatons	/dilatɔ̃/
@@ -93598,7 +93598,7 @@ discuteur	/diskytœʁ/
 discutez	/diskyte/
 discutiez	/diskytje/
 discution	/diskysjɔ̃/
-discutions	/diskytjɔ̃/
+discutions	/diskysjɔ̃/
 discutons	/diskytɔ̃/
 discutâmes	/diskytam/
 discutât	/diskyta/
@@ -93755,7 +93755,7 @@ disjonctiez	/disʒɔ̃ktje/
 disjonctif	/disʒɔ̃ktif/
 disjonctifs	/disʒɔ̃ktif/
 disjonction	/disʒɔ̃ksjɔ̃/
-disjonctions	/disʒɔ̃ktjɔ̃/
+disjonctions	/disʒɔ̃ksjɔ̃/
 disjonctive	/disʒɔ̃ktiv/
 disjonctives	/disʒɔ̃ktiv/
 disjonctons	/disʒɔ̃ktɔ̃/
@@ -97801,7 +97801,7 @@ drivassions	/dʁajvasjɔ̃/
 drive	/dʁajv/
 driveclub	/dʁajvklœb/
 drivent	/dʁajv/
-driver	/dʁajve/
+driver	/dʁajvœʁ/
 drivera	/dʁajvəʁa/
 driverai	/dʁajvəʁɛ/
 driveraient	/dʁajvəʁɛ/
@@ -104144,7 +104144,7 @@ déconnectes	/dekɔnɛkt/
 déconnectez	/dekɔnɛkte/
 déconnectiez	/dekɔnɛktje/
 déconnection	/dekɔnɛksjɔ̃/
-déconnections	/dekɔnɛktjɔ̃/
+déconnections	/dekɔnɛksjɔ̃/
 déconnectons	/dekɔnɛktɔ̃/
 déconnectâmes	/dekɔnɛktam/
 déconnectât	/dekɔnɛkta/
@@ -116080,7 +116080,7 @@ désaffectiez	/dezafɛktje/
 désaffection	/dezafɛksjɔ̃/
 désaffectionne	/dezafɛksjɔn/
 désaffectionnes	/dezafɛksjɔn/
-désaffections	/dezafɛktjɔ̃/
+désaffections	/dezafɛksjɔ̃/
 désaffectons	/dezafɛktɔ̃/
 désaffectâmes	/dezafɛktam/
 désaffectât	/dezafɛkta/
@@ -138110,7 +138110,7 @@ exceptionnelle	/ɛksɛpsjɔnɛl/
 exceptionnellement	/ɛksɛpsjɔnɛlmɑ̃/
 exceptionnelles	/ɛksɛpsjɔnɛl/
 exceptionnels	/ɛksɛpsjɔnɛl/
-exceptions	/ɛksɛptjɔ̃/
+exceptions	/ɛksɛpsjɔ̃/
 exceptons	/ɛksɛptɔ̃/
 exceptâmes	/ɛksɛptam/
 exceptât	/ɛksɛpta/
@@ -145183,7 +145183,7 @@ fientes	/fjɑ̃t/
 fienteuse	/fjɑ̃tøz/
 fienteux	/fjɑ̃tø/
 fienté	/fjɑ̃te/
-fier	/fje/
+fier	/fjɛʁ/
 fiera	/fjəʁa/
 fierai	/fjəʁɛ/
 fieraient	/fjəʁɛ/
@@ -145208,6 +145208,7 @@ fiert	/fjɛʁ/
 fierte	/fjɛʁt/
 fierté	/fjɛʁte/
 fiertés	/fjɛʁte/
+fierverbe	/fje/
 fierville	/fjɛʁvil/
 fies	/fi/
 fieschi	/fjɛʃi/
@@ -184211,7 +184212,7 @@ inspecteurs	/ɛ̃spɛktœʁ/
 inspectez	/ɛ̃spɛkte/
 inspectiez	/ɛ̃spɛktje/
 inspection	/ɛ̃spɛksjɔ̃/
-inspections	/ɛ̃spɛktjɔ̃/
+inspections	/ɛ̃spɛksjɔ̃/
 inspectons	/ɛ̃spɛktɔ̃/
 inspector	/ɛ̃spɛktɔʁ/
 inspectorat	/ɛ̃spɛktɔʁa/
@@ -185214,7 +185215,7 @@ intentionné	/ɛ̃tɑ̃sjɔne/
 intentionnée	/ɛ̃tɑ̃sjɔne/
 intentionnées	/ɛ̃tɑ̃sjɔne/
 intentionnés	/ɛ̃tɑ̃sjɔne/
-intentions	/ɛ̃tɑ̃tjɔ̃/
+intentions	/ɛ̃tɑ̃sjɔ̃/
 intentons	/ɛ̃tɑ̃tɔ̃/
 intentâmes	/ɛ̃tɑ̃tam/
 intentât	/ɛ̃tɑ̃ta/
@@ -186306,7 +186307,7 @@ intersecter	/ɛ̃tɛʁsɛkte/
 intersection	/ɛ̃tɛʁsɛksjɔ̃/
 intersectionnalité	/ɛ̃tɛʁsɛksjɔnalite/
 intersectionnelle	/ɛ̃tɛʁsɛksjɔnɛl/
-intersections	/ɛ̃tɛʁsɛktjɔ̃/
+intersections	/ɛ̃tɛʁsɛksjɔ̃/
 intersectoriel	/ɛ̃tɛʁsɛktɔʁjɛl/
 intersectorielle	/ɛ̃tɛʁsɛktoʁjɛl/
 interservices	/ɛ̃tɛʁsɛʁvis/
@@ -202333,7 +202334,7 @@ liron	/liʁɔ̃/
 lirons	/liʁɔ̃/
 liront	/liʁɔ̃/
 liré	/liʁe/
-lis	/lis/
+lis	/li/
 lisa	/liza/
 lisaient	/lizɛ/
 lisais	/lizɛ/
@@ -202365,6 +202366,7 @@ liseurs	/lizœʁ/
 liseuse	/lizøz/
 liseuses	/lizøz/
 lisez	/lize/
+lisfleur	/lis/
 lisi	/lizi/
 lisibilité	/lizibilite/
 lisibilités	/lizibilite/
@@ -204960,8 +204962,8 @@ luire	/lɥiʁ/
 luirent	/lɥiʁ/
 luis	/lɥi/
 luisa	/lyiza/
-luisaient	/lyizɛ/
-luisait	/lyizɛ/
+luisaient	/lɥizɛ/
+luisait	/lɥizɛ/
 luisamment	/lɥizamɑ̃/
 luisance	/lɥizɑ̃s/
 luisances	/lɥizɑ̃s/
@@ -204974,7 +204976,7 @@ luisent	/lyiz/
 luisi	/lyizi/
 luisito	/lyizito/
 luiss	/lyis/
-luit	/lyi/
+luit	/lɥi/
 luiz	/lyiz/
 luiza	/lyiza/
 luk	/lyk/
@@ -212879,7 +212881,7 @@ matiné	/matine/
 matinée	/matine/
 matinées	/matine/
 mation	/masjɔ̃/
-mations	/matjɔ̃/
+mations	/masjɔ̃/
 matip	/matip/
 matique	/matik/
 matiques	/matik/
@@ -214960,7 +214962,7 @@ mentionné	/mɑ̃sjɔne/
 mentionnée	/mɑ̃sjɔne/
 mentionnées	/mɑ̃sjɔne/
 mentionnés	/mɑ̃sjɔne/
-mentions	/mɑ̃tjɔ̃/
+mentions	/mɑ̃sjɔ̃/
 mentioné	/mɑ̃sjone/
 mentir	/mɑ̃tiʁ/
 mentira	/mɑ̃tiʁa/
@@ -257310,7 +257312,7 @@ poste	/pɔst/
 postel	/pɔstɛl/
 posten	/pɔstɛn/
 postent	/pɔst/
-poster	/pɔste/
+poster	/pɔstɛʁ/
 postera	/pɔstəʁa/
 posterai	/pɔstəʁɛ/
 posteraient	/pɔstəʁɛ/
@@ -259417,7 +259419,7 @@ pressement	/pʁɛsəmɑ̃/
 pressements	/pʁɛsəmɑ̃/
 pressens	/pʁesɑ̃/
 pressensé	/pʁɛsɑ̃se/
-pressent	/pʁes/
+pressent	/pʁesɑ̃/
 pressentaient	/pʁesɑ̃tɛ/
 pressentais	/pʁesɑ̃tɛ/
 pressentait	/pʁesɑ̃tɛ/
@@ -259454,6 +259456,7 @@ pressentissiez	/pʁesɑ̃tisje/
 pressentissions	/pʁesɑ̃tisjɔ̃/
 pressentit	/pʁesɑ̃ti/
 pressentons	/pʁesɑ̃tɔ̃/
+pressentvb	/pʁes/
 pressentîmes	/pʁesɑ̃tim/
 pressentît	/pʁesɑ̃ti/
 pressentîtes	/pʁesɑ̃tit/
@@ -268582,7 +268585,7 @@ pétiole	/pesjɔl/
 pétioles	/pesjɔl/
 pétiolées	/petjole/
 pétion	/pesjɔ̃/
-pétions	/petjɔ̃/
+pétions	/pesjɔ̃/
 pétit	/peti/
 pétition	/petisjɔ̃/
 pétitionnaire	/petisjɔnɛʁ/
@@ -285727,6 +285730,7 @@ reporteras	/ʁəpɔʁtəʁa/
 reporterez	/ʁəpɔʁtəʁe/
 reporteriez	/ʁəpɔʁtəʁje/
 reporterions	/ʁəpɔʁtəʁjɔ̃/
+reporternom	/ʁəpɔʁtɛʁ/
 reporterons	/ʁəpɔʁtəʁɔ̃/
 reporteront	/ʁəpɔʁtəʁɔ̃/
 reporterre	/ʁəpɔʁtɛʁ/
@@ -298619,7 +298623,7 @@ réinfectes	/ʁeɛ̃fɛkt/
 réinfectez	/ʁeɛ̃fɛkte/
 réinfectiez	/ʁeɛ̃fɛktje/
 réinfection	/ʁeɛ̃fɛksjɔ̃/
-réinfections	/ʁeɛ̃fɛktjɔ̃/
+réinfections	/ʁeɛ̃fɛksjɔ̃/
 réinfectons	/ʁeɛ̃fɛktɔ̃/
 réinfectâmes	/ʁeɛ̃fɛktam/
 réinfectât	/ʁeɛ̃fɛkta/
@@ -298883,7 +298887,7 @@ réinventes	/ʁeɛ̃vɑ̃t/
 réinventez	/ʁeɛ̃vɑ̃te/
 réinventiez	/ʁeɛ̃vɑ̃tje/
 réinvention	/ʁeɛ̃vɑ̃sjɔ̃/
-réinventions	/ʁeɛ̃vɑ̃tjɔ̃/
+réinventions	/ʁeɛ̃vɑ̃sjɔ̃/
 réinventons	/ʁeɛ̃vɑ̃tɔ̃/
 réinventâmes	/ʁeɛ̃vɑ̃tam/
 réinventât	/ʁeɛ̃vɑ̃ta/
@@ -306452,10 +306456,11 @@ scannais	/skanɛ/
 scannant	/skanɑ̃/
 scanne	/skan/
 scannent	/skan/
-scanner	/skane/
+scanner	/skanɛʁ/
 scannera	/skanəʁa/
 scanneront	/skanəʁɔ̃/
 scanners	/skanɛʁ/
+scannerverbe	/skane/
 scannes	/skan/
 scanneur	/skanœʁ/
 scanneurs	/skanœʁ/
@@ -308952,6 +308957,7 @@ sensuellement	/sɑ̃sɥɛlmɑ̃/
 sensuelles	/sɑ̃sɥɛl/
 sensuels	/sɑ̃sɥɛl/
 sensus	/sɑ̃sy/
+sensverbe	/sɑ̃/
 sensé	/sɑ̃se/
 sensée	/sɑ̃se/
 sensées	/sɑ̃se/
@@ -322313,6 +322319,7 @@ supporteras	/sypɔʁtəʁa/
 supporterez	/sypɔʁtəʁe/
 supporteriez	/sypɔʁtəʁje/
 supporterions	/sypɔʁtəʁjɔ̃/
+supporternom	/sypɔʁtɛʁ/
 supporterons	/sypɔʁtəʁɔ̃/
 supporteront	/sypɔʁtəʁɔ̃/
 supporters	/sypɔʁtɛʁ/
@@ -324933,6 +324940,7 @@ surît	/syʁi/
 surîtes	/syʁit/
 sus	/sy/
 susa	/syza/
+susadverbe	/sys/
 susan	/syzɑ̃/
 susana	/syzana/
 susanna	/syzana/
@@ -331255,7 +331263,7 @@ tentez	/tɑ̃te/
 tentiaire	/tɑ̃sjɛʁ/
 tentiez	/tɑ̃tje/
 tention	/tɑ̃sjɔ̃/
-tentions	/tɑ̃tjɔ̃/
+tentions	/tɑ̃sjɔ̃/
 tentons	/tɑ̃tɔ̃/
 tenture	/tɑ̃tyʁ/
 tentures	/tɑ̃tyʁ/
@@ -348736,7 +348744,7 @@ ventilées	/vɑ̃tile/
 ventilés	/vɑ̃tile/
 ventimiglia	/vɑ̃timiɡlia/
 vention	/vɑ̃sjɔ̃/
-ventions	/vɑ̃tjɔ̃/
+ventions	/vɑ̃sjɔ̃/
 ventirad	/vɑ̃tiʁad/
 ventis	/vɑ̃ti/
 vento	/vɛnto/
@@ -351543,7 +351551,7 @@ viré	/viʁe/
 virée	/viʁe/
 virées	/viʁe/
 virés	/viʁe/
-vis	/vis/
+vis	/vi/
 visa	/viza/
 visage	/vizaʒ/
 visages	/vizaʒ/
@@ -351727,6 +351735,7 @@ visités	/vizite/
 visière	/vizjɛʁ/
 visières	/vizjɛʁ/
 vismes	/vism/
+visnom	/vis/
 viso	/vizo/
 vison	/vizɔ̃/
 visons	/vizɔ̃/
@@ -360843,7 +360852,7 @@ zœbersdorfoise	/tsøbɛʁsdɔʁfwaz/
 édictez	/edikte/
 édictiez	/ediktje/
 édiction	/ediksjɔ̃/
-édictions	/ediktjɔ̃/
+édictions	/ediksjɔ̃/
 édictons	/ediktɔ̃/
 édictâmes	/ediktam/
 édictât	/edikta/
@@ -360944,7 +360953,7 @@ zœbersdorfoise	/tsøbɛʁsdɔʁfwaz/
 édition	/edisjɔ̃/
 éditionne	/edisjɔn/
 éditionnes	/edisjɔn/
-éditions	/editjɔ̃/
+éditions	/edisjɔ̃/
 éditique	/editik/
 édito	/edito/
 éditocrates	/editɔkʁat/
