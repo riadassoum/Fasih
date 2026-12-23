@@ -111,10 +111,11 @@ Text is diacritized before it is spoken, by default with Rawi + Barq: Rawi reads
 
 ## Settings
 
-These are in NVDA's voice settings. The secondary voice, Full case endings, Proofreading, Mixed text, the voices for numbers and symbols and the diacritizer are also in the settings ring (NVDA+Control+arrows); the sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter) rewrite the voice files, so they are only in the dialog.
+These are in NVDA's voice settings. The secondary voice and its speed, Full case endings, Proofreading, Mixed text, the voices for numbers and symbols and the diacritizer are also in the settings ring (NVDA+Control+arrows); the sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair, Modulation postfilter) rewrite the voice files, so they are only in the dialog.
 
 - **Rate**: 50 is the voice's own speed; lower is slower, higher is faster, and Rate boost goes beyond the usual maximum.
 - **Secondary voice**: which voice reads non-Arabic text (Automatic, or any installed voice). It cannot be turned off: if no other voice is installed at all, the Arabic voice reads Latin text in a rough Arabic transliteration instead of staying silent.
+- **Secondary voice speed**: 50, the default, is the main voice's speed. Lower it if the secondary voice sounds faster than the Arabic one, raise it if it sounds slower: 0 is half the main voice's speed and 100 twice. It follows the main speed when you change it, and Convert text to audio uses it too.
 - **Clarity**: how strongly the voice is sharpened by the postfilter.
 - **Livelier sound (modulation postfilter)**: see below.
 - **Breathiness**: from natural down to very low breath noise.

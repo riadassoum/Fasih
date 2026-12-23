@@ -7,6 +7,7 @@
 - **Fasih in French**: all of Fasih's menus, windows and messages, its Help and the voices' descriptions are in French when NVDA is in French. The full documentation on GitHub, until now in Arabic only, is up to date and also in English and French.
 - **Choose the voice for numbers and for symbols**: two settings in NVDA's Speech settings and in the settings ring, «Numbers read by» and «Punctuation and symbol names read by», each with Automatic, Main voice or Secondary voice. The names NVDA gives symbols are said in the chosen voice's language: فاصلة by the Arabic voice, comma by an English one. A name you wrote yourself in NVDA's punctuation dialog is kept.
 - **Automatic follows the text itself**: with NVDA in Arabic, www.google.com is read "www dot google dot com" by the secondary voice, not «www نقطة google نقطة com», and Arabic text gets Arabic names when NVDA is in English.
+- **A speed of its own for the secondary voice**: «Secondary voice speed», in NVDA's Speech settings and in the settings ring, makes the voice that reads Latin text slower or faster than the main one. At 50, the default, both have the same speed; when you change NVDA's rate, both change together (suggested by husseinelrifai).
 - **Filter the voices to download**: Download voices has a «Filter by» group with Gender, Quality (premium or compact) and Status (not installed, installed, update available), and a Sort by box: name, most downloaded, newest or smallest download. The list also shows each Fasih voice's download size and how many times it was downloaded.
 
 ### Voices

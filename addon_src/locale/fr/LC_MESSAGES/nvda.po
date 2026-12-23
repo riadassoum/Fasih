@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Fasih 3.1\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-24 00:02+0200\n"
+"POT-Creation-Date: 2026-12-24 00:44+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Riad Assoum\n"
 "Language: fr\n"
@@ -2293,6 +2293,12 @@ msgstr "Voix principale"
 
 msgid "Secondary voice"
 msgstr "Voix secondaire"
+
+msgid "Secondary voice speed (50: as the main voice)"
+msgstr "Vitesse de la voix secondaire (50 : comme la voix principale)"
+
+msgid "Secondary voice speed"
+msgstr "Vitesse de la voix secondaire"
 
 msgid "Numbers read by"
 msgstr "Nombres lus par"

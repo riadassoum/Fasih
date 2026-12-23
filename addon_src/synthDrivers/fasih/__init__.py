@@ -862,6 +862,11 @@ class SpeakText:
         self.__synth_params.relative_rate = 2.5
         self.__synth_params.flags |= RHVoice_synth_flag.dont_clip_rate
 
+    def scale_rate(self, times):
+        """3.1: faster or slower than the ends of the speed setting (a secondary voice's own speed)"""
+        self.__synth_params.relative_rate *= times
+        self.__synth_params.flags |= RHVoice_synth_flag.dont_clip_rate
+
     def _new_message(self, text):
         return self.__lib.RHVoice_new_message(self.__tts_engine, text, len(text), RHVoice_message_type.ssml,
                                               byref(self.__synth_params), None)
@@ -1849,6 +1854,9 @@ class SynthDriver(SynthDriver):
         SynthDriver.RateBoostSetting(),
         SynthDriver.PitchSetting(),
         SynthDriver.VolumeSetting(),
+        # 3.1: how much faster or slower than the main voice the secondary voice reads (50: the same speed)
+        NumericDriverSetting("secondaryRate", _("Secondary voice speed (50: as the main voice)"), defaultVal=50,
+                             availableInSettingsRing=True, displayName=_("Secondary voice speed")),
         # 2.2: the sound-quality settings rewrite voice files and reload the synthesizer, so they are no longer in the
         # settings ring (NVDA+Control+arrows), where passing over them did that; they stay in Speech settings
         NumericDriverSetting("clarity", _("Clarity"), defaultVal=50, availableInSettingsRing=False),
@@ -2400,6 +2408,12 @@ class SynthDriver(SynthDriver):
     def _set_proofreading(self, v):
         arabic_pipeline.options["proofing"] = bool(v)
 
+    def _get_secondaryRate(self):
+        return int(arabic_pipeline.options.get("secondary_rate", 50))
+
+    def _set_secondaryRate(self, v):
+        arabic_pipeline.options["secondary_rate"] = self.clamp(int(v))
+
     def _get_pieceLimit(self):
         return int(arabic_pipeline.options.get("piece_limit", 400))
 
@@ -2585,6 +2599,7 @@ class SynthDriver(SynthDriver):
         arabic_pipeline.options["standard_spelling"] = primary.startswith("phonon:")
         self._sync_symbol_names()
         rate, pitch, volume, boost = self.__rate, self.__pitch, self.__volume, self.__rate_boost
+        second_rate = self._get_secondaryRate() - 50
         langs = self.__voice_languages
 
         last_index = next((x.index for x in reversed(seq) if isinstance(x, IndexCommand)), None)
@@ -2628,9 +2643,11 @@ class SynthDriver(SynthDriver):
             def say(voice, items, final):
                 if cancel.is_set():
                     return
+                # 3.1: the secondary voice's own speed, on the main one's scale: 50 steps are twice as fast or half as fast
+                v_rate = rate if voice == primary else rate + second_rate
                 if self._is_neural(voice):
                     secondary = any(v == voice and lang != "ar" for v, _l, lang in self._neural_voices())
-                    if self._neural_say(voice, items, final, rate, pitch, volume, boost, may_fail=True) is not False:
+                    if self._neural_say(voice, items, final, v_rate, pitch, volume, boost, may_fail=True) is not False:
                         spoke[0] = True
                         return
                     if secondary:
@@ -2668,10 +2685,12 @@ class SynthDriver(SynthDriver):
                 task = SpeakText(self.__lib, self.__tts_engine, ssml, cancel, self.__player)
                 task.final = final
                 task.set_voice_profile(voice)
-                task.set_rate(rate)
+                task.set_rate(self.clamp(v_rate))
                 task.set_pitch(pitch)
                 task.set_volume(volume)
                 task.configure_rate_boost(boost)
+                if v_rate != self.clamp(v_rate):
+                    task.scale_rate(2.0 ** ((v_rate - self.clamp(v_rate)) / 50.0))
                 task()
                 spoke[0] = True
 

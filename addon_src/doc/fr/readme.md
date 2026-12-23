@@ -111,10 +111,11 @@ Le texte est diacritisé avant d'être prononcé, par défaut avec Rawi + Barq 
 
 ## Paramètres
 
-Ils se trouvent dans les paramètres de la voix de NVDA. La voix secondaire, les désinences casuelles complètes, la relecture, le texte mixte, les voix pour les nombres et les symboles et le diacritiseur sont aussi dans la boucle des paramètres (NVDA+Contrôle+flèches) ; les paramètres de qualité sonore (Clarté, Souffle, Accentuation, Correction des consonnes, Post-filtre de modulation) réécrivent les fichiers des voix, ils ne sont donc que dans la fenêtre.
+Ils se trouvent dans les paramètres de la voix de NVDA. La voix secondaire et sa vitesse, les désinences casuelles complètes, la relecture, le texte mixte, les voix pour les nombres et les symboles et le diacritiseur sont aussi dans la boucle des paramètres (NVDA+Contrôle+flèches) ; les paramètres de qualité sonore (Clarté, Souffle, Accentuation, Correction des consonnes, Post-filtre de modulation) réécrivent les fichiers des voix, ils ne sont donc que dans la fenêtre.
 
 - **Débit** : 50 est la vitesse propre de la voix ; en dessous elle est plus lente, au-dessus plus rapide, et le débit accéléré va au-delà du maximum habituel.
 - **Voix secondaire** : la voix qui lit le texte non arabe (Automatique, ou n'importe quelle voix installée). Elle ne peut pas être désactivée : si aucune autre voix n'est installée, la voix arabe lit le texte latin dans une translittération arabe approximative au lieu de rester muette.
+- **Vitesse de la voix secondaire** : 50, la valeur par défaut, est la vitesse de la voix principale. Baissez-la si la voix secondaire paraît plus rapide que la voix arabe, montez-la si elle paraît plus lente : 0 est la moitié de la vitesse de la voix principale et 100 le double. Elle suit la vitesse principale quand vous la changez, et la conversion de texte en audio l'utilise aussi.
 - **Clarté** : l'intensité avec laquelle le post-filtre rend la voix plus nette.
 - **Son plus vivant (post-filtre de modulation)** : activé par défaut. Il rend une partie du mouvement naturel de la voix d'un instant à l'autre, mesuré sur les enregistrements de chaque voix ; les voix sont ainsi plus vivantes et moins étouffées. Désactivez-le pour entendre les voix telles qu'elles ont été entraînées.
 - **Souffle dans la voix** : de naturel jusqu'à un bruit de souffle très faible.

@@ -2598,7 +2598,11 @@ class ConvertDialog(wx.Dialog):
 		if kbps:
 			_set_setting("convert_%s_kbps" % fmt, kbps)
 		# 3.0: the same text with the same settings, stopped before it was saved, goes on where it stopped
-		key = self.convert.resume_key(text, dict(vals, voice=voice, secondary=sec))
+		what = dict(vals, voice=voice, secondary=sec)
+		second = self.pairs[0][0]._get_secondaryRate() if self.pairs else 50
+		if second != 50:
+			what["secondary_rate"] = second      # 3.1: the secondary voice's own speed changes the sound too
+		key = self.convert.resume_key(text, what)
 		jpath = os.path.join(globalVars.appArgs.configPath, "Fasih-config", "convert-resume", key + ".bin")
 		journal = self.convert.Journal(jpath)
 		kept = journal.done() if os.path.exists(jpath) else 0

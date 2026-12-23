@@ -2329,6 +2329,12 @@ msgstr "الصوت الأساسي"
 msgid "Secondary voice"
 msgstr "الصوت الثانوي"
 
+msgid "Secondary voice speed (50: as the main voice)"
+msgstr "سرعة الصوت الثانوي (50: كالصوت الأساسي)"
+
+msgid "Secondary voice speed"
+msgstr "سرعة الصوت الثانوي"
+
 msgid "Numbers read by"
 msgstr "قراءة الأرقام بـ"
 

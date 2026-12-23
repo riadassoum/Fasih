@@ -2,10 +2,11 @@
 
 ## Voice settings
 
-They are in NVDA's Speech settings (NVDA+Control+V) once Fasih is chosen. The secondary voice, Full case endings, Proofreading, Mixed text, the voices for numbers and symbols and the diacritizer are also in the synth settings ring (NVDA+Control with the arrows). The sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair and the modulation postfilter) rewrite the voice files, so they are only in the dialog.
+They are in NVDA's Speech settings (NVDA+Control+V) once Fasih is chosen. The secondary voice and its speed, Full case endings, Proofreading, Mixed text, the voices for numbers and symbols and the diacritizer are also in the synth settings ring (NVDA+Control with the arrows). The sound-quality settings (Clarity, Breathiness, Sharpening, Consonant repair and the modulation postfilter) rewrite the voice files, so they are only in the dialog.
 
 - **Voice**: the main Arabic voice.
 - **Secondary voice (for non-Arabic text)**: the voice that reads text that is not Arabic. Automatic chooses a voice in the language of NVDA's interface if there is one (Elise when NVDA is in French), otherwise an English voice (the bundled Bdl), otherwise the first RHVoice voice that is not Arabic. It cannot be turned off: if there is no other voice at all, the Arabic voice reads Latin text in an approximate Arabic transliteration instead of staying silent.
+- **Secondary voice speed**: 50, the default, is the main voice's speed. Lower it if the secondary voice sounds faster than the Arabic one, raise it if it sounds slower: 0 is half the main voice's speed and 100 twice. It follows the main speed when you change it, and Convert text to audio uses it too.
 - **Clarity**: how strongly the postfilter sharpens the voice. A higher value is clearer and sharper, a lower one softer.
 - **Breathiness**: from "Natural (recommended)" to "Very low". It reduces the breath noise of a compact voice.
 - **Sharpening (crisper sound)**: a more detailed spectrum. It appears only when the voices are written again from their training output with `FASIH_SHARP=1`, so it is not in the published versions, to keep them small.
