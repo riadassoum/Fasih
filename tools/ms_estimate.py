@@ -91,6 +91,9 @@ for d in range(g.shape[0]):
 taper = np.clip((F_TOP * 1.5 - f) / (F_TOP * 0.5), 0, 1)       # 1 below F_TOP, back to 1 by 1.5*F_TOP
 g = 1 + (g - 1) * taper[None, :]
 g[:, 0] = 1.0
+# 3.1: loudness (c0) is left alone, as the variance scaling leaves it (scripts/train.py). A gain on it overshoots beside a
+# pause, which is complete silence: the last syllable before a comma came out 8 to 13 dB too loud.
+g[0] = 1.0
 with open(out, "w") as fh:
     fh.write("%d %d %g\n" % (g.shape[0], g.shape[1], FR))
     for row in g:
