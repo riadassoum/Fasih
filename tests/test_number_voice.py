@@ -90,6 +90,18 @@ check("a letter is left alone", cp.processSpeechSymbol("ar", "ب"), "ب")
 want[0] = "ar"
 check("English NVDA, Arabic voice", Processor("en").say("comma, b"), "comma فاصلة  b")
 check("a language NVDA has no list for", (want.__setitem__(0, "xx"), Processor("ar").say("a-b"))[1], "a شرطة b")
+# Automatic: the name is in the language of the text around the symbol
+want[0] = ("ar", "en")
+for loc, text, out in [("ar", "google-com", "google dash com"), ("ar", "نعم google-com نعم", "نعم google dash com نعم"), ("ar", "نعم، لا", "نعم فاصلة  لا"),
+                       ("ar", "google، نعم", "google فاصلة  نعم"), ("ar", "a.com/12-3 نعم", "a.com/12 dash 3 نعم"), ("ar", "3-4", "3 شرطة 4"),
+                       ("en", "نعم-لا", "نعم شرطة لا"), ("en", "a-b", "a dash b"), ("en", "3-4", "3 dash 4"), ("ar", "ab-", "ab dash ")]:
+    check("automatic, %s NVDA: %s" % (loc, text), Processor(loc).say(text), out)
+check("automatic: a character by itself stays as NVDA names it", cp.processSpeechSymbol("ar", ","), "فاصلة")
+want[0] = ("ar", None)
+check("automatic without a secondary voice", Processor("ar").say("a-b"), "a شرطة b")
+want[0] = ("ar", "en")
+_mine = Processor("ar"); _mine.userSymbols = types.SimpleNamespace(symbols={"-": S("واصلة")}); _mine.computedSymbols = {"-": S("واصلة")}
+check("automatic: a name written by the user stays", _mine.say("a-b"), "a واصلة b")
 want[0] = None
 check("nothing wanted", Processor("en").say("a, b"), "a comma  b")
 sn.remove()

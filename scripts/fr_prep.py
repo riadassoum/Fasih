@@ -128,7 +128,8 @@ def _numbers(text):
 # ------------------------------------------------------------------ letters, acronyms, symbols
 # The French RHVoice language has no names for letters in character mode (it says « caractère soixante-cinq »),
 # so letters are named here and spoken as words.
-LETTERS = {"a": "a", "b": "bé", "c": "cé", "d": "dé", "e": "eu", "f": "effe", "g": "gé", "h": "ache", "i": "i",
+# e is «euh»: «eu» is also a word (avoir: il a eu), read like u
+LETTERS = {"a": "a", "b": "bé", "c": "cé", "d": "dé", "e": "euh", "f": "effe", "g": "gé", "h": "ache", "i": "i",
            "j": "ji", "k": "ka", "l": "elle", "m": "emme", "n": "enne", "o": "o", "p": "pé", "q": "ku", "r": "erre",
            "s": "esse", "t": "té", "u": "u", "v": "vé", "w": "double vé", "x": "ixe", "y": "i grec", "z": "zède",
            "é": "e accent aigu", "è": "e accent grave", "ê": "e accent circonflexe", "ë": "e tréma",

@@ -804,6 +804,23 @@ def _refusal_cue():
 # English letter names, as words the bilingual voices' English dictionary knows
 _EN_LETTERS = dict(zip("abcdefghijklmnopqrstuvwxyz", ("ay", "bee", "see", "dee", "ee", "ef", "gee", "aitch", "eye", "jay",
     "kay", "el", "em", "en", "oh", "pee", "cue", "ar", "ess", "tee", "you", "vee", "double you", "ex", "why", "zee")))
+# 3.1: the letters in the other languages Phonon's own model speaks (French has its list in fr_prep); a voice of any other
+# language is given the letter itself
+_LETTERS_IN = {lang: dict(zip("abcdefghijklmnopqrstuvwxyz", names.split(","))) for lang, names in {
+    "de": "a,be,ce,de,e,eff,ge,ha,i,jott,ka,ell,emm,enn,o,pe,ku,err,ess,te,u,vau,we,ix,ypsilon,zett",
+    "es": "a,be,ce,de,e,efe,ge,hache,i,jota,ka,ele,eme,ene,o,pe,cu,erre,ese,te,u,uve,uve doble,equis,i griega,zeta",
+    "pt": "á,bê,cê,dê,é,efe,gê,agá,i,jota,cá,ele,eme,ene,ó,pê,quê,erre,esse,tê,u,vê,dáblio,xis,ípsilon,zê",
+    "it": "a,bi,ci,di,e,effe,gi,acca,i,i lunga,cappa,elle,emme,enne,o,pi,cu,erre,esse,ti,u,vu,doppia vu,ics,ipsilon,zeta",
+}.items()}
+
+
+def _letter_in(c, lang):
+    """A Latin letter's name in a voice's language: a French or German voice was given the English name ("ee" for e)"""
+    lang = lang.lower()[:2]
+    if lang == "fr":
+        from . import fr_prep
+        return fr_prep.letter_name(c) or c
+    return (_EN_LETTERS if lang == "en" else _LETTERS_IN.get(lang, {})).get(c.lower(), c)
 
 
 class SpeakText:
@@ -2038,6 +2055,9 @@ class SynthDriver(SynthDriver):
             log.error("Fasih: Phonon voices unavailable", exc_info=True)
             self._phonon = None
         self._neural_seen = (0.0, [])
+        if not self._standalone:          # 3.1: symbol names in the language of the text around them, also on Automatic
+            from . import symbol_names
+            symbol_names.install(self._symbol_locale)
         self._warm(*[v for v in (self.__profile, self._secondary_profile()) if v])
 
     def _neural_voices(self):
@@ -2421,20 +2441,25 @@ class SynthDriver(SynthDriver):
         if v not in dict(_WHICH):
             return
         arabic_pipeline.options["symbols_voice"] = v
-        if self._standalone:
-            return
-        from . import symbol_names
-        if v == "auto":
-            symbol_names.remove()
-        else:
+        if not self._standalone:
+            from . import symbol_names
             symbol_names.install(self._symbol_locale)
 
     def _symbol_locale(self):
-        """The language NVDA's symbol names are wanted in, or None for the one NVDA chose"""
+        """The language NVDA's symbol names are wanted in, or None for the one NVDA chose; on Automatic a pair, for the
+        symbols in Arabic and in Latin text"""
         v = arabic_pipeline.options.get("symbols_voice", "auto")
         if v == "primary":
             return "ar"
-        sec = self._secondary_profile() if v == "secondary" else None
+        if v == "auto":
+            if arabic_pipeline.options.get("mixed_priority", "auto") == "arabic":
+                return "ar", None                      # «Arabic first»: symbols in Arabic
+            bilingual = self.__voice_languages.get(self.__profile.split("+")[0], "").upper().endswith("_EN")
+            return "ar", "en" if bilingual else self._secondary_locale()
+        return self._secondary_locale()
+
+    def _secondary_locale(self):
+        sec = self._secondary_profile()
         if not sec:
             return None
         lang = next((l for vid, _n, l in self._neural_voices() if vid == sec), "") if self._is_neural(sec) else self.__voice_languages.get(sec, "")
@@ -2532,7 +2557,8 @@ class SynthDriver(SynthDriver):
                      and s.level is not None and level >= s.level]
             if locale:
                 from . import symbol_names
-                names += [(k, symbol_names.translated(characterProcessing, k, n, locale)) for k, n in names]
+                names += [(k, symbol_names.translated(characterProcessing, k, n, l))
+                          for l in (locale if isinstance(locale, tuple) else (locale,)) if l for k, n in names]
             arabic_pipeline.set_symbol_names(n for _k, n in names)
             self._symbol_source = (proc, level, locale)
         except Exception:
@@ -2703,7 +2729,8 @@ class SynthDriver(SynthDriver):
                     # 2.2: an English neural secondary voice: eSpeak NG reads the text (numbers, abbreviations) as
                     # written; a spelled letter is given its English name
                     if char_mode and chunk.strip():
-                        chunk = " ".join(_EN_LETTERS.get(c.lower(), c) for c in chunk if not c.isspace())
+                        lang = next((l for vid, _n, l in self._neural_voices() if vid == v), "") or "en"
+                        chunk = " ".join(_letter_in(c, lang) for c in chunk if not c.isspace())
                     else:
                         # Latin text as a neural or Phonon English voice reads it: Arabic commas, dots inside names.
                         # These voices' languages come from their own list (__voice_languages holds RHVoice's only)

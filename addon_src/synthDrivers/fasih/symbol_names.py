@@ -1,17 +1,21 @@
 """3.1: which voice says NVDA's punctuation and symbol names (the «Punctuation and symbol names read by» setting).
 
-NVDA puts a symbol's name into the text before the synthesizer gets it ("a, b" -> "a comma b"), in the language of the
-text around it, and Fasih gives Arabic words to the main voice and Latin ones to the secondary voice. So the voice follows
-the language of the name: to have another voice say it, the name is taken from NVDA's own list for that voice's language.
-Only a name NVDA itself put there is changed, never the same word written in the text (the "at" of "at home").
-
-Nothing in NVDA is touched while the setting is Automatic."""
+NVDA puts a symbol's name into the text before the synthesizer gets it, always in its own language: "google.com" reaches
+an Arabic NVDA's synthesizer as "google نقطة com". Fasih gives Arabic words to the main voice and Latin ones to the
+secondary voice, so the voice follows the language of the name: to have another voice say it, the name is taken from NVDA's
+own list for that voice's language. On Automatic the name is in the language of the text around the symbol.
+Only a name NVDA itself put there is changed, never the same word written in the text (the "at" of "at home")."""
 import re
 import unicodedata
 
 from logHandler import log
 
 _state = {"locale": None, "module": None, "old_repl": None, "old_symbol": None}
+
+
+def _by_user(processor, identifier):
+    mine = getattr(getattr(processor, "userSymbols", None), "symbols", {}).get(identifier)
+    return bool(getattr(mine, "replacement", None))
 
 
 def _names(module, locale):
@@ -53,8 +57,38 @@ def translated(module, identifier, name, locale):
     return (_fasih_name(identifier) if locale == "ar" and not _is_arabic(name) else None) or name
 
 
+_ARABIC, _LATIN = "[\u0621-\u064a\u0671-\u06d3]", "[A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f]"
+_LETTER = re.compile("(%s)|(%s)" % (_ARABIC, _LATIN))
+_SPACE = re.compile(r"\s")
+
+
+def _scripts(text):
+    return {m.lastindex for m in _LETTER.finditer(text)}
+
+
+def surrounding(text, start, end, reach=200):
+    """"ar" or "latin": the script of the text around the symbol at text[start:end]; None when it is not clear."""
+    left, right = text[max(0, start - reach):start], text[end:end + reach]
+    named = {1: "ar", 2: "latin"}
+    # inside one word (google.com, a.com/12/3): the word's own script
+    a, b = _SPACE.split(left)[-1], _SPACE.split(right)[0]
+    if any(c.isalnum() for c in a) and any(c.isalnum() for c in b):
+        word = _scripts(a + b)
+        if len(word) == 1:
+            return named[word.pop()]
+    before = next((m.lastindex for m in (_LETTER.match(c) for c in reversed(left)) if m), None)
+    after = _LETTER.search(right)
+    after = after.lastindex if after else None
+    if before and after:
+        return named[before] if before == after else None
+    # at one end of the text: its script when it has only one
+    only = _scripts(left + right)
+    return named[only.pop()] if len(only) == 1 else None
+
+
 def install(locale_of):
-    """locale_of() gives the language the names are wanted in, or None to leave them alone."""
+    """locale_of() gives the language the names are wanted in; None to leave them alone; or, on Automatic, a pair: the
+    languages of names in Arabic and in Latin text (None in either leaves those alone)."""
     _state["locale"] = locale_of
     if _state["module"] is not None:
         return True
@@ -88,6 +122,14 @@ def install(locale_of):
                     sym = self._computedComplexSymbolsList[int(group[1:])]
                     key = sym.identifier
                 name = sym.replacement
+                if isinstance(locale, tuple):
+                    where = surrounding(m.string, m.start(), m.end())
+                    locale = locale[0] if where == "ar" else locale[1] if where == "latin" else None
+                    # a name already in that script stays (but for the English ones that fill the gaps of NVDA's Arabic
+                    # list, such as @), and so does one the user wrote in NVDA's own dialog
+                    fits = _is_arabic(name) == (where == "ar") and not (where == "latin" and str(getattr(self, "locale", "")).startswith("ar"))
+                    if not locale or fits or _by_user(self, key):
+                        return out
                 if name and name in out:
                     new = translated(cp, key, name, locale)
                     if new != name:
@@ -100,7 +142,7 @@ def install(locale_of):
         name = old_symbol(locale, symbol)
         try:
             want = wanted()
-            if want and name != symbol:
+            if want and not isinstance(want, tuple) and name != symbol:       # a symbol by itself has nothing around it
                 return translated(cp, symbol, name, want)
         except Exception:
             log.debugWarning("Fasih: a symbol's name was left as NVDA gave it", exc_info=True)
