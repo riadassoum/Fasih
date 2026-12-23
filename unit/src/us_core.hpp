@@ -126,6 +126,8 @@ namespace fasih_us
     int first_piece=6;    // half-phones before the first piece of a phrase may be cut off and played
     double vocoder=0;   // 1: neural smoothing when installed
     double ling=0.5, dur=1.0, f0=1.0, spec=1.0, quality=1.0;   // hybrid target cost
+    double melody=0.3;         // 3.1: how much a unit's pitch should follow the pitch the voice's tree predicts
+    double join_f0_free=0.03;  // 3.1: a pitch step at a join below this (log F0, about half a semitone) costs nothing
   };
 
   class voice
@@ -182,6 +184,7 @@ namespace fasih_us
     void load_context(const std::string& path);
     void load_weights(const std::string& path);
     void build_index();
+    void restore_pitch();        // 3.1
     void load_marks(const std::string& path);
     void load_models(const std::string& path);
     void load_phonesim(const std::string& path);
@@ -205,6 +208,7 @@ namespace fasih_us
     std::vector<char> is_vowel;  // by phone id
     std::vector<char> is_stop;   // by phone id
     std::vector<char> is_closure;
+    std::vector<char> is_noise;  // 3.1: by phone id, unvoiced consonants (joined with an equal-power fade)
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
     // 2.2: the voice's join network, learned once (train_join_net, normally on a background thread); null until ready

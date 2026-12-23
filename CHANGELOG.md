@@ -3,6 +3,7 @@
 ## 3.1
 
 - **New: choose the voice for numbers and for symbols**: two settings in NVDA's Speech settings and in the settings ring, «Numbers read by» and «Punctuation and symbol names read by», each with Automatic (as before), Main voice or Secondary voice. The names NVDA gives symbols are said in the chosen voice's language: فاصلة by the Arabic voice, comma by an English one. «Secondary voice first: numbers too», in Mixed Arabic and Latin text, now really gives the numbers in Arabic text to the secondary voice.
+- **Premium voices**: smoother, with fewer joins and a steadier melody. The pitch stored in the voice packs was not accurate enough, so pieces of different pitch could be joined; it is now measured again when the voice loads. There is nothing to download again. If you turned on a voice's network, Fasih learns it once more by itself.
 - **Letters and phrases**: a letter standing alone is named (المحور ص، ش.ق.ز), الى and ألى as typed are read إِلَى, and a built-in phrase such as لوحة المفاتيح takes its first word's case from the sentence (contributed by a2hsh).
 - **Intonation**: the compact voices give an exclamation its own tune, and the compact American English voices rise on a question and fall on an exclamation (contributed by a2hsh).
 - **Neural and Phonon voices in English and spelling**: a capital letter is said higher, as with Fasih's own voices; in English text, Arabic punctuation is no longer voiced, and a dot inside a name such as package.json no longer makes a pause (contributed by a2hsh).

@@ -1776,7 +1776,7 @@ class EntryDialog(wx.Dialog):
 		self.original.SetFocus()
 
 
-JOIN_NET_VERSION = 2     # unit/src/us_core.cpp, jnet::VERSION: a network file of another version is learned again
+JOIN_NET_VERSION = 3     # unit/src/us_core.cpp, jnet::VERSION: a network file of another version is learned again
 
 
 def _premium_voices():

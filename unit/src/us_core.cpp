@@ -223,6 +223,7 @@ namespace fasih_us
           for(auto& x: u) if(x.utt==ut&&x.end>b&&x.start<e) x.quality=255;
         }
     }
+    restore_pitch();        // before build_index(), which takes the creak limit from the units' pitch
     build_index();
     {
       // 2.2: the speaker's average log F0, the centre the join network's pitch inputs work around
@@ -230,6 +231,45 @@ namespace fasih_us
       for(const auto& x: u){ if(x.lf0l>0){sum+=x.lf0l;++cnt;} if(x.lf0r>0){sum+=x.lf0r;++cnt;} }
       mean_lf0=cnt?float(sum/cnt):std::log(120.0f);
     }
+  }
+
+  // 3.1: voice packs store each unit edge's log F0 inside a 256-entry codebook shared with two spectral numbers, which
+  // puts it about 1.5 semitones off (median). The pitch marks are exact, so the pitch at every edge is measured again
+  // from them: the median period within 15 ms of the edge, or unvoiced (-1) when most marks there are unvoiced.
+  void voice::restore_pitch()
+  {
+    if(!has_marks()) return;
+    {
+      // a voice trained on this computer and never packed has its own exact numbers: far more than 256 of them
+      std::unordered_map<float,char> seen;
+      for(const auto& x: u){ seen[x.lf0l]=1; if(seen.size()>256) return; }
+    }
+    const int64_t W=sr*15/1000;
+    std::vector<double> P;
+    auto measure=[&](uint32_t ut,uint64_t at,float old)->float{
+      uint32_t nm; const uint32_t* M=marks(ut,nm); if(nm<3) return old;
+      const int64_t c=int64_t(at-utts[ut].first);
+      const uint32_t* q=std::lower_bound(M,M+nm,uint32_t(std::max<int64_t>(0,c-W))*2);
+      P.clear(); size_t total=0;
+      for(;q+1<M+nm&&int64_t(*q>>1)<=c+W;++q)
+        {
+          ++total;
+          if(!(q[0]&1)||!(q[1]&1)) continue;
+          const double d=double((q[1]>>1)-(q[0]>>1));
+          if(d>=sr/500.0&&d<=sr/50.0) P.push_back(d);
+        }
+      if(P.empty()||P.size()*2<total) return -1.0f;
+      std::nth_element(P.begin(),P.begin()+P.size()/2,P.end());
+      return float(std::log(sr/P[P.size()/2]));
+    };
+    for(size_t i=0;i<u.size();++i)
+      {
+        unit& x=u[i];
+        // neighbouring units share an edge: measured once
+        const bool same=i>0&&u[i-1].utt==x.utt&&u[i-1].end==x.start;
+        x.lf0l=same?u[i-1].lf0r:measure(x.utt,x.start,x.lf0l);
+        x.lf0r=measure(x.utt,x.end,x.lf0r);
+      }
   }
 
   voice::~voice()
@@ -325,6 +365,8 @@ namespace fasih_us
         if(done) continue;
         if(p[0]=="join_spec") w.join_spec=v;
         else if(p[0]=="join_f0") w.join_f0=v;
+        else if(p[0]=="join_f0_free") w.join_f0_free=v;
+        else if(p[0]=="melody") w.melody=v;
         else if(p[0]=="join_energy") w.join_energy=v;
         else if(p[0]=="join_pace") w.join_pace=v;
         else if(p[0]=="level_db") w.level_db=v;
@@ -352,6 +394,8 @@ namespace fasih_us
     // recording and fewer splices. Measured on Samar, Jana and Haytham Premium: higher naturalness (UTMOS)
     // for all three, the same clarity, and the same time to first sound.
     w.join*=4.0;
+    // 3.1: with exact pitch, half the weight is enough, and leaves more room for the spectrum and the melody
+    w.join_f0*=0.5;
   }
 
   void voice::load_units(const std::string& path)
@@ -670,7 +714,8 @@ namespace fasih_us
   {
     auto f=open_in(path); std::string a,b; float c;
     std::map<std::pair<std::string,std::string>,float> m;
-    is_vowel.assign(phones.size(),0); is_stop.assign(phones.size(),0); is_closure.assign(phones.size(),0);
+    is_vowel.assign(phones.size(),0); is_stop.assign(phones.size(),0); is_closure.assign(phones.size(),0); is_noise.assign(phones.size(),0);
+    for(const char* n: {"f","th","s","sh","S","H","x","h","t","k","q","T","Q"}){ int id=phone_id(n); if(id>=0) is_noise[id]=1; }
     std::string line;
     while(std::getline(f,line))
       {
@@ -898,6 +943,12 @@ namespace fasih_us
 
   namespace
   {
+    // 3.1: the cost of a pitch step at a join (log F0): free when too small to hear, then growing with its size
+    inline double pitch_step(const weights& w,double a,double b)
+    {
+      return w.join_f0*std::max(0.0,std::fabs(a-b)-w.join_f0_free)*10.0;
+    }
+
     // cost of one context feature of a unit (value val) against a target whose feature k is known
     double feature_cost(const voice& v,const target& t,int k,uint8_t val)
     {
@@ -940,6 +991,7 @@ namespace fasih_us
       for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(x.jr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
       d+=w.spec*std::sqrt(e/std::max(n,1));
       d+=w.quality*x.quality/20.0;
+      if(w.melody>0&&x.lf0l>0&&x.lf0r>0) d+=w.melody*std::fabs(0.5*(x.lf0l+x.lf0r)-t.plf0)/T[1].sd[0];   // 3.1
       // 2.1: a consonant that is both stretched (over 1.4 times the predicted length) and flagged as poor is a sound held
       // and devoiced before a pause; mid-phrase it is heard as an extra vowel (Khaled's مَرْحَبًا as مَرِ... حَبًا): a last resort
       { bool vow=t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
@@ -1168,7 +1220,7 @@ namespace fasih_us
                 float d=0;
                 for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
-                if(x.lf0r>0&&Q.lf0l[b]>0) j+=w.join_f0*std::fabs(x.lf0r-Q.lf0l[b])*10.0; else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
+                if(x.lf0r>0&&Q.lf0l[b]>0) j+=pitch_step(w,x.lf0r,Q.lf0l[b]); else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 if(jn)
                   {
                     float ea[join_net::NZ]; jn->predict(uint32_t(prev_unit),T[0].phone,T[0].half,ea);
@@ -1237,7 +1289,7 @@ namespace fasih_us
                           }
                         if(va&&vb)
                           {
-                            j+=w.join_f0*std::fabs(P.lf0r[a]-Q.lf0l[b])*10.0;
+                            j+=pitch_step(w,P.lf0r[a],Q.lf0l[b]);
                             if(P.creakr[a]!=Q.creakl[b]) j+=w.join_creak;   // creaky against clear voice: heard as a stutter
                           }
                         else if(va!=vb) j+=w.join_vuv;
@@ -1309,7 +1361,9 @@ namespace fasih_us
     };
 
     // TD-PSOLA over buf[z0,z1) (local indices) with a pitch scale curve sc(local index).
-    template<class F> void psola(const voice& v,piece& s,int64_t z0,int64_t z1,F sc)
+    // 3.1: from_end walks from the last pitch mark back to the first. Used where the bend starts at the join and must
+    // meet the untouched recording at z1: the grains are then in step with it there, instead of drifting out of phase
+    template<class F> void psola(const voice& v,piece& s,int64_t z0,int64_t z1,F sc,bool from_end=false)
     {
       if(z1<=z0) return;
       const int sr=v.sample_rate();
@@ -1334,12 +1388,13 @@ namespace fasih_us
         if(d<sr/500||d>sr/50) d=UV;
         return int(d);
       };
-      double t=double(mk[0]);
-      size_t k=0;
+      size_t k=from_end?mk.size()-1:0;
+      double t=double(mk[k]);
       const int64_t L=int64_t(s.buf.size());
-      while(t<z1+0.0)
+      while(from_end?t>double(z0-sr/40):t<double(z1))
         {
           while(k+1<mk.size()&&std::fabs(mk[k+1]-t)<=std::fabs(mk[k]-t)) ++k;
+          while(from_end&&k>0&&std::fabs(mk[k-1]-t)<=std::fabs(mk[k]-t)) --k;
           bool voiced=vo[k];
           int P=voiced?period(k):UV;
           // 2.2: a voiced grain spans exactly from the previous pitch mark to the next one (each side its own half
@@ -1360,10 +1415,10 @@ namespace fasih_us
               float w=float(0.5+0.5*std::cos(3.14159265358979323846*j/H));
               o[di-z0]+=w*s.buf[si]; ws[di-z0]+=w;
             }
-          if(voiced) P=Pr;
+          if(voiced) P=from_end?Pl:Pr;
           double g=voiced?sc(dst):1.0;
           if(g<0.5) g=0.5; if(g>2.0) g=2.0;
-          t+=P/g;
+          t+=from_end?-P/g:P/g;
         }
       // write back, blending with the original where the window sum is weak and at both ends
       const int X=std::min<int64_t>(sr/200,n/4);
@@ -1520,6 +1575,35 @@ namespace fasih_us
       }
   }
 
+  namespace
+  {
+    // 3.1: the best place to cut a join inside a phone. Both sides are tried up to 12 ms either way in 4 ms steps, and
+    // the pair whose spectral envelopes agree best wins. Changing the length of the sound, and moving far from the
+    // middle, cost a little, so short and long vowels keep their length. Moves p.b and q.a.
+    void best_cut(piece& p,piece& q,int sr)
+    {
+      const int G=3, NB=200, step=sr*4/1000;
+      const int64_t lim=std::min<int64_t>(int64_t(p.b-p.a),int64_t(q.b-q.a))/2;   // never past half of either piece
+      std::vector<double> ep[2*G+1], eq[2*G+1]; std::vector<float> t(512);
+      auto env=[&](const piece& s,int64_t c,std::vector<double>& e){
+        for(int j=0;j<512;++j) t[j]=s.at(uint64_t(c-256+j));
+        if(!envelope(t,256,512,40,e)) e.clear();
+      };
+      for(int g=-G;g<=G;++g)
+        if(std::abs(g)*int64_t(step)<=lim){ env(p,int64_t(p.b)+g*step,ep[g+G]); env(q,int64_t(q.a)+g*step,eq[g+G]); }
+      double best=1e30; int bx=0,by=0;
+      for(int x=-G;x<=G;++x) for(int y=-G;y<=G;++y)
+        {
+          const auto& a=ep[x+G]; const auto& b=eq[y+G];
+          if(a.empty()||b.empty()) continue;
+          double d=0; for(int k=0;k<NB;++k){ double z=a[k]-b[k]; d+=z*z; }
+          d=std::sqrt(d/NB)+0.01*4*std::abs(x-y)+0.003*4*(std::abs(x)+std::abs(y));
+          if(d<best){ best=d; bx=x; by=y; }
+        }
+      p.b+=int64_t(bx)*step; q.a+=int64_t(by)*step;
+    }
+  }
+
   thread_local std::vector<size_t>* natural_boundaries=nullptr;
 
   void concatenate(const voice& v,const select_result& sel,std::vector<float>& out,double pause_scale,std::vector<size_t>* joins,seam sm,const prosody* pr)
@@ -1643,7 +1727,7 @@ namespace fasih_us
           }
         if(r<sr/200) continue;
         if(s.ga!=1.0)
-          { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);}); }
+          { double g=s.ga; psola(v,s,0,std::min(nb,la+r+sr/200),[&](int64_t i){ if(i<=la) return g; if(i>=la+r) return 1.0; return std::pow(g,double(la+r-i)/r);},true); }
         if(s.gb!=1.0)
           { double g=s.gb; psola(v,s,std::max<int64_t>(0,lb-r-sr/200),nb,[&](int64_t i){ if(i>=lb) return g; if(i<=lb-r) return 1.0; return std::pow(g,double(i-(lb-r))/r);}); }
       }
@@ -1664,10 +1748,12 @@ namespace fasih_us
       }
     // join geometry: half cross-fade h and lag k for every join
     std::vector<int> h(n,0), k(n,0);
+    std::vector<double> match(n,0.0);     // 3.1: how alike the two sides are at the chosen lag (-1..1)
     for(size_t i=1;i<n;++i)
       {
         if(!joined[i]) continue;
-        const piece& p=segs[i-1]; const piece& q=segs[i];
+        piece& p=segs[i-1]; piece& q=segs[i];
+        if(mid[i]) best_cut(p,q,sr);
         int64_t lp=int64_t(p.b-p.a), lq=int64_t(q.b-q.a);
         int hi=mid[i]?H_MID:H_EDGE;
         hi=int(std::min<int64_t>(hi,std::min(lp,lq)/2));
@@ -1684,7 +1770,7 @@ namespace fasih_us
             double c=xy/std::sqrt(xx*yy);
             if(c>best){best=c;bk=kk;}
           }
-        k[i]=bk;
+        k[i]=bk; match[i]=best;
       }
     // render
     const double PI=3.14159265358979323846;
@@ -1731,10 +1817,14 @@ namespace fasih_us
             int64_t r0=int64_t(s.b)-hh, q0=int64_t(q.a)+k[i+1]-hh;
             if(joins) joins->push_back(out.size()+hh);
             if(mid[i+1]) mid_joins.push_back(out.size()+hh);   // a join inside a phone (2.2: as classified, not guessed from the fade length)
+            // 3.1: two unrelated noises (s, sh, f, h) lose up to 3 dB halfway through an ordinary cross-fade: there the
+            // fade is scaled to keep the power, by how alike the two sides are; elsewhere (c=1) it is as before
+            const uint16_t jph=U[first_u[i+1]].phone;
+            const double c=(jph<v.is_noise.size()&&v.is_noise[jph])?std::max(0.0,std::min(1.0,match[i+1])):1.0;
             for(int j=0;j<2*hh;++j)
               {
                 double w=0.5-0.5*std::cos(PI*(j+0.5)/(2*hh));
-                out.push_back(float(s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w));
+                out.push_back(float((s.at(uint64_t(r0+j))*(1-w)+q.at(uint64_t(q0+j))*w)/std::sqrt((1-w)*(1-w)+w*w+2*c*w*(1-w))));
               }
           }
         else if(i+1==n&&cont_end)
@@ -1951,7 +2041,7 @@ namespace fasih_us
     };
 
     const uint32_t MAGIC=0x314E4A46;   // "FJN1"
-    const uint32_t VERSION=2;          // 2.23: learned longer; a network learned before is learned again
+    const uint32_t VERSION=3;          // 3.1: exact pitch at the edges; a network learned before is learned again
 
     uint64_t stamp(const voice& v)
     {
@@ -2197,7 +2287,7 @@ namespace fasih_us
     auto base_cost=[&](uint32_t a,uint32_t b)->double{
       float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(U[a].jr[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
       double j=w.join_spec*std::sqrt(d/jd);
-      if(U[a].lf0r>0&&U[b].lf0l>0) j+=w.join_f0*std::fabs(U[a].lf0r-U[b].lf0l)*10.0;
+      if(U[a].lf0r>0&&U[b].lf0l>0) j+=pitch_step(w,U[a].lf0r,U[b].lf0l);
       return j;
     };
     size_t okn=0, okr=0; double sb=0, sn=0; size_t cnt=0;
