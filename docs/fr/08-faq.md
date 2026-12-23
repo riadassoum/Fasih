@@ -54,7 +54,7 @@ Outils, Fasih, Signaler un problème copie une courte description de votre confi
 
 ## Puis-je utiliser les voix dans un projet commercial ?
 
-Cela dépend de la voix : la licence de Fasih est la GPL-3.0, mais certaines voix ont les conditions de leurs sources (Nabil, Evan, Ahmed et Bassam sont réservées à un usage non commercial, tout comme les voix Phonon facultatives). Voir [Remerciements et licences](09-credits.md) et le dossier `licenses/`.
+Cela dépend de la voix : la licence de Fasih est la GPL-3.0, mais certaines voix ont les conditions de leurs sources (Nabil, Evan et Ahmed sont réservées à un usage non commercial, tout comme les voix Phonon facultatives). Voir [Remerciements et licences](09-credits.md) et le dossier `licenses/`.
 
 ## Puis-je entraîner ma propre voix ?
 

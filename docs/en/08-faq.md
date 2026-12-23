@@ -54,7 +54,7 @@ Tools, Fasih, Report a problem copies a short description of your setup (the ver
 
 ## Can I use the voices in a commercial project?
 
-It depends on the voice: Fasih's licence is GPL-3.0, but some voices carry the terms of their sources (Nabil, Evan, Ahmed and Bassam are for non-commercial use only, and so are the optional Phonon voices). See [Credits and licences](09-credits.md) and the `licenses/` folder.
+It depends on the voice: Fasih's licence is GPL-3.0, but some voices carry the terms of their sources (Nabil, Evan and Ahmed are for non-commercial use only, and so are the optional Phonon voices). See [Credits and licences](09-credits.md) and the `licenses/` folder.
 
 ## Can I train my own voice?
 
