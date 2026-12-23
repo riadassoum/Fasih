@@ -193,6 +193,14 @@ AR_DESC = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__))
 for v in voices:
     if v["name"] in AR_DESC:
         v["description_ar"] = AR_DESC[v["name"]]
+# 3.1: and in French, with the names of the languages (German, Norwegian, Turkish)
+FR_DESC = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_descriptions_fr.json"), encoding="utf-8"))
+FR_NAMES = {"German": "Allemand", "Norwegian": "Norvégien", "Turkish": "Turc"}
+for v in voices:
+    if v["name"] in FR_DESC:
+        v["description_fr"] = FR_DESC[v["name"]]
+    if v.get("kind") == "language" and v["name"] in FR_NAMES:
+        v["name_fr"] = FR_NAMES[v["name"]]
 # 2.22: no voice may leave the catalogue by accident (FASIH_DROP="Name,Name" removes one on purpose), and every
 # entry is checked with SHA-256 by the add-on, not with MD5 alone
 drop = {x.strip() for x in os.environ.get("FASIH_DROP", "").split(",") if x.strip()}

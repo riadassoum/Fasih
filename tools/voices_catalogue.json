@@ -14,7 +14,8 @@
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Ahmed.wav",
    "dataMd5": "k6Ga22vXriUIB2t6No3+0g==",
    "dataSha256": "b40252cd2725eef0511bdda0430790cfa8563807b1e5bb1b727ee37c6c1fd071",
-   "size": 26539262
+   "size": 26539262,
+   "description_fr": "Une voix d'homme qui lit elle-même l'arabe et l'anglais, avec la même voix. Synthétisée avec Silma TTS (clonage vocal par IA) à partir d'un enregistrement de référence de M. Ahmed Al-Sharif, qui a autorisé l'utilisation de sa voix dans Fasih. Entraînée par Riad Assoum sur environ 14,5 heures de parole arabe et anglaise tirées du script d'enregistrement bilingue de Fasih. Usage personnel et non commercial uniquement."
   },
   {
    "dataMd5": "HY/KBJb5kav+PneVaNxY2g==",
@@ -29,7 +30,8 @@
    "size": 12288780,
    "version": "1.3.1",
    "description_ar": "درّبته PlanetBlindTech بوصفة فصيح.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Aisha.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Aisha.wav",
+   "description_fr": "Entraînée par PlanetBlindTech avec la recette de Fasih."
   },
   {
    "id": "amani",
@@ -44,7 +46,8 @@
    "dataSha256": "e6849828f3210ad3999c0b99eb6f82b366c047adb7ad33ce9c7e1a36aa6b77b5",
    "size": 10354976,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amani.wav",
-   "description_ar": "صوت نسائي، درّبه رياض أَسُّوم على قرابة 4.3 ساعات من الكلام العربي المولَّد بنظام النطق في ترجمة Google (1045 جملة مشكَّلة بالكامل)، وهي مادة أعدّها علي محمد."
+   "description_ar": "صوت نسائي، درّبه رياض أَسُّوم على قرابة 4.3 ساعات من الكلام العربي المولَّد بنظام النطق في ترجمة Google (1045 جملة مشكَّلة بالكامل)، وهي مادة أعدّها علي محمد.",
+   "description_fr": "Une voix de femme, entraînée par Riad Assoum sur environ 4,3 heures de parole arabe générées avec la synthèse vocale de Google Traduction (1 045 phrases entièrement diacritisées), un corpus préparé par Ali Mohamed."
   },
   {
    "dataMd5": "FQVDzibnNwCVFi9415qEaw==",
@@ -59,7 +62,8 @@
    "size": 20042530,
    "version": "1.3.1",
    "description_ar": "عربية فصحى معاصرة، مدرَّب على مدوّنة Arabic MSA 25K Saudi Male (moesaif، رخصة CC BY 4.0).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amjad.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amjad.wav",
+   "description_fr": "Arabe standard moderne, entraînée sur le corpus Arabic MSA 25K Saudi Male (moesaif, CC BY 4.0)."
   },
   {
    "id": "amy",
@@ -76,7 +80,8 @@
    "dataMd5": "oLl3lI0qkiYbAF8gdMhttw==",
    "dataSha256": "3790b70327d8cb3972e5c46bdb17d53d3cd147c3fe8402fa08d6eef22ff7c5e7",
    "size": 18326387,
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amy.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amy.wav",
+   "description_fr": "Une voix de femme en anglais américain pour lire le texte anglais (choisissez-la comme voix anglaise de Fasih), entraînée par PlanetBlindTech avec la recette de Fasih sur la parole de la voix Piper du même nom."
   },
   {
    "id": "arthur",
@@ -92,7 +97,8 @@
    "size": 17737945,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Arthur.wav",
    "description_ar": "صوت إنجليزي بريطاني رجالي (النطق المعياري RP) لقراءة النصوص الإنجليزية، مدرَّب على قرابة 8.1 ساعات من الكلام الإنجليزي البريطاني ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم. يحتاج إلى لغة EnglishGB المرفقة مع فصيح.",
-   "language": "EnglishGB"
+   "language": "EnglishGB",
+   "description_fr": "Une voix d'homme en anglais britannique (Received Pronunciation) pour lire le texte anglais, entraînée sur environ 8,1 heures de parole en anglais britannique générées pour Fasih avec la synthèse vocale Gemini de Google et préparées par Riad Assoum. Nécessite la langue EnglishGB, fournie avec Fasih."
   },
   {
    "id": "bassam",
@@ -107,7 +113,8 @@
    "description_ar": "أول صوت ثنائي اللغة في فصيح: صوت رجالي يقرأ العربية والإنجليزية بنفسه وبالصوت ذاته، مدرَّب على قرابة 13.7 ساعة من الكلام العربي والإنجليزي ولّدها لفصيح نظام Gemini من Google للنطق بقراءة نص فصيح ثنائي اللغة، وأعدّها رياض أَسُّوم.",
    "dataMd5": "55Xb9n2ekwhX+jbaZheN8A==",
    "dataSha256": "ca2736ef46c200d33df358561b71f911f2cf38f04fb09d2b4847351177f53b1b",
-   "size": 28281281
+   "size": 28281281,
+   "description_fr": "La première voix bilingue de Fasih : une voix d'homme qui lit elle-même l'arabe et l'anglais, avec la même voix, entraînée sur environ 13,7 heures de parole arabe et anglaise générées avec la synthèse vocale Gemini de Google lisant le script d'enregistrement bilingue de Fasih, préparées par Riad Assoum."
   },
   {
    "dataMd5": "1z1FQl2H6EMzuZPuuWjUIQ==",
@@ -122,7 +129,8 @@
    "size": 17506022,
    "version": "1.3.1",
    "description_ar": "مدرَّب على قرابة 5.9 ساعات قرأها لفصيح المتحدّث الأوّل من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Bassel.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Bassel.wav",
+   "description_fr": "Entraînée sur environ 5,9 heures lues pour Fasih par le locuteur 1 du FastPitch arabe de nipponjo (tts_arabic), la famille de voix dont viennent Sami et Nour."
   },
   {
    "dataMd5": "RvjUWrKl0unLFb9fZ0qnPA==",
@@ -138,7 +146,8 @@
    "version": "1.3.1",
    "description_ar": "صوت إنجليزي لقراءة النصوص الإنجليزية (اختره صوتًا إنجليزيًّا لفصيح بدل BDL)، مدرَّب على كلام Adult Male 1 من OpenEVV. بيانات صوته ملك IBM (Embedded ViaVoice) ولا تشملها رخصة فصيح: للاستخدام الشخصي غير التجاري فقط؛ انظر ملف NOTICE في الحزمة.",
    "language": "English",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Evan.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Evan.wav",
+   "description_fr": "Voix anglaise pour lire le texte anglais (choisissez-la comme voix anglaise de Fasih à la place de BDL), entraînée sur la parole d'Adult Male 1 d'OpenEVV. Ses données vocales appartiennent à IBM (Embedded ViaVoice) et ne sont pas couvertes par la licence de Fasih : usage personnel et non commercial uniquement ; voir le fichier NOTICE du paquet."
   },
   {
    "dataMd5": "x2TiarRM3FvTdgnJTVG89g==",
@@ -153,7 +162,8 @@
    "size": 17043373,
    "version": "1.3.1",
    "description_ar": "عربية فصحى معاصرة، مدرَّب على ArVoice (MBZUAI).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Faris.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Faris.wav",
+   "description_fr": "Arabe standard moderne, entraînée sur ArVoice (MBZUAI)."
   },
   {
    "author": "Riad Assoum",
@@ -170,7 +180,9 @@
    "name_native": "Deutsch",
    "quality": "compact",
    "size": 2154155,
-   "version": "1.0"
+   "version": "1.0",
+   "description_fr": "Règles de lecture pour les voix allemandes : un lexique de prononciation d'environ 660 000 mots, le découpage des mots composés, des règles de conversion des lettres en sons pour les autres mots, et les nombres, les dates et les heures en toutes lettres. Prononciations allemandes tirées d'ipa-dict (MIT) et de WikiPron (CC BY-SA 4.0, d'après le Wiktionnaire).",
+   "name_fr": "Allemand"
   },
   {
    "dataMd5": "G4kK4AQJ6ySdlk9cBFdszQ==",
@@ -185,7 +197,8 @@
    "size": 2497141,
    "version": "1.3.1",
    "description_ar": "مدرَّب على كلام مستنسَخ بأداة OmniVoice (k2-fsa، رخصة Apache-2.0) من مجموعة يحيى النوساني لصوت عربي احترافي (NightPrince، رخصة CC0).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Hadi.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Hadi.wav",
+   "description_fr": "Entraînée sur de la parole clonée avec OmniVoice (k2-fsa, Apache-2.0) à partir du jeu de données de voix arabe professionnelle de Yahya Alnwsany (NightPrince, CC0)."
   },
   {
    "dataMd5": "h4YVrdx0WMcP9ANxKrWFRw==",
@@ -200,7 +213,8 @@
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Haytham.wav",
    "size": 18527946,
    "version": "2.0",
-   "description_ar": "مدرَّب على قرابة 7.5 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم: أكثر أصوات فصيح طبيعيةً وأوسعها مدى."
+   "description_ar": "مدرَّب على قرابة 7.5 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم: أكثر أصوات فصيح طبيعيةً وأوسعها مدى.",
+   "description_fr": "Entraînée sur environ 7,5 heures générées pour Fasih avec la synthèse vocale Gemini de Google et préparées par Riad Assoum : la voix Fasih la plus naturelle et la plus étendue."
   },
   {
    "dataMd5": "gZWAudMRwfF+N+FDbN3H3g==",
@@ -215,7 +229,8 @@
    "size": 12884269,
    "version": "1.3.1",
    "description_ar": "عربية فصحى معاصرة، مدرَّبة على ArVoice (MBZUAI).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Huda.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Huda.wav",
+   "description_fr": "Arabe standard moderne, entraînée sur ArVoice (MBZUAI)."
   },
   {
    "dataMd5": "rTH9kp8Ak7GqZoXjmjh0yg==",
@@ -230,7 +245,8 @@
    "size": 17230891,
    "version": "1.3.1",
    "description_ar": "عربية فصحى تراثية، مدرَّب على مدوّنة ClArTTS (MBZUAI).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jamal.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jamal.wav",
+   "description_fr": "Arabe classique, entraînée sur le corpus ClArTTS (MBZUAI)."
   },
   {
    "id": "jameel",
@@ -245,7 +261,8 @@
    "dataSha256": "c3f48629f9b52ca2a702d5540a6f31e83256070178111a64f1da1978933418bb",
    "size": 14200591,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jameel.wav",
-   "description_ar": "صوت رجالي دافئ، مدرَّب على قرابة 5.5 ساعات من الكلام المولَّد لفصيح، وأعدّها رياض أَسُّوم."
+   "description_ar": "صوت رجالي دافئ، مدرَّب على قرابة 5.5 ساعات من الكلام المولَّد لفصيح، وأعدّها رياض أَسُّوم.",
+   "description_fr": "Une voix d'homme chaleureuse, entraînée sur environ 5,5 heures de parole générées pour Fasih et préparées par Riad Assoum."
   },
   {
    "id": "jameela",
@@ -260,7 +277,8 @@
    "dataSha256": "f8fc38a21f69221ab8838704909d783bd89c38e855960a03b9831cb78536961c",
    "size": 10835617,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jameela.wav",
-   "description_ar": "صوت نسائي واضح، مدرَّب على قرابة 6.9 ساعات من الكلام المولَّد لفصيح، وأعدّها رياض أَسُّوم."
+   "description_ar": "صوت نسائي واضح، مدرَّب على قرابة 6.9 ساعات من الكلام المولَّد لفصيح، وأعدّها رياض أَسُّوم.",
+   "description_fr": "Une voix de femme claire, entraînée sur environ 6,9 heures de parole générées pour Fasih et préparées par Riad Assoum."
   },
   {
    "id": "jana",
@@ -275,7 +293,8 @@
    "dataSha256": "275cc9ad0da3f78ce71d8aaf778c0f402ae61ebe6616322b4354fb4d6181cae6",
    "size": 17164021,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jana.wav",
-   "description_ar": "صوت نسائي شاب، مدرَّب على نحو 11.7 ساعة من مجموعة MSA Duplex Assistant Turns من oddadmix (Apache-2.0)، شُكِّلت آليًّا وأُبقي منها فقط ما اتفق عليه برق وراوي."
+   "description_ar": "صوت نسائي شاب، مدرَّب على نحو 11.7 ساعة من مجموعة MSA Duplex Assistant Turns من oddadmix (Apache-2.0)، شُكِّلت آليًّا وأُبقي منها فقط ما اتفق عليه برق وراوي.",
+   "description_fr": "Une voix de jeune femme, entraînée sur environ 11,7 heures du corpus MSA Duplex Assistant Turns d'oddadmix (Apache-2.0), diacritisé automatiquement et conservé seulement là où Barq et Rawi s'accordent."
   },
   {
    "dataMd5": "A/rdccSsSAJ9mW4bGyARtw==",
@@ -290,7 +309,8 @@
    "size": 16049099,
    "version": "1.3.1",
    "description_ar": "مدرَّب على ArVoice (MBZUAI).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Karim.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Karim.wav",
+   "description_fr": "Entraînée sur ArVoice (MBZUAI)."
   },
   {
    "id": "khaled",
@@ -305,7 +325,8 @@
    "dataSha256": "7e090eb9dd0d5bf0a4e88fbe645a0de4e43cb383316050fc4fa84bacaac56bb8",
    "size": 22440290,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Khaled.wav",
-   "description_ar": "صوت رجالي، مدرَّب على نحو 7.6 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio."
+   "description_ar": "صوت رجالي، مدرَّب على نحو 7.6 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio.",
+   "description_fr": "Une voix d'homme, entraînée sur environ 7,6 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajid Albaqami avec une voix entraînée sur le modèle Drama3 de Fish Audio."
   },
   {
    "dataMd5": "6+I6sAHiaVbgN0gw9ygvMQ==",
@@ -320,7 +341,8 @@
    "size": 12512477,
    "version": "1.3.1",
    "description_ar": "صوت شابّ، مدرَّب على كلام مولَّد بنموذج Nabra-82M.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Lamees.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Lamees.wav",
+   "description_fr": "Une voix jeune, entraînée sur de la parole générée avec Nabra-82M."
   },
   {
    "id": "leen",
@@ -335,7 +357,8 @@
    "dataSha256": "8c0be5fc2ffd2f1283150fd07f7671b636e40789b48fa7354e706b1d0058b4b8",
    "size": 18104294,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Leen.wav",
-   "description_ar": "مدرَّبة على مجموعة Leen Arabic Dataset من مشروع BayanTTS لـ PlanetBlindTech (عشرة آلاف جملة)، بإذن من شمس الدين."
+   "description_ar": "مدرَّبة على مجموعة Leen Arabic Dataset من مشروع BayanTTS لـ PlanetBlindTech (عشرة آلاف جملة)، بإذن من شمس الدين.",
+   "description_fr": "Entraînée sur le Leen Arabic Dataset du projet BayanTTS de PlanetBlindTech (10 000 phrases), avec l'autorisation de Shamseddin."
   },
   {
    "id": "murad",
@@ -350,7 +373,8 @@
    "dataSha256": "2b25c63ce8039cf6e9551140133eabe96c96ef9b629b89eafb12c57ea2ef6ac5",
    "size": 15640637,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Murad.wav",
-   "description_ar": "صوت رجالي، مدرَّب على قرابة 7.2 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم."
+   "description_ar": "صوت رجالي، مدرَّب على قرابة 7.2 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم.",
+   "description_fr": "Une voix d'homme, entraînée sur environ 7,2 heures de parole générées pour Fasih avec la synthèse vocale Gemini de Google et préparées par Riad Assoum."
   },
   {
    "dataMd5": "WfovM9EcroyVhhgUfIGgCg==",
@@ -365,7 +389,8 @@
    "size": 16751505,
    "version": "1.3.1",
    "description_ar": "عربية فصحى معاصرة واضحة، مدرَّب على قرابة 7.7 ساعات قرأها لفصيح صوت كريم من Piper (rhasspy، رخصة MIT)، غالبًا جملتين إلى أربع في كلّ مرّة ليبقى ثابتًا في المقاطع الطويلة. للاستخدام غير التجاري فقط.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nabil.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nabil.wav",
+   "description_fr": "Arabe standard moderne clair, entraînée sur environ 7,7 heures lues pour Fasih par la voix Piper Kareem (rhasspy, MIT), le plus souvent deux à quatre phrases à la fois pour que les longs passages restent réguliers. Usage non commercial uniquement."
   },
   {
    "id": "nadine",
@@ -381,7 +406,8 @@
    "dataSha256": "80f05657b1cbd5b6030e179a4b9d1e96137312d9e519cf5e06551245efb7bf44",
    "size": 11674492,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nadine.wav",
-   "description_ar": "صوت فرنسي نسائي، درّبه رياض أَسُّوم على نحو 8 ساعات من قراءات Nadine Eckert-Boulet في LibriVox (ملك عام)، من البيانات الفرنسية لتحدي Blizzard 2023 التي أعدّها مختبر GIPSA-lab (رخصة CC BY 4.0)."
+   "description_ar": "صوت فرنسي نسائي، درّبه رياض أَسُّوم على نحو 8 ساعات من قراءات Nadine Eckert-Boulet في LibriVox (ملك عام)، من البيانات الفرنسية لتحدي Blizzard 2023 التي أعدّها مختبر GIPSA-lab (رخصة CC BY 4.0).",
+   "description_fr": "Une voix de femme française, entraînée par Riad Assoum sur environ 8 heures de lectures LibriVox de Nadine Eckert-Boulet (domaine public), tirées des données françaises du Blizzard Challenge 2023 préparées par le GIPSA-lab (CC BY 4.0)."
   },
   {
    "author": "Riad Assoum",
@@ -398,7 +424,9 @@
    "name_native": "Norsk",
    "quality": "compact",
    "size": 2578804,
-   "version": "1.0"
+   "version": "1.0",
+   "description_fr": "Règles de lecture pour les voix norvégiennes (bokmål) : le lexique de prononciation de la Bibliothèque nationale avec ses accents tonals, le découpage des mots composés, des règles de conversion des lettres en sons, et les nombres, les dates et les heures en toutes lettres. Prononciations norvégiennes tirées de NB Uttale, le lexique de prononciation de la Bibliothèque nationale de Norvège (CC0).",
+   "name_fr": "Norvégien"
   },
   {
    "dataMd5": "0P6zjrYnNUl9M+y4XSGM8A==",
@@ -413,7 +441,8 @@
    "size": 22878137,
    "version": "1.3.1",
    "description_ar": "مدرَّبة على NeoBoy/arabic-tts-wav-24k.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nour.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nour.wav",
+   "description_fr": "Entraînée sur NeoBoy/arabic-tts-wav-24k."
   },
   {
    "dataMd5": "yz12m6E9YLJqOdZv7Ui/NQ==",
@@ -428,7 +457,8 @@
    "size": 13852817,
    "version": "1.3.1",
    "description_ar": "مدرَّبة على قرابة 7 ساعات قرأها لفصيح المتحدّث الثاني من نموذج FastPitch العربي لـ nipponjo (tts_arabic)، وهي العائلة التي جاء منها سامي ونور.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rana.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rana.wav",
+   "description_fr": "Entraînée sur environ 7 heures lues pour Fasih par le locuteur 2 du FastPitch arabe de nipponjo (tts_arabic), la famille de voix dont viennent Sami et Nour."
   },
   {
    "id": "rawan",
@@ -443,7 +473,8 @@
    "dataSha256": "58807a4f61030179014e7f9d5fa42e451206d34a3d41135a942aa31d3274a6ac",
    "size": 9503111,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rawan.wav",
-   "description_ar": "صوت نسائي شاب احترافي، مدرَّب على قرابة 7.2 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم."
+   "description_ar": "صوت نسائي شاب احترافي، مدرَّب على قرابة 7.2 ساعات ولّدها لفصيح نظام Gemini من Google للنطق، وأعدّها رياض أَسُّوم.",
+   "description_fr": "Une voix de jeune femme professionnelle, entraînée sur environ 7,2 heures de parole générées pour Fasih avec la synthèse vocale Gemini de Google et préparées par Riad Assoum."
   },
   {
    "dataMd5": "pde465+wCpyjn68Zq8Itbg==",
@@ -458,7 +489,8 @@
    "size": 11137134,
    "version": "1.3.1",
    "description_ar": "درّبتها PlanetBlindTech بوصفة فصيح.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Reem.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Reem.wav",
+   "description_fr": "Entraînée par PlanetBlindTech avec la recette de Fasih."
   },
   {
    "dataMd5": "heI1JM8Znkazuey+BzeFHQ==",
@@ -473,7 +505,8 @@
    "size": 13847435,
    "version": "1.3.1",
    "description_ar": "مدرَّبة على ArVoice (MBZUAI).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rima.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rima.wav",
+   "description_fr": "Entraînée sur ArVoice (MBZUAI)."
   },
   {
    "id": "saleh",
@@ -488,7 +521,8 @@
    "dataSha256": "4150f174d368f6b28c5cfaef2cb775020f878511fd252965923b4a061280dfa0",
    "size": 9398559,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Saleh.wav",
-   "description_ar": "صوت رجالي، مدرَّب على نحو 3.8 ساعات من العربية الفصحى من مدوّنة Iraqi Dialect TTS Corpus (حيدر خروفة وآدم طه ومحمد براق، رخصة CC BY 4.0)، بصوت حيدر."
+   "description_ar": "صوت رجالي، مدرَّب على نحو 3.8 ساعات من العربية الفصحى من مدوّنة Iraqi Dialect TTS Corpus (حيدر خروفة وآدم طه ومحمد براق، رخصة CC BY 4.0)، بصوت حيدر.",
+   "description_fr": "Une voix d'homme, entraînée sur environ 3,8 heures d'arabe standard moderne tirées de l'Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha et Mohammed Baraq, CC BY 4.0), lues par Hayder."
   },
   {
    "id": "samar",
@@ -503,7 +537,8 @@
    "dataSha256": "23587ace80d3d57d3cbed3086cb647a5a5cbe9f28421f216c3574e8df7fa5df8",
    "size": 13454723,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Samar.wav",
-   "description_ar": "صوت نسائي، مدرَّب على نحو 7.7 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio."
+   "description_ar": "صوت نسائي، مدرَّب على نحو 7.7 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio.",
+   "description_fr": "Une voix de femme, entraînée sur environ 7,7 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajid Albaqami avec une voix entraînée sur le modèle Drama3 de Fish Audio."
   },
   {
    "dataMd5": "l87OiUk64QI4GbJgVyLqdQ==",
@@ -518,7 +553,8 @@
    "size": 6948975,
    "version": "1.3.1",
    "description_ar": "عربية فصحى معاصرة بلون دمشقي، مدرَّب على مدوّنة الكلام العربي لنوّار حلبي.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Sami.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Sami.wav",
+   "description_fr": "Arabe standard moderne à la couleur damascène, entraînée sur l'Arabic Speech Corpus de Nawar Halabi."
   },
   {
    "dataMd5": "xH5z4IpuL9XOGg8npMoL5g==",
@@ -533,7 +569,8 @@
    "size": 5325089,
    "version": "1.3.1",
    "description_ar": "صوت حكّاءة، مدرَّبة على قراءة عايدة بومعزة لألف ليلة وليلة في LibriVox (ملك عامّ).",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Shahrazad.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Shahrazad.wav",
+   "description_fr": "Une voix de conteuse, entraînée sur la lecture LibriVox des Mille et Une Nuits par Aida Boumaza (domaine public)."
   },
   {
    "author": "Riad Assoum",
@@ -550,7 +587,9 @@
    "name_native": "Türkçe",
    "quality": "compact",
    "size": 12690,
-   "version": "1.0"
+   "version": "1.0",
+   "description_fr": "Règles de lecture pour les voix turques : l'orthographe turque lue par règles (g doux et voyelles longues compris), l'accent des mots avec ses exceptions, et les nombres, les dates et les suffixes après les nombres en toutes lettres. Règles turques écrites pour Fasih d'après les descriptions courantes de la phonologie turque.",
+   "name_fr": "Turc"
   },
   {
    "dataMd5": "4S5zz7RErB7MQx+Qt2pOVw==",
@@ -565,7 +604,8 @@
    "size": 18398480,
    "version": "1.3.1",
    "description_ar": "صوت PlanetBlindTech، أُعيد تدريبه بوصفة فصيح على مدوّنتهم.",
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Zayd.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Zayd.wav",
+   "description_fr": "La voix de PlanetBlindTech, réentraînée avec la recette de Fasih sur leur corpus."
   },
   {
    "id": "ahmed-premium",
@@ -580,7 +620,8 @@
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Ahmed-Premium.wav",
    "dataMd5": "oSpiEEZT4ffWM52iGqPEyQ==",
    "dataSha256": "f5972162f4163470ac239e3a0dbd7029a275940ae7adddf2774f61cc5b432613",
-   "size": 241665238
+   "size": 241665238,
+   "description_fr": "Une voix premium qui lit elle-même l'arabe et l'anglais. Synthétisée avec Silma TTS (clonage vocal par IA) à partir d'un enregistrement de référence de M. Ahmed Al-Sharif, qui a autorisé l'utilisation de sa voix dans Fasih. Construite par Riad Assoum à partir d'environ 14,5 heures de parole arabe et anglaise tirées du script d'enregistrement bilingue de Fasih. Usage personnel et non commercial uniquement."
   },
   {
    "id": "amani-premium",
@@ -595,7 +636,8 @@
    "dataSha256": "294f6302d12f9dedc190d8678f56bfe98e2538bf45c1162363ec4e48d0657d43",
    "size": 82037644,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amani-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّب عليها أماني (ولّدها نظام النطق في ترجمة Google، وهي مادة أعدّها علي محمد)، قرابة 4.3 ساعات. بناه رياض أَسُّوم."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّب عليها أماني (ولّدها نظام النطق في ترجمة Google، وهي مادة أعدّها علي محمد)، قرابة 4.3 ساعات. بناه رياض أَسُّوم.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements sur lesquels Amani a été entraînée (générés avec la synthèse vocale de Google Traduction, un corpus préparé par Ali Mohamed), environ 4,3 heures. Voix construite par Riad Assoum."
   },
   {
    "id": "amy-premium",
@@ -612,7 +654,8 @@
    "dataMd5": "ecrbFK+pjDgLqkGOLf3Skw==",
    "dataSha256": "f066dd0f3347d5234b5f2a623a4f01667c019f3a509a1f877cb4ca92b48e1066",
    "size": 211180840,
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amy-Premium.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Amy-Premium.wav",
+   "description_fr": "Une voix de femme premium en anglais américain pour lire le texte anglais, construite par PlanetBlindTech avec l'outil d'entraînement de Fasih à partir de la parole de la voix Piper Amy."
   },
   {
    "id": "arthur-premium",
@@ -628,7 +671,8 @@
    "size": 134412468,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Arthur-Premium.wav",
    "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّب عليها آرثر (إنجليزية بريطانية، ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 8.1 ساعات. يحتاج إلى لغة EnglishGB المرفقة مع فصيح.",
-   "language": "EnglishGB"
+   "language": "EnglishGB",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements sur lesquels Arthur a été entraînée (anglais britannique, générés pour Fasih avec la synthèse vocale Gemini de Google), environ 8,1 heures. Nécessite la langue EnglishGB, fournie avec Fasih."
   },
   {
    "id": "aseel-premium",
@@ -643,7 +687,8 @@
    "dataSha256": "8113597c41ee804ad35c18ebe3de146845b36ed2bf0e92359a71e581c55f11ae",
    "size": 230458718,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Aseel-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: مجموعة Aseel Arabic Dataset (رخصة MIT) من مشروع BayanTTS لـ PlanetBlindTech، عشرة آلاف جملة."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: مجموعة Aseel Arabic Dataset (رخصة MIT) من مشروع BayanTTS لـ PlanetBlindTech، عشرة آلاف جملة.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : l'Aseel Arabic Dataset (MIT) du projet BayanTTS de PlanetBlindTech, 10 000 phrases."
   },
   {
    "id": "bassam-premium",
@@ -658,7 +703,8 @@
    "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لبسّام، يقرأ العربية والإنجليزية بنفسه: قرابة 13.7 ساعة من الكلام العربي والإنجليزي ولّدها لفصيح نظام Gemini من Google للنطق بقراءة نص فصيح ثنائي اللغة، وأعدّها رياض أَسُّوم.",
    "dataMd5": "xb6bGzxXKS8zCi3d9ldZLQ==",
    "dataSha256": "ecd77ba6c7b6af567d70480e39b709efe29b9cce19a98977e4790a7a6095512a",
-   "size": 219093231
+   "size": 219093231,
+   "description_fr": "Une voix premium faite de la parole enregistrée de Bassam, qui lit elle-même l'arabe et l'anglais : environ 13,7 heures de parole arabe et anglaise générées avec la synthèse vocale Gemini de Google lisant le script d'enregistrement bilingue de Fasih, préparées par Riad Assoum."
   },
   {
    "id": "elise-premium",
@@ -674,7 +720,8 @@
    "dataSha256": "05c4864ceb9aea41e00e26715b9a5431f5bbb543b1154bfe2cacfa1b295ec589",
    "size": 214955394,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Elise-Premium.wav",
-   "description_ar": "صوت فرنسي نسائي ممتاز، بناه رياض أَسُّوم من 8175 تسجيلًا في الاستوديو (9.17 ساعات) من قاعدة SIWIS الفرنسية لتركيب الكلام (Honnet وLazaridis وGarner وYamagishi، معهد Idiap، برخصة CC BY 4.0)، وهي المدونة نفسها التي دُرّبت عليها إليز المضغوطة."
+   "description_ar": "صوت فرنسي نسائي ممتاز، بناه رياض أَسُّوم من 8175 تسجيلًا في الاستوديو (9.17 ساعات) من قاعدة SIWIS الفرنسية لتركيب الكلام (Honnet وLazaridis وGarner وYamagishi، معهد Idiap، برخصة CC BY 4.0)، وهي المدونة نفسها التي دُرّبت عليها إليز المضغوطة.",
+   "description_fr": "Une voix de femme française premium, construite par Riad Assoum à partir de 8 175 enregistrements de studio (9,17 heures) de la base SIWIS French Speech Synthesis Database (Honnet, Lazaridis, Garner et Yamagishi, Idiap, CC BY 4.0), le même corpus que la voix compacte Elise."
   },
   {
    "id": "gilles-premium",
@@ -690,7 +737,8 @@
    "dataMd5": "jU1v9m0l5Z4lSelEY4RZag==",
    "dataSha256": "c087bd3cdbf1f9c8879718f407cb2463bbf11ebba80a42566a758947b910fc1f",
    "size": 278409105,
-   "language": "French"
+   "language": "French",
+   "description_fr": "Une voix d'homme française premium, construite par Riad Assoum à partir de 8 649 enregistrements (19,15 heures) de Gilles G. Le Blanc lisant Les Misérables de Victor Hugo et Arsène Lupin contre Herlock Sholmès de Maurice Leblanc : des livres audio LibriVox du domaine public, tirés du jeu de données français CSS10 (Park et al.)."
   },
   {
    "id": "haytham-premium",
@@ -705,7 +753,8 @@
    "dataSha256": "25386c4b30e35d1321cc540741c915eb3f2809561e5e2ad7e04ba37364b520d8",
    "size": 147059803,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Haytham-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي درِّب عليها هيثم (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.5 ساعات."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي درِّب عليها هيثم (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.5 ساعات.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements sur lesquels Haytham a été entraînée (générés pour Fasih avec la synthèse vocale Gemini de Google), environ 7,5 heures."
   },
   {
    "id": "jamal-premium",
@@ -720,7 +769,8 @@
    "dataSha256": "3e90f892479f11a47125e1d75b34a87417874633c9721264bda62d7a5b8e84e8",
    "size": 169571407,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jamal-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: تسجيلات ClArTTS (MBZUAI) التي درِّب عليها جمال، قرابة 11 ساعة من العربية الفصحى التراثية. الأفضل للنصوص التراثية والدينية، أما للقراءة اليومية والنصوص الحديثة فجمال المدمج أوضح."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: تسجيلات ClArTTS (MBZUAI) التي درِّب عليها جمال، قرابة 11 ساعة من العربية الفصحى التراثية. الأفضل للنصوص التراثية والدينية، أما للقراءة اليومية والنصوص الحديثة فجمال المدمج أوضح.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements ClArTTS (MBZUAI) sur lesquels Jamal a été entraînée, environ 11 heures d'arabe classique. Idéale pour les textes classiques et religieux ; pour la lecture courante et les textes modernes, la voix compacte Jamal est plus claire."
   },
   {
    "id": "jameel-premium",
@@ -735,7 +785,8 @@
    "dataSha256": "4812c9541d435429d11a38befa6474afe2bd387155578c8610bd5d941606e496",
    "size": 103821024,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jameel-Premium.wav",
-   "description_ar": "صوت ممتاز بالانتقاء من التسجيلات المولَّدة التي دُرِّب عليها جميل، قرابة 5.5 ساعات، لقراءة أقرب إلى الطبيعية."
+   "description_ar": "صوت ممتاز بالانتقاء من التسجيلات المولَّدة التي دُرِّب عليها جميل، قرابة 5.5 ساعات، لقراءة أقرب إلى الطبيعية.",
+   "description_fr": "Une voix premium à sélection d'unités, construite à partir des enregistrements synthétisés sur lesquels Jameel a été entraînée, environ 5,5 heures, pour une lecture plus naturelle."
   },
   {
    "id": "jameela-premium",
@@ -750,7 +801,8 @@
    "dataSha256": "fb0d4511f1ccd3d4c4ac7b032b90faf8c149e072cacb2b7e1ed052a85348643a",
    "size": 124856200,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jameela-Premium.wav",
-   "description_ar": "صوت ممتاز بالانتقاء من التسجيلات المولَّدة التي دُرِّبت عليها جميلة، قرابة 6.9 ساعات، لقراءة أقرب إلى الطبيعية."
+   "description_ar": "صوت ممتاز بالانتقاء من التسجيلات المولَّدة التي دُرِّبت عليها جميلة، قرابة 6.9 ساعات، لقراءة أقرب إلى الطبيعية.",
+   "description_fr": "Une voix premium à sélection d'unités, construite à partir des enregistrements synthétisés sur lesquels Jameela a été entraînée, environ 6,9 heures, pour une lecture plus naturelle."
   },
   {
    "id": "jana-premium",
@@ -765,7 +817,8 @@
    "dataSha256": "5365ac1e542a75bbf950115cca54832391f650f93ec179286212e6af14cf8cb9",
    "size": 188120345,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Jana-Premium.wav",
-   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لجنى: نحو 11.7 ساعة من مجموعة MSA Duplex Assistant Turns من oddadmix (Apache-2.0)."
+   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لجنى: نحو 11.7 ساعة من مجموعة MSA Duplex Assistant Turns من oddadmix (Apache-2.0).",
+   "description_fr": "Une voix premium faite de la parole enregistrée de Jana : environ 11,7 heures du corpus MSA Duplex Assistant Turns d'oddadmix (Apache-2.0)."
   },
   {
    "id": "khaled-premium",
@@ -780,7 +833,8 @@
    "dataSha256": "cc6f6037d95fee4a9424ff35a0dc10c45784fcb68c37688b0ccbd64cf70744f8",
    "size": 171276058,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Khaled-Premium.wav",
-   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لخالد: نحو 7.6 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio."
+   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لخالد: نحو 7.6 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio.",
+   "description_fr": "Une voix premium faite de la parole enregistrée de Khaled : environ 7,6 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajid Albaqami avec une voix entraînée sur le modèle Drama3 de Fish Audio."
   },
   {
    "id": "leen-premium",
@@ -795,7 +849,8 @@
    "dataSha256": "1d51e5f9289f0cb7bed082f0a668765413263f02b8bbdd21a0318b4b7fc729b2",
    "size": 232303780,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Leen-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: مجموعة Leen Arabic Dataset من مشروع BayanTTS لـ PlanetBlindTech، عشرة آلاف جملة."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: مجموعة Leen Arabic Dataset من مشروع BayanTTS لـ PlanetBlindTech، عشرة آلاف جملة.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : le Leen Arabic Dataset du projet BayanTTS de PlanetBlindTech, 10 000 phrases."
   },
   {
    "id": "murad-premium",
@@ -810,7 +865,8 @@
    "dataSha256": "0eccc2b7787644ddf538d8fcc450973c84690927844b3cbc83a9d241c274ab66",
    "size": 115227959,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Murad-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّب عليها مراد (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.2 ساعات."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّب عليها مراد (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.2 ساعات.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements sur lesquels Murad a été entraînée (générés pour Fasih avec la synthèse vocale Gemini de Google), environ 7,2 heures."
   },
   {
    "id": "nadine-premium",
@@ -826,7 +882,8 @@
    "dataSha256": "3ffc4d8a2bb0f51e551e4f7c56c122165036283fffbc3e508bc6398f6e41fbc7",
    "size": 225579169,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Nadine-Premium.wav",
-   "description_ar": "صوت فرنسي نسائي ممتاز، بناه رياض أَسُّوم من نحو 12 ساعة من قراءات Nadine Eckert-Boulet في LibriVox (ملك عام)، من البيانات الفرنسية لتحدي Blizzard 2023 التي أعدّها مختبر GIPSA-lab (رخصة CC BY 4.0)."
+   "description_ar": "صوت فرنسي نسائي ممتاز، بناه رياض أَسُّوم من نحو 12 ساعة من قراءات Nadine Eckert-Boulet في LibriVox (ملك عام)، من البيانات الفرنسية لتحدي Blizzard 2023 التي أعدّها مختبر GIPSA-lab (رخصة CC BY 4.0).",
+   "description_fr": "Une voix de femme française premium, construite par Riad Assoum à partir d'environ 12 heures de lectures LibriVox de Nadine Eckert-Boulet (domaine public), tirées des données françaises du Blizzard Challenge 2023 préparées par le GIPSA-lab (CC BY 4.0)."
   },
   {
    "id": "rawan-premium",
@@ -841,7 +898,8 @@
    "dataSha256": "4a824c6379d7fef158dfc7c788c0c3e513c1f7cbe91b4ce7ba99265176bb58b4",
    "size": 117939041,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Rawan-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّبت عليها روان (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.2 ساعات."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: التسجيلات التي دُرِّبت عليها روان (ولّدها لفصيح نظام Gemini من Google للنطق)، قرابة 7.2 ساعات.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements sur lesquels Rawan a été entraînée (générés pour Fasih avec la synthèse vocale Gemini de Google), environ 7,2 heures."
   },
   {
    "id": "riad-premium",
@@ -858,7 +916,8 @@
    "dataMd5": "ocp0XZJP0icfVviWz0K7fA==",
    "dataSha256": "e8bf6aad4d05086c1f97b452013bb2a6af6bd9510d98bb8e2a4705cf88ca57f3",
    "size": 192465447,
-   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Riad-Premium.wav"
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Riad-Premium.wav",
+   "description_fr": "Une voix premium bilingue, arabe et anglais en une seule voix, à partir de la voix de Riad Assoum lui-même synthétisée avec SilmaTTS : 7 681 enregistrements, environ 10,5 heures du script bilingue de Fasih. Entraînée par Riad Assoum avec l'outil d'entraînement de Fasih."
   },
   {
    "id": "saleh-premium",
@@ -873,7 +932,8 @@
    "dataSha256": "fc8fa66e25cd941aaf0ed5d31e9524b997783375973672676fbb48dca089fa8a",
    "size": 71831296,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Saleh-Premium.wav",
-   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لصالح: نحو 3.8 ساعات من العربية الفصحى من مدوّنة Iraqi Dialect TTS Corpus (حيدر خروفة وآدم طه ومحمد براق، رخصة CC BY 4.0)، بصوت حيدر."
+   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لصالح: نحو 3.8 ساعات من العربية الفصحى من مدوّنة Iraqi Dialect TTS Corpus (حيدر خروفة وآدم طه ومحمد براق، رخصة CC BY 4.0)، بصوت حيدر.",
+   "description_fr": "Une voix premium faite de la parole enregistrée de Saleh : environ 3,8 heures d'arabe standard moderne tirées de l'Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha et Mohammed Baraq, CC BY 4.0), lues par Hayder."
   },
   {
    "id": "samar-premium",
@@ -888,7 +948,8 @@
    "dataSha256": "c0f9a1d713e1458318eb9b248e0de07e6c94498ceb8f8afb11771c09a6a06891",
    "size": 134650740,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Samar-Premium.wav",
-   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لسمر: نحو 7.7 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio."
+   "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لسمر: نحو 7.7 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد البقمي بصوت دُرّب على نموذج Drama3 من Fish Audio.",
+   "description_fr": "Une voix premium faite de la parole enregistrée de Samar : environ 7,7 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajid Albaqami avec une voix entraînée sur le modèle Drama3 de Fish Audio."
   },
   {
    "id": "zayd-premium",
@@ -903,7 +964,8 @@
    "dataSha256": "8eadd21d136139409b9d897e7ccc476b74387089d50372603b95114663d9e185",
    "size": 231767721,
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Zayd-Premium.wav",
-   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: تسجيلات زيد التي شاركتها PlanetBlindTech مع فصيح، قرابة 12.5 ساعة."
+   "description_ar": "صوت ممتاز من كلام مسجَّل حقيقي: تسجيلات زيد التي شاركتها PlanetBlindTech مع فصيح، قرابة 12.5 ساعة.",
+   "description_fr": "Une voix premium faite de parole réelle enregistrée : les enregistrements de Zayd que PlanetBlindTech a partagés pour Fasih, environ 12,5 heures."
   }
  ]
 }

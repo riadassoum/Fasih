@@ -15,6 +15,8 @@ Needing nothing built:
 - `test_cadence.py`: Cadence Pulse's catalogue and text (speaking needs `FASIH_TEST_CADENCE` and `FASIH_CADENCE_LIB`).
 - `test_updates.py`: version order and the checks on a downloaded update.
 - `test_sapi_elevated.py`: the administrator step of Fasih in other programs installs only what was checked.
+- `test_translations.py`: every interface text is translated into Arabic and French with its variables and shortcut, and the documentation matches in the three languages.
+- `test_compact_training.py`: the calibration step of the compact training script (Linux).
 - `test_catalogue.py`: the voice catalogue keeps every published voice and every entry has a SHA-256.
 - `test_spoken_progress.py`: progress is said during downloads and conversions; Install asks first.
 - `test_voice_patch.py`: a damaged voice pack patch is refused.

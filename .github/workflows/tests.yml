@@ -29,6 +29,10 @@ jobs:
         run: python tests/test_english.py
       - name: Audio path (index marks never cut the wave)
         run: python tests/test_audio_marks.py
+      - name: Translations and documentation in three languages
+        run: python tests/test_translations.py
+      - name: Compact training script, calibration
+        run: python tests/test_compact_training.py
       - name: SAPI bridge tests
         run: python tests/test_sapi.py
       - name: Voice trainer tests
