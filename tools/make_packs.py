@@ -40,6 +40,7 @@ INFO = {
     "Murad": ("مراد", "male", "A male voice, trained on about 7.2 hours of speech generated for Fasih with Google's Gemini text-to-speech and prepared by Riad Assoum."),
     "Amani": ("أماني", "female", "A female voice, trained by Riad Assoum on about 4.3 hours of Arabic speech generated with Google Translate's text-to-speech (1,045 fully diacritized sentences), a corpus prepared by Ali Mohamed."),
     "Jana": ("جنى", "female", "A young female voice, trained on about 11.7 hours of oddadmix's MSA Duplex Assistant Turns (Apache-2.0), diacritized automatically and kept only where Barq and Rawi agree."),
+    "Nadine": ("نادين", "female", "A French female voice, trained by Riad Assoum on about 8 hours of LibriVox readings by Nadine Eckert-Boulet (public domain), from the French data of the Blizzard Challenge 2023 prepared by GIPSA-lab (CC BY 4.0)."),
     "Shahrazad": ("شهرزاد", "female", "A storyteller's voice, trained on Aida Boumaza's LibriVox reading of Alf Layla wa Layla (public domain)."),
 }
 _only = os.environ.get("FASIH_ONLY", "")
