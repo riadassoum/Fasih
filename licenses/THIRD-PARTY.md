@@ -9,7 +9,7 @@ Fasih itself is under the GNU General Public License, version 3 or later (LICENS
 - **Sonic** (Bill Cox), which changes the speed of Fasih's voices, also built into phonon_host.exe and neural_host.exe for the Phonon and neural voices: Apache License 2.0, Apache-2.0.txt.
 - **WORLD** (Masanori Morise): the vocoder added to the engine for Fasih's voices, modified BSD licence, WORLD-BSD.txt.
 - **Bdl**, the English voice, and its recordings (the CMU ARCTIC "bdl" speaker, Carnegie Mellon University): the CMU licence published with CMU ARCTIC and Festvox (festvox.org).
-- **Elise**, the French voice, trained on the SIWIS French Speech Synthesis Database (Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi, Idiap Research Institute and the University of Edinburgh): Creative Commons Attribution 4.0 (CC BY 4.0).
+- **Elise**, the French voice (and the voice pack Elise Premium), trained on the SIWIS French Speech Synthesis Database (Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi, Idiap Research Institute and the University of Edinburgh): Creative Commons Attribution 4.0 (CC BY 4.0).
 
 ## Diacritizers and Arabic text
 

@@ -182,8 +182,8 @@ for v in previous:
 # Voices whose files live only on the releases page and that the published catalogue does not list yet keep the
 # entry stored when their pack was last built (compact and premium alike).
 listed = {v["name"] for v in voices}
-for name, rec in sorted(REG.items()):
-    if name.startswith("__") or name in listed or "entry" not in rec or name in CORE:
+for name, rec in sorted(REG.items()):      # a language pack is recorded as "German language" but listed as German
+    if name.startswith("__") or "entry" not in rec or {name, rec["entry"]["name"]} & listed or name in CORE:
         continue
     voices.append(rec["entry"])
 voices.sort(key=lambda v: (v.get("quality") == "premium", v["name"]))
