@@ -325,6 +325,21 @@ _g = _fv["_fasih_groups"]([{"name": "Nour"}, {"name": "Bassam", "language": "Ara
                            {"name": "Arthur", "language": "EnglishGB"}, {"name": "Evan", "language": "English"}, {"name": "Sami", "language": "Arabic"}])
 check("Fasih voices by language: Arabic first, then English, then French", [g["lang2code"] for g in _g], ["ar", "en", "fr"])
 check("Fasih voices by language: no language means Arabic, bilingual voices are Arabic", [v["name"] for v in _g[0]["voices"]], ["Nour", "Bassam", "Sami"])
+# 3.1: Download voices: filters, order and GitHub's download counts
+_fl = [{"id": "zayd-p", "name": "Zayd Premium", "gender": "male", "quality": "premium", "size": 9, "dataUrl": "https://x/Fasih-voice-Zayd-Premium.zip"},
+       {"id": "rawan-p", "name": "Rawan Premium", "gender": "female", "quality": "premium", "size": 5, "dataUrl": "https://x/Fasih-voice-Rawan-Premium.zip"},
+       {"id": "nour", "name": "Nour", "gender": "female", "size": 2, "dataUrl": "https://x/Fasih-voice-Nour.zip"}, {"id": "tr", "name": "Turkish", "kind": "language"}]
+_ids = lambda vs: [v["id"] for v in vs]
+_fv["_add_downloads"](_fl, {"assets": [{"name": "Fasih-voice-Zayd-Premium.zip", "download_count": 7, "created_at": "2026-11-28"},
+    {"name": "fasih-voice-rawan-premium.zip", "download_count": 9, "created_at": "2026-11-30"}]})
+check("voice filter: none", _ids(_fv["_filter_voices"](_fl)), ["zayd-p", "rawan-p", "nour", "tr"])
+check("voice filter: female", _ids(_fv["_filter_voices"](_fl, "female")), ["rawan-p", "nour"])
+check("voice filter: female and premium", _ids(_fv["_filter_voices"](_fl, "female", "premium")), ["rawan-p"])
+check("voice filter: compact, also when the list does not say so", _ids(_fv["_filter_voices"](_fl, "", "compact")), ["nour"])
+check("voice order: most downloaded, whatever the case of the file's name; unknown counts last", _ids(_fv["_sort_voices"](_fl, "downloads")), ["rawan-p", "zayd-p", "nour", "tr"])
+check("voice order: newest", _ids(_fv["_sort_voices"](_fl, "published"))[:2], ["rawan-p", "zayd-p"])
+check("voice order: smallest, then name", (_ids(_fv["_sort_voices"](_fl, "size")), _ids(_fv["_sort_voices"](_fl))), (["nour", "rawan-p", "zayd-p", "tr"], ["nour", "rawan-p", "tr", "zayd-p"]))
+_fv["_add_downloads"]([{"name": "Nour"}], {})
 # Phonon: Fasih's runtime build and the 8-bit Arabic weights go in place, and a voice file is checked before it is added
 import tempfile as _tf, json as _json
 _pb = _tf.mkdtemp(); _src = os.path.join(_pb, "dl"); open(_src, "wb").write(b"NEW")
@@ -383,7 +398,7 @@ def _install(voice):
     _confirm = []
     # 2.22: Install first asks, naming the voices; answered yes here, and kept apart from what follows
     _fv["messageBox"] = lambda msg, title, style=0, parent=None: (_confirm.append(msg) or _wx.YES) if title == "Install voices" else (_asked.append((msg, style)) or 0)
-    _self = _types.SimpleNamespace(bundles=[_b], targets=lambda: [(0, _b)], _installable=lambda b: True,
+    _self = _types.SimpleNamespace(bundles=[_b], allBundles=[_b], targets=lambda: [(0, _b)], _installable=lambda b: True,
                                    _installOne=lambda b, n, t: True, refresh=lambda i: None,
                                    voiceList=_types.SimpleNamespace(SetFocus=lambda: None, IsItemChecked=lambda i: False))
     _fv["VoicesDialog"].onInstall(_self, None)

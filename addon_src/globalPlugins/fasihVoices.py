@@ -85,6 +85,38 @@ def _fasih_groups(voices):
 	return [{"lang2code": code, "name": label, "fasih": True, "voices": found[code]} for code, label in FASIH_GROUPS if code in found]
 
 
+VOICES_RELEASE_API = "https://api.github.com/repos/riadassoum/Fasih/releases/tags/voices"
+
+
+def _add_downloads(voices, release):
+	"""3.1: how often each voice was downloaded and when it was published, which GitHub tells everyone about a release's
+	files: kept in the voice as "downloads" and "published"."""
+	found = {str(a.get("name", "")).casefold(): a for a in release.get("assets", [])}
+	for v in voices:
+		a = found.get(str(v.get("dataUrl", "")).rsplit("/", 1)[-1].casefold())
+		if a and isinstance(a.get("download_count"), int):
+			v["downloads"] = a["download_count"]
+			v["published"] = str(a.get("created_at") or "")
+
+
+def _filter_voices(voices, gender="", quality=""):
+	"""3.1: the voices of this gender and quality ("" for any). A language pack is not a voice: shown only without a filter."""
+	return [v for v in voices if (not gender and not quality) or v.get("kind") != "language"
+	        and (not gender or v.get("gender") == gender)
+	        and (not quality or (v.get("quality") or "compact") == quality)]
+
+
+def _sort_voices(voices, order="name"):
+	"""By name, or by "downloads" or "published" (the highest first) or "size" (the smallest first), then by name."""
+	voices = sorted(voices, key=lambda v: str(v.get("name", "")).casefold())
+	if order in ("downloads", "published"):
+		empty = -1 if order == "downloads" else ""
+		return sorted(voices, key=lambda v: v.get(order, empty), reverse=True)
+	if order == "size":
+		return sorted(voices, key=lambda v: v.get("size") or float("inf"))
+	return voices
+
+
 def _safe_id(x):
 	"""2.22: a catalogue id goes into the add-on's name, and so into the folder it is installed in: only letters, digits,
 	dot, dash and underscore are kept, and never two dots in a row, whatever the catalogue says."""
@@ -765,20 +797,44 @@ class VoicesDialog(wx.Dialog):
 		sizer.Add(wx.StaticText(self, label=_("&Language:")), flag=wx.LEFT | wx.TOP, border=8)
 		self.langChoice = wx.Choice(self, choices=[(l["name"] if l.get("fasih") else LANG_LABELS.get(l.get("lang2code"), l.get("name", "?"))) for l in langs])
 		self.langChoice.SetSelection(defIndex)
-		self.langChoice.Bind(wx.EVT_CHOICE, lambda e: self.refresh())
+		self.langChoice.Bind(wx.EVT_CHOICE, lambda e: self.onLanguage())
 		sizer.Add(self.langChoice, flag=wx.EXPAND | wx.ALL, border=8)
+		# 3.1: filters by gender, quality and status, and the order of the list
+		self.checkedIds = set()       # voices checked by the user, checked again when a filter shows them again
+		self.filling = False
+		self.countTimer = None
+		box = wx.StaticBoxSizer(wx.HORIZONTAL, self, _("Filter by"))
+		def choice(label, options, parent, row):
+			col = wx.BoxSizer(wx.VERTICAL)
+			col.Add(wx.StaticText(parent, label=label), flag=wx.LEFT, border=4)
+			c = wx.Choice(parent, choices=[text for _key, text in options])
+			c.keys = [key for key, _text in options]
+			c.SetSelection(0)
+			c.Bind(wx.EVT_CHOICE, self.onFilter)
+			col.Add(c, flag=wx.EXPAND | wx.ALL, border=4)
+			row.Add(col, proportion=1)
+			return c
+		self.genderChoice = choice(_("&Gender:"), [("", _("Any gender")), ("male", _("Male voices")), ("female", _("Female voices"))], box.GetStaticBox(), box)
+		self.qualityChoice = choice(_("&Quality:"), [("", _("Any quality")), ("premium", _("Premium voices")), ("compact", _("Compact voices"))], box.GetStaticBox(), box)
+		self.statusChoice = choice(_("Voice s&tatus:"), [("", _("Any status")), ("absent", _("Not installed")), ("installed", _("Installed")), ("update", _("Update available"))], box.GetStaticBox(), box)
+		sizer.Add(box, flag=wx.EXPAND | wx.LEFT | wx.RIGHT, border=8)
+		orders = [("name", _("Name"))]
+		if any("downloads" in v for l in langs if l.get("fasih") for v in l.get("voices", [])):
+			orders += [("downloads", _("Most downloaded")), ("published", _("Newest"))]
+		orders.append(("size", _("Smallest download")))
+		self.sortChoice = choice(_("Sort &by:"), orders, self, sizer)
 		sizer.Add(wx.StaticText(self, label=_("&Voices:")), flag=wx.LEFT, border=8)
-		self.voiceList = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(480, 220))
+		self.voiceList = wx.ListCtrl(self, style=wx.LC_REPORT | wx.LC_SINGLE_SEL, size=(540, 220))
 		# 2.1: Space checks or unchecks a voice; Install, Remove and Save act on all the checked voices
 		# (or on the current one when none is checked)
 		try:
 			self.voiceList.EnableCheckBoxes(True)
-			self.voiceList.Bind(wx.EVT_LIST_ITEM_CHECKED, lambda e: self.updateButtons())
-			self.voiceList.Bind(wx.EVT_LIST_ITEM_UNCHECKED, lambda e: self.updateButtons())
+			self.voiceList.Bind(wx.EVT_LIST_ITEM_CHECKED, self.onChecked)
+			self.voiceList.Bind(wx.EVT_LIST_ITEM_UNCHECKED, self.onChecked)
 		except Exception:
 			pass
-		for label in (_("Name"), _("Status"), _("Version")):
-			self.voiceList.AppendColumn(label, width=150)
+		for label, width in ((_("Name"), 170), (_("Status"), 120), (_("Version"), 60), (_("Download size"), 90), (_("Downloads"), 80)):
+			self.voiceList.AppendColumn(label, width=width)
 		self.voiceList.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: self.updateButtons())
 		sizer.Add(self.voiceList, flag=wx.EXPAND | wx.ALL, border=8)
 		sizer.Add(wx.StaticText(self, label=_("&Description:")), flag=wx.LEFT, border=8)
@@ -808,14 +864,60 @@ class VoicesDialog(wx.Dialog):
 	def lang(self):
 		return self.pkgData["languages"][self.langChoice.GetSelection()]
 
-	def refresh(self, select=0):
+	def onLanguage(self):
+		self.checkedIds.clear()
+		self.refresh()
+
+	def onFilter(self, evt):
+		for i, b in enumerate(self.bundles):
+			(self.checkedIds.add if self.voiceList.IsItemChecked(i) else self.checkedIds.discard)(b._voice.get("id"))
+		_i, b = self.selected()
+		if evt.GetEventObject() is self.sortChoice:
+			self.refresh(keep=True)                 # a new order: back to its first voice
+		else:
+			self.refresh(b, keep=True)
+			if self.countTimer is not None:
+				self.countTimer.Stop()              # moving quickly through the choices: only the last count is said
+			self.countTimer = wx.CallLater(300, self._sayCount)       # after NVDA has read the choice itself
+
+	def _sayCount(self):
+		if self:                          # the window may have been closed meanwhile
+			import ui
+			ui.message(_("Voices: {n}").format(n=len(self.bundles)) if self.bundles else _("No voices match these filters."))
+
+	def onChecked(self, evt):
+		if not self.filling:
+			self.updateButtons()
+
+	def _hasStatus(self, b, wanted):
+		if wanted == "absent":
+			return not b.isInstalled
+		if wanted == "installed":
+			return b.isInstalled
+		if wanted == "update":
+			return b.isInstalled and not b.requiresRestart and _newer(b.version, _installed_version(b))
+		return True
+
+	def refresh(self, select=None, keep=False):
+		"""Fills the list and goes to the voice of the bundle select, else to the first. keep: voices checked before stay so."""
 		lang = self.lang()
+		fasih = bool(lang.get("fasih"))
+		key = lambda c: c.keys[c.GetSelection()]
+		for c in (self.genderChoice, self.qualityChoice, self.sortChoice):
+			c.Enable(fasih)               # RHVoice's own catalogue gives neither gender, quality nor size
+		if not keep:
+			self.checkedIds.clear()
+		# 2.1: alphabetical unless another order is chosen (a premium voice right after its compact one)
+		voices = _sort_voices(lang.get("voices", []), key(self.sortChoice) if fasih else "name")
+		# every voice and pack of the language, shown or not: Install finds the language pack a voice needs among them
+		self.allBundles = [FasihVoiceBundle(v) if fasih else VoiceBundle(lang, v) for v in voices]
+		shown = {id(v) for v in (_filter_voices(voices, key(self.genderChoice), key(self.qualityChoice)) if fasih else voices)}
+		status_wanted = key(self.statusChoice)
+		self.filling = True
 		self.voiceList.DeleteAllItems()
-		self.bundles = []
-		# 2.1: alphabetical, whatever order the catalogue lists them in (a premium voice right after its compact one)
-		for voice in sorted(lang.get("voices", []), key=lambda v: str(v.get("name", "")).casefold()):
-			b = FasihVoiceBundle(voice) if lang.get("fasih") else VoiceBundle(lang, voice)
-			self.bundles.append(b)
+		self.bundles = [b for b in self.allBundles if id(b._voice) in shown and self._hasStatus(b, status_wanted)]
+		for b in self.bundles:
+			voice = b._voice
 			if b.isInstalled:
 				status = _("Will be removed after restart") if b.isPendingRemove else _("Installed")
 				if not b.isPendingRemove and not b.isPendingInstall and _newer(b.version, _installed_version(b)):
@@ -830,10 +932,16 @@ class VoicesDialog(wx.Dialog):
 				label = "%s (%s, %s)" % (_localized(voice, "name"),
 					_("premium") if voice.get("quality") == "premium" else _("compact"),
 					_("female") if voice.get("gender") == "female" else _("male"))
-			self.voiceList.Append((label, status, b.version))
+			self.voiceList.Append((label, status, b.version, _size(voice["size"]) if voice.get("size") else "",
+				str(voice["downloads"]) if "downloads" in voice else ""))
+			if voice.get("id") in self.checkedIds:
+				self.voiceList.CheckItem(self.voiceList.GetItemCount() - 1)
+		self.filling = False
 		if self.bundles:
-			self.voiceList.Select(select)
-			self.voiceList.Focus(select)
+			wanted = select._voice.get("id") if select is not None else None
+			i = next((i for i, b in enumerate(self.bundles) if b._voice.get("id") == wanted), 0)
+			self.voiceList.Select(i)
+			self.voiceList.Focus(i)
 		self.updateButtons()
 
 	def selected(self):
@@ -857,7 +965,7 @@ class VoicesDialog(wx.Dialog):
 	def updateButtons(self):
 		_i, b = self.selected()
 		voice = getattr(b, "_voice", None) if b else None
-		self.descriptionBox.SetValue(_localized(voice, "description") if voice else "")
+		self.descriptionBox.SetValue(_localized(voice, "description") if voice else "" if self.bundles else _("No voices match these filters."))
 		pending = b is None or b.requiresRestart
 		update = bool(b) and b.isInstalled and not pending and _newer(b.version, _installed_version(b))
 		self.installButton.SetLabel(_("&Update") if update else _("&Install"))
@@ -879,7 +987,7 @@ class VoicesDialog(wx.Dialog):
 	def onInstall(self, evt):
 		todo = [(i, b) for i, b in self.targets() if self._installable(b)]
 		# 2.2: a voice in a language Fasih offers as a pack (German, Norwegian, Turkish) needs that language: it comes along
-		packs = [(j, b) for j, b in enumerate(self.bundles) if isinstance(b, FasihVoiceBundle) and b._voice.get("kind") == "language"]
+		packs = [(j, b) for j, b in enumerate(self.allBundles) if isinstance(b, FasihVoiceBundle) and b._voice.get("kind") == "language"]
 		if any(b._voice.get("kind") != "language" for _i, b in todo):
 			for j, p in packs:
 				if not p.isInstalled and not p.isPendingInstall and all(p is not b for _i, b in todo):
@@ -934,7 +1042,7 @@ class VoicesDialog(wx.Dialog):
 				msg = (_("Installed: {voices}. They will be available after NVDA restarts, among Fasih's voices.") if arabic
 					else _("Installed: {voices}. They will be available after NVDA restarts, as secondary voices in Fasih."))
 				messageBox(msg.format(voices=", ".join(done)), _("Voices installed"), style=wx.OK | wx.ICON_INFORMATION, parent=self)
-		self.refresh(todo[0][0] if todo else 0)
+		self.refresh(todo[0][1])
 		self.voiceList.SetFocus()
 
 	def _download(self, bundle, n=1, total=1):
@@ -1046,7 +1154,7 @@ class VoicesDialog(wx.Dialog):
 		for _i, b in todo:
 			addonHandler.Addon(b.installPath).requestRemove()
 		self.restart = True
-		self.refresh(todo[0][0])
+		self.refresh(todo[0][1])
 		self.voiceList.SetFocus()
 
 	def onClose(self, evt):
@@ -4226,9 +4334,23 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		import systemUtils
 		def fetch():
 			langs = []
+			release = {}
+			def counts():
+				# 3.1: the download counts; without them (no answer, or GitHub's hourly limit) the window opens all the same
+				try:
+					r = requests.get(VOICES_RELEASE_API, timeout=(5, 6), headers={"Accept": "application/vnd.github+json"})
+					r.raise_for_status()
+					release.update(r.json())
+				except Exception:
+					log.debugWarning("Fasih: download counts unavailable", exc_info=True)
+			counting = threading.Thread(target=counts, name="FasihDownloadCounts", daemon=True)
+			counting.start()
 			try:
 				fv = requests.get(FASIH_URL, timeout=TIMEOUT).json()
 				if fv.get("voices"):
+					counting.join(7)
+					if not counting.is_alive():
+						_add_downloads(fv["voices"], release)
 					langs += _fasih_groups(fv["voices"])
 			except Exception:
 				log.error("Fasih: Fasih voice list unavailable", exc_info=True)

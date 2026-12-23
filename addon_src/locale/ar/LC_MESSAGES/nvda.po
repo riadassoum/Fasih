@@ -2334,3 +2334,57 @@ msgstr "قراءة الأرقام بـ"
 
 msgid "Punctuation and symbol names read by"
 msgstr "قراءة أسماء علامات الترقيم والرموز بـ"
+
+msgid "Filter by"
+msgstr "تصفية حسب"
+
+msgid "&Gender:"
+msgstr "الج&نس:"
+
+msgid "Sort &by:"
+msgstr "الت&رتيب حسب:"
+
+msgid "Any gender"
+msgstr "كل الأصوات، رجالية ونسائية"
+
+msgid "Male voices"
+msgstr "أصوات رجالية"
+
+msgid "Female voices"
+msgstr "أصوات نسائية"
+
+msgid "Any quality"
+msgstr "كل الجودات"
+
+msgid "Premium voices"
+msgstr "أصوات ممتازة"
+
+msgid "Compact voices"
+msgstr "أصوات مدمجة"
+
+msgid "Any status"
+msgstr "كل الحالات"
+
+msgid "Most downloaded"
+msgstr "الأكثر تنزيلًا"
+
+msgid "Newest"
+msgstr "الأحدث"
+
+msgid "Smallest download"
+msgstr "الأصغر حجمًا"
+
+msgid "Download size"
+msgstr "حجم التنزيل"
+
+msgid "Downloads"
+msgstr "مرات التنزيل"
+
+msgid "Voices: {n}"
+msgstr "عدد الأصوات: {n}"
+
+msgid "No voices match these filters."
+msgstr "لا توجد أصوات بهذه التصفية."
+
+msgid "Voice s&tatus:"
+msgstr "حالة التث&بيت:"
