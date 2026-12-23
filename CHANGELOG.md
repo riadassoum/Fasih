@@ -2,31 +2,60 @@
 
 ## 3.1
 
-- **New: Fasih in French**: all of Fasih's menus, windows and messages, its Help and the voices' descriptions are in French when NVDA is in French. The full documentation on GitHub, until now in Arabic only, is up to date and also in English and French.
-- **New: choose the voice for numbers and for symbols**: two settings in NVDA's Speech settings and in the settings ring, «Numbers read by» and «Punctuation and symbol names read by», each with Automatic, Main voice or Secondary voice. The names NVDA gives symbols are said in the chosen voice's language: فاصلة by the Arabic voice, comma by an English one. Automatic now follows the text itself: with NVDA in Arabic, www.google.com is read "www dot google dot com" by the secondary voice, not «www نقطة google نقطة com», and Arabic text gets Arabic names when NVDA is in English. A name you wrote yourself in NVDA's punctuation dialog is kept. «Secondary voice first: numbers too», in Mixed Arabic and Latin text, now really gives the numbers in Arabic text to the secondary voice.
-- **Premium voices**: smoother, with fewer joins and a steadier melody. The pitch stored in the voice packs was not accurate enough, so pieces of different pitch could be joined; it is now measured again when the voice loads. There is nothing to download again. If you turned on a voice's network, Fasih learns it once more by itself. The crackle or buzz at the end of a letter or word such as سين and السلام, heard most in Khaled Premium with its network on or off, is gone, and so is the breath that could follow it. A letter or a very short word said alone is no longer hurried. Khaled Premium says أَلِفْ like the other voices (it said أَلِفٌ).
-- **Letters and phrases**: a letter standing alone is named (المحور ص، ش.ق.ز), الى and ألى as typed are read إِلَى, and a built-in phrase such as لوحة المفاتيح takes its first word's case from the sentence (contributed by a2hsh).
+### New
+
+- **Fasih in French**: all of Fasih's menus, windows and messages, its Help and the voices' descriptions are in French when NVDA is in French. The full documentation on GitHub, until now in Arabic only, is up to date and also in English and French.
+- **Choose the voice for numbers and for symbols**: two settings in NVDA's Speech settings and in the settings ring, «Numbers read by» and «Punctuation and symbol names read by», each with Automatic, Main voice or Secondary voice. The names NVDA gives symbols are said in the chosen voice's language: فاصلة by the Arabic voice, comma by an English one. A name you wrote yourself in NVDA's punctuation dialog is kept.
+- **Automatic follows the text itself**: with NVDA in Arabic, www.google.com is read "www dot google dot com" by the secondary voice, not «www نقطة google نقطة com», and Arabic text gets Arabic names when NVDA is in English.
+- **Filter the voices to download**: Download voices has a «Filter by» group with Gender, Quality (premium or compact) and Status (not installed, installed, update available), and a Sort by box: name, most downloaded, newest or smallest download. The list also shows each Fasih voice's download size and how many times it was downloaded.
+
+### Voices
+
+- **Smoother Premium voices**: fewer joins and a steadier melody. The pitch stored in the voice packs was not accurate enough, so pieces of different pitch could be joined; it is now measured again when the voice loads. There is nothing to download again. If you turned on a voice's network, Fasih learns it once more by itself.
+- **Clean endings in Premium voices**: the crackle or buzz at the end of a letter or word such as سين and السلام, heard most in Khaled Premium with its network on or off, is gone, and so is the breath that could follow it.
+- **Letters alone in Premium voices**: a letter or a very short word said alone is no longer hurried. Khaled Premium says أَلِفْ like the other voices (it said أَلِفٌ).
 - **Intonation**: the compact voices give an exclamation its own tune, and the compact American English voices rise on a question and fall on an exclamation (contributed by a2hsh).
-- **Neural and Phonon voices in English and spelling**: a capital letter is said higher, as with Fasih's own voices; in English text, Arabic punctuation is no longer voiced, and a dot inside a name such as package.json no longer makes a pause (contributed by a2hsh).
-- **Arabic dates and lists**: a time stamp such as 2026-12-19T10:30 inside Arabic text is read as a date and a time again when Mixed text is on automatic, and the fourth item of a lettered list (أ. ب. ج. د.) is read as دال instead of دكتور (reported by Abdulmajeed Almarzoqi).
-- **Hijri dates in numbers**: a date written with numbers and هـ (15/3/1446هـ، 1447/09/01 هـ) is read with its Hijri month (ربيع الأول، رمضان، ذي الحجة); it was read with the Gregorian month of the same number (مارس، سبتمبر), and a date written year first was read as a division (contributed by RdyhALzbydy).
-- **Tanween on alif maqsura**: معنًى، هدًى and مستشفًى inside a sentence are read with -an (ma'nan, hudan), wherever the tanween is typed; the ى was read as a ي (reported by mahmoudaboalkheer).
-- **The Qur'an**: I went through all 6,236 verses in the Uthmani script (Tanzil and King Fahd Complex texts), the script of the Indian and Pakistani mushafs, the mushaf of the reading of Warsh, and the ordinary spelling, and corrected what Fasih misread. The opening letters are said by name (الم، كهيعص، يس); the special letters and signs are read as they should be (إِنَّ and هُدࣰى from the King Fahd text, أُو۟لَٰٓئِكَ، ٱلرِّبَوٰا۟، ٱلنَّبِىُّ، ٱلۡـَٰٔنَ); a word before a pause sign is read as at a stop; and where the text marks it, مِّن رَّبِّهِمْ and مِنۢ بَعْدِ are joined as in recitation (mirrabbihim, mimbaʿdi). In a Warsh mushaf, Warsh's own reading is followed: قَدَ اَفْلَحَ is qadaflaḥa, يُومِنُونَ has no hamza, and its signs (اَ۬لذِينَ، فِے، مُوس۪يٰ) are understood. All of this also works with NVDA's Unicode normalization on.
-- **Text with its tashkeel**: a word you have fully vowelled is now read exactly as written. The diacritizer could change it before (مُبِينٌ، الصُّورِ، ثَمَّ).
-- **Pronunciation fixes in all Arabic text**: كُلَّهُ، لَعَلَّهُ and other words ending in ـلَّه no longer take the long a of the name of Allah; و، ف and ب before hamzat al-wasl are short (وَاسْتَمَعَ، بِاسْتِخْدَامِ); اُكْتُبْ and اُنْظُرْ start with u when speech starts on them; and قَالُوا before a colon or comma, مِائَة, بِيُوت and الْتَقَى are read correctly.
-- **Phonon and memory**: when Fasih is closed or loaded again, the Phonon voice's helper now closes with it. Each time it stayed open with its model in memory, about 175 MB.
-- **Text copied from some PDF files**, whose Arabic letters are stored in their drawn forms (ﻣﺮﺣﺒﺎ), is read; it was silent when nothing else was on the line.
-- **Dates**: a day-month-year date written with dashes (15-3-2024، 15-3-1446هـ) is read as a date; it was read as a subtraction and a range (خمسة عشر ناقص ثلاثة إلى ...). After a preposition, يوم or بتاريخ, a day from the 20th on takes its right ending: في الخامس والعشرين من مارس, not والعشرون (contributed by RdyhALzbydy). A date with dashes or dots right before a full stop is read as a date too.
-- **English neural voices**: Mixer English, Mixer English Lite and Mixer English Large can be downloaded again; the site they came from had closed its links (reported by PlanetBlindTech).
-- **New: filter the voices to download**: Download voices has a «Filter by» group with Gender, Quality (premium or compact) and Status (not installed, installed, update available), and a Sort by box: name, most downloaded, newest or smallest download. The list also shows each Fasih voice's download size and how many times it was downloaded.
 - **French voices speak vowels at their real length**: two vowels in a row (il a eu une fille, créer), and the last vowel or consonant of a phrase, were 15 to 35% shorter than in the recordings the voice was made from, so they sounded rushed. They now match them.
-- **French reading**: about 9,000 more words, and corrections: peut-être, c'est-à-dire, quatre-vingts, euros, tiennent, 17, 18 and 22 to 29. A word that is not in the dictionary is misread about six times less often. Words with two readings follow the sentence: je lis and un lis, je vis and une vis, je sens and le sens, le scanner and scanner un document; exceptions, éditions, intentions and mentions no longer have a hard t. Also read now: -5 °C, 14:30, 06 12 34 56 78 with its zero, 02.03.2003, 1939-1945, 2,5 M€.
-- **English words**: about 26,000 words, most of them less common, were read with a vowel cut in two or without their r, among them covid, metadata, playable, placeholder, dragonfly and Avengers; they are corrected. The letter A inside letters is "ay", no longer "uh": 9:30 AM, NVDA, vitamin A.
+
+### Arabic reading
+
+- **Newer Barq**: Barq is updated to Shamseddin's release of December 20, 2026 (PlanetBlindTech). It makes fewer mistakes, mostly in case endings: in tests on hand-vowelled news, about one word error in six fewer on its own, and one in twelve fewer with Rawi + Barq, the default. It knows about 17,600 more words and loads faster.
+- **Text with its tashkeel**: a word you have fully vowelled is now read exactly as written. The diacritizer could change it before (مُبِينٌ، الصُّورِ، ثَمَّ).
+- **The Qur'an**: all 6,236 verses were checked in the Uthmani script (Tanzil and King Fahd Complex texts), the script of the Indian and Pakistani mushafs, the mushaf of the reading of Warsh, and the ordinary spelling, and what Fasih misread was corrected. All of this also works with NVDA's Unicode normalization on.
+  - The opening letters are said by name (الم، كهيعص، يس).
+  - The special letters and signs are read as they should be (إِنَّ and هُدࣰى from the King Fahd text, أُو۟لَٰٓئِكَ، ٱلرِّبَوٰا۟، ٱلنَّبِىُّ، ٱلۡـَٰٔنَ).
+  - A word before a pause sign is read as at a stop, and where the text marks it, مِّن رَّبِّهِمْ and مِنۢ بَعْدِ are joined as in recitation (mirrabbihim, mimbaʿdi).
+  - In a Warsh mushaf, Warsh's own reading is followed: قَدَ اَفْلَحَ is qadaflaḥa, يُومِنُونَ has no hamza, and its signs (اَ۬لذِينَ، فِے، مُوس۪يٰ) are understood.
+- **Tanween on alif maqsura**: معنًى، هدًى and مستشفًى inside a sentence are read with -an (ma'nan, hudan), wherever the tanween is typed; the ى was read as a ي (reported by mahmoudaboalkheer).
+- **Pronunciation**: كُلَّهُ، لَعَلَّهُ and other words ending in ـلَّه no longer take the long a of the name of Allah; و، ف and ب before hamzat al-wasl are short (وَاسْتَمَعَ، بِاسْتِخْدَامِ); اُكْتُبْ and اُنْظُرْ start with u when speech starts on them; and قَالُوا before a colon or comma, مِائَة, بِيُوت and الْتَقَى are read correctly.
+- **Letters and phrases**: a letter standing alone is named (المحور ص، ش.ق.ز), الى and ألى as typed are read إِلَى, and a built-in phrase such as لوحة المفاتيح takes its first word's case from the sentence (contributed by a2hsh). The fourth item of a lettered list (أ. ب. ج. د.) is read as دال instead of دكتور (reported by Abdulmajeed Almarzoqi).
+- **Hijri dates**: a date written with numbers and هـ (15/3/1446هـ، 1447/09/01 هـ) is read with its Hijri month (ربيع الأول، رمضان، ذي الحجة); it was read with the Gregorian month of the same number (مارس، سبتمبر), and a date written year first was read as a division (contributed by RdyhALzbydy).
+- **Dates with dashes or dots**: 15-3-2024 and 15-3-1446هـ are read as dates; they were read as a subtraction and a range (خمسة عشر ناقص ثلاثة إلى ...). After a preposition, يوم or بتاريخ, a day from the 20th on takes its right ending: في الخامس والعشرين من مارس, not والعشرون (contributed by RdyhALzbydy). A date with dashes or dots right before a full stop is read as a date too.
+- **Time stamps**: 2026-12-19T10:30 inside Arabic text is read as a date and a time again when Mixed text is on automatic (reported by Abdulmajeed Almarzoqi).
+- **Numbers in mixed text**: «Secondary voice first: numbers too», in Mixed Arabic and Latin text, now really gives the numbers in Arabic text to the secondary voice.
+- **Text copied from some PDF files**: Arabic letters stored in their drawn forms (ﻣﺮﺣﺒﺎ) are read; such text was silent when nothing else was on the line.
+
+### English and French reading
+
 - **English words with two readings**: wind, lead, live, read, record, use, close, tear, buffet and about 130 others are now chosen from the sentence: on 1,615 test sentences the right reading went from 66% to 86%, against 69% for eSpeak.
+- **English words**: about 26,000 words, most of them less common, were read with a vowel cut in two or without their r, among them covid, metadata, playable, placeholder, dragonfly and Avengers; they are corrected. The letter A inside letters is "ay", no longer "uh": 9:30 AM, NVDA, vitamin A.
 - **English numbers**: $2.5 million, $50-$100, US$5, $20/month, 1939-1945, 15-20 people, 5pm-7pm, telephone numbers, July 4, 1920x1080, nvidia.com and street names (1428 Elm St.) are read as a person would say them.
-- **French letters**: a letter e by itself, or in letters spelled one by one (EDF), is no longer read like u. French, German, Spanish, Portuguese and Italian Phonon voices say letters in their own language; they were given the English names.
-- **Voice trainer**: hamzat al-wasl written with its vowel in a recording script (اُكْتُبْ، اِسْتَمِعْ) no longer gets a glottal stop in the labels (reported by Abdulmajeed Almarzoqi). A sentence the label maker cannot read is left out again instead of stopping the training. A compact voice trained with the Linux script (train_compact_voice.sh) since 2.2 jumped in volume from one syllable to the next; it is steady again. New compact voices also no longer get suddenly louder at the end of a phrase, before a comma or a pause, on Windows too.
-- **Newer Barq**: Barq is updated to Shamseddin's release of December 20, 2026 (PlanetBlindTech). It makes fewer mistakes, mostly in case endings: in my tests on hand-vowelled news, about one word error in six fewer on its own, and one in twelve fewer with Rawi + Barq, the default. It knows about 17,600 more words and loads faster.
+- **French words with two readings**: they follow the sentence: je lis and un lis, je vis and une vis, je sens and le sens, le scanner and scanner un document.
+- **French words**: about 9,000 more words, and corrections: peut-être, c'est-à-dire, quatre-vingts, euros, tiennent, 17, 18 and 22 to 29; exceptions, éditions, intentions and mentions no longer have a hard t. A word that is not in the dictionary is misread about six times less often.
+- **French numbers**: -5 °C, 14:30, 06 12 34 56 78 with its zero, 02.03.2003, 1939-1945 and 2,5 M€ are read.
+- **French letters**: a letter e by itself, or in letters spelled one by one (EDF), is no longer read like u.
+
+### Neural and Phonon voices
+
+- **English and spelling**: a capital letter is said higher, as with Fasih's own voices; in English text, Arabic punctuation is no longer voiced, and a dot inside a name such as package.json no longer makes a pause (contributed by a2hsh).
+- **Letters in Phonon voices**: French, German, Spanish, Portuguese and Italian voices say letters in their own language; they were given the English names.
+- **Phonon and memory**: when Fasih is closed or loaded again, the Phonon voice's helper now closes with it. Each time it stayed open with its model in memory, about 175 MB.
+- **English neural voices**: Mixer English, Mixer English Lite and Mixer English Large can be downloaded again; the site they came from had closed its links (reported by PlanetBlindTech).
+
+### Voice trainer
+
+- **Steady volume**: a compact voice trained with the Linux script (train_compact_voice.sh) since 2.2 jumped in volume from one syllable to the next; it is steady again. New compact voices also no longer get suddenly louder at the end of a phrase, before a comma or a pause, on Windows too.
+- **Labels**: hamzat al-wasl written with its vowel in a recording script (اُكْتُبْ، اِسْتَمِعْ) no longer gets a glottal stop (reported by Abdulmajeed Almarzoqi). A sentence the label maker cannot read is left out again instead of stopping the training.
 
 ## 3.0
 
