@@ -2459,6 +2459,20 @@ namespace fasih_us
     g_net_stop.store(false);
   }
 
+#ifdef _WIN32
+  // 3.1.1: learning takes a few minutes of one core while the user goes on working, so its thread gives way to everything
+  // else: background priority for the processor, the disk and memory, and (Windows 10 and 11) the power-saving cores
+  static void give_way()
+  {
+    HANDLE t=GetCurrentThread();
+    if(!SetThreadPriority(t,0x00010000 /* THREAD_MODE_BACKGROUND_BEGIN */)) SetThreadPriority(t,THREAD_PRIORITY_LOWEST);
+    typedef BOOL (WINAPI *set_info)(HANDLE,int,LPVOID,DWORD);
+    set_info f=(set_info)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"SetThreadInformation");
+    struct { ULONG version, control, state; } eco={1,1,1};      // THREAD_POWER_THROTTLING_EXECUTION_SPEED
+    if(f) f(t,3 /* ThreadPowerThrottling */,&eco,sizeof eco);
+  }
+#endif
+
   void voice::train_join_net(bool may_build) const
   {
     std::lock_guard<std::mutex> lock(net_mutex);
@@ -2470,7 +2484,7 @@ namespace fasih_us
         if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, learned again":"not learned yet");
         if(!may_build) return;
 #ifdef _WIN32
-        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+        give_way();
 #endif
         net.build(*this,file,[](double){ return !g_net_stop.load(); });
       }

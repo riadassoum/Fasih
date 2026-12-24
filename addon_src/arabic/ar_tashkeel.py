@@ -355,6 +355,8 @@ class _Rawi(object):
     limit, and if the helper hangs or dies it is killed and restarted later,
     while the text is spoken without added diacritics. So speech can never block."""
 
+    live = False             # 3.1.1: True while NVDA speaks (the driver sets it): speech does not wait for the model to load
+    LOADING_PATIENCE = 0.25  # seconds; then Barq vowels the text and Rawi goes on loading
     TIMEOUT = 3.0            # first call (the model is still loading); 1 s afterwards
 
     def __init__(self, onnx_path, hybrid=False):
@@ -392,6 +394,15 @@ class _Rawi(object):
         self._proc = subprocess.Popen(
             [exe, lib, self._model] + (["conf"] if self._conf else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, creationflags=flags, bufsize=0)
+        self._late = None
+        try:
+            try:
+                from . import win_speed
+            except ImportError:
+                import win_speed
+            win_speed.process(self._proc)       # 3.1.1: Windows never runs it at power-saving speed
+        except Exception:
+            pass
 
     def _kill(self):
         # 2.2: the process is killed, its pipes closed and it is reaped (it was left a zombie with open pipes)
@@ -406,9 +417,21 @@ class _Rawi(object):
 
     def _exchange(self, payload, n, is_cancelled=None):
         """Send one request and read the reply on a helper thread, with a time limit. 2.2: a stop is noticed while
-        waiting (the process is then dropped, so its late reply can never be read as the next one's)."""
+        waiting. 3.1.1: the process is kept then: its late reply is read and dropped by the same helper thread, and the next
+        request waits for that. It used to be stopped and started again, so on a computer where it starts slowly (an
+        antivirus), quick key presses kept starting it over. Returns "stopped" for a stop, None when it hung or broke."""
         import threading
         import struct
+        patience = self.LOADING_PATIENCE if _Rawi.live and not getattr(self, "_warm", False) and _Shams.available() else None
+        if self._late is not None:
+            t, box, t0, limit = self._late
+            if not self._wait(t, t0, limit, is_cancelled, patience):
+                return "stopped"
+            self._late = None
+            if t.is_alive() or "res" not in box:
+                self._kill()
+                return None
+            self._warm, patience = True, None
         box = {}
         proc = self._proc
 
@@ -432,19 +455,29 @@ class _Rawi(object):
         t.start()
         limit = self.TIMEOUT if not getattr(self, "_warm", False) else 1.0 + n / 500.0
         t0 = time.monotonic()
-        while t.is_alive() and time.monotonic() - t0 < limit:
-            t.join(0.05)
-            if is_cancelled is not None and t.is_alive() and time.monotonic() - t0 > 0.2:
-                try:
-                    stop = is_cancelled()
-                except Exception:
-                    stop = False
-                if stop:
-                    break
+        if not self._wait(t, t0, limit, is_cancelled, patience):
+            self._late = (t, box, t0, limit)
+            return "stopped"
         if t.is_alive() or "res" not in box:
             self._kill()                  # hung or broken: drop it, the io thread ends with the pipe
             return None
         return box["res"]
+
+    @staticmethod
+    def _wait(t, t0, limit, is_cancelled, patience=None):
+        """Waits for the reply until the time limit. False when speech was stopped first, or its patience ran out."""
+        since = time.monotonic()
+        while t.is_alive() and time.monotonic() - t0 < limit:
+            t.join(0.02)
+            if patience is not None and t.is_alive() and time.monotonic() - since > patience:
+                return False
+            if is_cancelled is not None and t.is_alive():
+                try:
+                    if is_cancelled():
+                        return False
+                except Exception:
+                    pass
+        return True
 
     @staticmethod
     def _read(f, n):
@@ -479,6 +512,8 @@ class _Rawi(object):
                     self._failed_at = time.monotonic()
                     return None
             res = self._exchange(struct.pack("<I%dq" % len(ids), len(ids), *ids), len(ids), is_cancelled)
+            if res == "stopped":
+                return None                   # speech was stopped, or Rawi is still loading: it goes on, and is not a failure
             if res is None:
                 self._fails += 1
                 self._failed_at = time.monotonic()

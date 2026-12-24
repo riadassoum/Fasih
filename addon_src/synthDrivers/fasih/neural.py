@@ -671,6 +671,15 @@ def latin_text(text, lang):
     return re.sub(_NAME_DOT, " ", text.translate(_LATIN_PUNCT))
 
 
+def _full_speed(p):
+    """3.1.1: Windows never runs this helper at power-saving speed."""
+    try:
+        from .arabic import win_speed
+        win_speed.process(p)
+    except Exception:
+        pass
+
+
 class Host:
     """One neural_host process for an (acoustic model, vocoder) pair; restarted when it dies."""
 
@@ -693,6 +702,7 @@ class Host:
             + self._espeak_args(),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags, bufsize=0,
             env=dict(os.environ, FASIH_NEURAL_OUT_RATE=str(self.rate)) if self.rate != self.native else None)
+        _full_speed(p)
         # 2.23: the start is given a minute (onnxruntime and the models load; an antivirus may scan them), then the
         # process is stopped instead of NVDA's speech waiting for ever; a process that fails to start is never left behind
         try:

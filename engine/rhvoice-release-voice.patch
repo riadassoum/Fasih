@@ -1,0 +1,81 @@
+
+--- a/src/include/RHVoice.h	2026-12-24 13:04:42.030510315 +0200
++++ b/src/include/RHVoice.h	2026-12-24 13:04:42.074796264 +0200
+@@ -119,6 +119,9 @@
+ 
+   RHVoice_tts_engine RHVoice_new_tts_engine(const RHVoice_init_params* init_params);
+   void RHVoice_delete_tts_engine(RHVoice_tts_engine tts_engine);
++  /* Fasih: frees the memory of a voice loaded earlier; it is loaded again when next used. Not while the engine speaks.
++     Returns 1 when the voice was loaded, 0 otherwise. */
++  int RHVoice_release_voice(RHVoice_tts_engine tts_engine,const char* name);
+ 
+   unsigned int RHVoice_get_number_of_voices(RHVoice_tts_engine tts_engine);
+   const RHVoice_voice_info* RHVoice_get_voices(RHVoice_tts_engine tts_engine);
+
+--- a/src/include/core/resource.hpp	2026-12-24 13:04:42.028797086 +0200
++++ b/src/include/core/resource.hpp	2026-12-24 13:04:42.074647274 +0200
+@@ -46,6 +46,15 @@
+ 
+     const T& get_instance() const;
+ 
++    // Fasih: lets the loaded data go; it is loaded again when next used. Only while nothing is using it
++    bool release_instance() const
++    {
++      threading::lock instance_lock(instance_mutex);
++      const bool was=bool(instance);
++      instance.reset();
++      return was;
++    }
++
+     virtual void register_settings(config& cfg)
+     {
+     }
+
+--- a/src/lib/lib.cpp	2026-12-24 13:04:42.032182238 +0200
++++ b/src/lib/lib.cpp	2026-12-24 13:05:20.625582463 +0200
+@@ -121,6 +121,15 @@
+ 
+   bool are_languages_compatible(const char* language1,const char* language2) const;
+ 
++  // Fasih: frees a loaded voice's memory
++  bool release_voice(const char* name) const
++  {
++    if(!name) return false;
++    const voice_list& voices=static_cast<const engine&>(*engine_ptr).get_voices();
++    voice_list::const_iterator it=voices.find(name);
++    return it!=voices.end()&&it->release_instance();
++  }
++
+   template<typename ch>
+   RHVoice_message new_message(const ch* text,unsigned int length,RHVoice_message_type message_type,const RHVoice_synth_params* synth_params,void* user_data) const
+   {
+@@ -299,6 +308,18 @@
+   delete tts_engine;
+ }
+ 
++int RHVoice_release_voice(RHVoice_tts_engine tts_engine,const char* name)
++{
++  try
++    {
++      return (tts_engine&&tts_engine->release_voice(name))?1:0;
++    }
++  catch(...)
++    {
++      return 0;
++    }
++}
++
+ unsigned int RHVoice_get_number_of_voices(RHVoice_tts_engine tts_engine)
+ {
+   return(tts_engine?(tts_engine->get_number_of_voices()):0);
+
+--- a/src/lib/lib.def	2026-12-24 13:04:42.033614418 +0200
++++ b/src/lib/lib.def	2026-12-24 13:04:42.074925687 +0200
+@@ -3,6 +3,7 @@
+ RHVoice_get_version
+ RHVoice_new_tts_engine
+ RHVoice_delete_tts_engine
++RHVoice_release_voice
+ RHVoice_get_number_of_voices
+ RHVoice_get_voices
+ RHVoice_get_number_of_voice_profiles

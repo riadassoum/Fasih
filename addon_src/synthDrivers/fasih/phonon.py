@@ -488,6 +488,12 @@ class Host:
         finally:
             if err is not subprocess.DEVNULL:
                 err.close()
+        if not self.background:
+            try:
+                from .arabic import win_speed
+                win_speed.process(p)            # 3.1.1: Windows never runs it at power-saving speed
+            except Exception:
+                pass
         try:
             with _deadline(p, 60):                              # the model loads (an antivirus may scan it first)
                 status = struct.unpack("<I", _read(p.stdout, 4))[0]

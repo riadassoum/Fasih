@@ -323,6 +323,11 @@ def load_tts_library():
     lib.RHVoice_new_tts_engine.restype = RHVoice_tts_engine
     lib.RHVoice_delete_tts_engine.argtypes = (RHVoice_tts_engine,)
     lib.RHVoice_delete_tts_engine.restype = None
+    try:
+        lib.RHVoice_release_voice.argtypes = (RHVoice_tts_engine, c_char_p)       # 3.1.1: Fasih's own engine only
+        lib.RHVoice_release_voice.restype = c_int
+    except AttributeError:
+        pass
     lib.RHVoice_get_number_of_voices.argtypes = (RHVoice_tts_engine,)
     lib.RHVoice_get_number_of_voices.restype = c_uint
     lib.RHVoice_get_voices.argtypes = (RHVoice_tts_engine,)
@@ -970,6 +975,11 @@ class TTSThread(threading.Thread):
         self.daemon = True
 
     def run(self):
+        try:
+            from .arabic import win_speed
+            win_speed.this_thread()             # 3.1.1: never at power-saving speed, whatever window is in front
+        except Exception:
+            pass
         _use_c_numbers_in_this_thread()
         while True:
             try:
@@ -2038,6 +2048,12 @@ class SynthDriver(SynthDriver):
         self.__tts_thread.start()
         log.info("Using RHVoice version {}".format(self.__lib.RHVoice_get_version().decode()))
         arabic_pipeline.init_dictionaries(config_path)
+        if not self._standalone:
+            try:
+                from .arabic import ar_tashkeel
+                ar_tashkeel._Rawi.live = True       # 3.1.1: the first words after a start do not wait for Rawi to load
+            except Exception:
+                log.debugWarning("Fasih: diacritizer", exc_info=True)
         arabic_pipeline.preload()
         # 2.2: optional neural voices (downloaded; voice ids "neural:<model>:<speaker>"), run in neural_host
         try:
@@ -2507,6 +2523,10 @@ class SynthDriver(SynthDriver):
         # 2.2: the base terminate() is now always called, as NVDA 2027.1 requires: it unregisters the driver from NVDA's
         # configuration events and, before 2027.1, saves its settings (NVDA 2027.1 saves them itself, at the right time).
         try:
+            self._closing = True
+            timer = self.__dict__.get("_release_timer")
+            if timer is not None:
+                timer.cancel()
             self.cancel()
             self.__tts_queue.put(None)
             self.__tts_thread.join(1.0)        # never hang NVDA if the worker is stuck; it is a daemon thread
@@ -2682,6 +2702,7 @@ class SynthDriver(SynthDriver):
                     # English language installed it said nothing for English (and could hang). Without a
                     # language, the voice's language reads both scripts.
                     ssml = re.sub(r'(<speak\b[^>]*?)\s+xml:lang="[^"]*"', r"\1", ssml, count=1)
+                self._voice_in_use(voice)
                 task = SpeakText(self.__lib, self.__tts_engine, ssml, cancel, self.__player)
                 task.final = final
                 task.set_voice_profile(voice)
@@ -3028,6 +3049,41 @@ class SynthDriver(SynthDriver):
         if sv:
             self._warm(sv)
 
+    # 3.1.1: a voice that was heard once stayed in memory until Fasih closed (a Premium voice takes 50 to 260 MB), so going
+    # through the voices passed 1 GB. Now a voice that is neither the main nor the secondary one is let go once it has not
+    # spoken for this many seconds; it is loaded again the next time it speaks.
+    VOICE_KEPT = 60.0
+
+    def _voice_in_use(self, voice):
+        used = self.__dict__.setdefault("_voices_loaded", {})
+        used[voice] = time.monotonic()
+        if len(used) > 1:
+            self._release_later()
+
+    def _release_later(self):
+        if self.__dict__.get("_release_timer") is not None or not hasattr(self.__lib, "RHVoice_release_voice"):
+            return
+        t = self._release_timer = threading.Timer(self.VOICE_KEPT / 2, self._release_tick)
+        t.daemon = True
+        t.start()
+
+    def _release_tick(self):
+        self._release_timer = None
+        if self.__dict__.get("_closing"):
+            return
+        self.__tts_queue.put(self._release_unused)      # on the speech thread, so never while a voice speaks
+
+    def _release_unused(self):
+        used = self.__dict__.setdefault("_voices_loaded", {})
+        keep = {self.__profile, self._secondary_profile()}
+        now = time.monotonic()
+        for v in [v for v in used if v not in keep]:
+            if now - used[v] >= self.VOICE_KEPT:
+                del used[v]
+                self.__lib.RHVoice_release_voice(self.__tts_engine, v.encode("utf-8"))
+        if any(v not in keep for v in used):
+            self._release_later()
+
     def _warm(self, *voices):
         player = self.__player
 
@@ -3044,6 +3100,7 @@ class SynthDriver(SynthDriver):
                 player.mute = True
                 try:
                     lang = self.__voice_languages.get(v, "ar")
+                    self._voice_in_use(v)
                     text = "<speak>%s</speak>" % ("\u0644\u0627" if lang.startswith("ar") else "a")
                     task = SpeakText(self.__lib, self.__tts_engine, text, self.__cancel_flag, player)
                     task.final = False

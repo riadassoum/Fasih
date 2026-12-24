@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1
+
+### Responsiveness
+
+- **Arabic right after NVDA starts**: the first words no longer wait for Rawi to load (up to three seconds on a slow start); Barq adds their tashkeel until Rawi is ready. Pressing keys quickly while Rawi was loading also made it start over, several times in a row; it now loads once.
+- **Full processor speed on Windows 11**: Windows can run programs that have no window at reduced speed, to save power, on the slower cores of recent processors. Fasih now asks it not to do so with Rawi, the neural and Phonon voices and its own speech.
+- **Memory**: a voice you no longer use is let go after a minute. Every voice you had heard used to stay in memory until Fasih closed, so going through the Premium voices could take NVDA past 1 GB (reported by code-with-maher).
+- **Voice networks**: while a voice learns its network, which takes a few minutes of one processor core, the learning gives way to everything else you do.
+
 ## 3.1
 
 ### New
