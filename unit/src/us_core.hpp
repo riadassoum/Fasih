@@ -65,7 +65,8 @@ namespace fasih_us
     struct mlp { int ni{0},nh{0},no{0}; std::vector<float> w1,b1,w2,b2; };
     // ready to use: the predictor's guess for what follows unit a when the next sound is (phone, half)
     void predict(uint32_t a,int phone,int half,float* z) const;
-    const float* start_code(uint32_t b) const {return &zs[size_t(b)*NZ];}
+    // 3.1.2: the codes stay in memory as they are in the file, in half precision, and are widened where they are used
+    void start_code(uint32_t b,float* z) const {const uint16_t* q=&zs[size_t(b)*NZ]; for(int i=0;i<NZ;++i) z[i]=half_to_float(q[i]);}
     bool ready() const {return ok.load();}
     double scale{1.0};
     double acc_raw{0}, acc_net{0};      // held-out: real successor ranked first among 8, by plain mel distance / by the net
@@ -77,7 +78,7 @@ namespace fasih_us
     std::vector<float> pbias;           // per (phone, half): the predictor's first layer for everything but the unit's code
     void prep();
     std::vector<float> phone_vec;       // phones x NP
-    std::vector<float> ze, zs;          // per unit: code as the unit before a join, and after one
+    std::vector<uint16_t> ze, zs;       // per unit: code as the unit before a join, and after one
     int nphones{0};
     std::atomic<bool> ok{false};
   };
@@ -100,7 +101,7 @@ namespace fasih_us
     uint64_t start, end;      // global sample positions
     uint8_t ctx[NC_MAX];
     uint16_t jl[JD_MAX];            // join features at the start (half precision)
-    uint16_t jr[JD_MAX];            // and at the end
+    int32_t own_end;                // 3.1.2: the features at the end are the next unit's at its start (-1), or a row of voice::jr_own
     float lf0l, lf0r;               // log F0 at the edges (<=0: unvoiced)
     float logdur;                   // log length in samples
   };
@@ -141,6 +142,8 @@ namespace fasih_us
     // label string -> target features; returns false for pauses
     bool parse_label(const std::string& lab, char utt_type, target& left, target& right) const;
     const std::vector<unit>& units() const {return u;}
+    // join features at the end of a unit (x is one of units())
+    const uint16_t* end_features(const unit& x) const {return x.own_end<0?(&x+1)->jl:&jr_own[size_t(x.own_end)*jd];}
     const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning
     const uint8_t* candidate_ctx(const std::vector<uint32_t>& pool) const;
@@ -159,10 +162,14 @@ namespace fasih_us
     uint64_t utt_start(uint32_t i) const {return utts[i].first;}
     uint64_t utt_end(uint32_t i) const {return utts[i].first+utts[i].second;}
     // pitch marks of an utterance: positions relative to its start, *2, +1 when voiced
-    const uint32_t* marks(uint32_t i,uint32_t& n) const
+    // (3.1.2: kept as the distances the file holds, and added up into buf, half the memory)
+    const uint32_t* marks(uint32_t i,uint32_t& n,std::vector<uint32_t>& buf) const
     {
       if(mark_off.empty()){n=0;return nullptr;}
-      n=mark_off[i+1]-mark_off[i]; return mark_data.data()+mark_off[i];
+      n=uint32_t(mark_off[i+1]-mark_off[i]); buf.resize(n+1);      // never empty: the pointer is always a real one
+      const uint16_t* d=mark_data.data()+mark_off[i]; uint32_t x=mark_first[i];
+      for(uint32_t j=0;j<n;++j){ if(j) x+=d[j]; buf[j]=x; }
+      return buf.data();
     }
     bool has_marks() const {return !mark_off.empty();}
     // spectrum voices (mel.bin): recordings stored as 100-band log-mel frames for the vocoder
@@ -231,11 +238,13 @@ namespace fasih_us
     mutable std::atomic<bool> net_on{false}, net_missing_said{false};
     mutable std::atomic<long long> net_checked{-100000};
     mutable std::mutex net_mutex;
-    std::vector<uint32_t> mark_data;
+    std::vector<uint16_t> mark_data;    // the distance from the mark before; the first of a recording is in mark_first
+    std::vector<uint32_t> mark_first;
     std::vector<uint64_t> mark_off;
 
     int sr{24000}, jd{13}, nc{0};
     std::vector<unit> u;
+    std::vector<uint16_t> jr_own;       // jd per unit whose end is not the start of the next one
     std::vector<std::pair<uint64_t,uint32_t>> utts;
   public:
     std::vector<float> utt_pace, utt_lf0;   // log phones per second, log median F0

@@ -398,7 +398,7 @@ namespace RHVoice
                       int64_t a=sel.units[k], b=sel.units[k+1];
                       if(a<0||b<0||fasih_us::contiguous(U,a,b)) continue;
                       double st=(U[a].lf0r>0&&U[b].lf0l>0)?12.0/std::log(2.0)*(U[b].lf0l-U[a].lf0r):999;
-                      double en=fasih_us::half_to_float(U[b].jl[0])-fasih_us::half_to_float(U[a].jr[0]);
+                      double en=fasih_us::half_to_float(U[b].jl[0])-fasih_us::half_to_float(db->end_features(U[a])[0]);
                       std::fprintf(jl,"m %.3f %.3f %d %d\n",st,en,int(U[a].phone),int(U[b].phone));
                     }
                 }

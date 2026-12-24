@@ -11,6 +11,10 @@
 - **Less silence before the first sound**: 2 ms instead of 5.
 - **Faster English for the fastest listeners**: with NVDA's rate at or near its maximum and rate boost on, Secondary voice speed could make the secondary voice slower but no faster. Now it can reach twice the fastest speed there was.
 
+### Memory
+
+- **Premium voices take less memory**, with the same sound: about 13 to 25% less in tests. With the voice network on the gain is larger: Khaled and Amy together, both with their networks on, take about 350 MB instead of 515 (suggested by code-with-maher).
+
 ### Fixes
 
 - **Livelier sound** did nothing when the path of NVDA's settings folder had letters outside Windows' own language, for example an Arabic user name on an English Windows. It now works there too.

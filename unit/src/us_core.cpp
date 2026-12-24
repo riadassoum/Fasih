@@ -249,8 +249,10 @@ namespace fasih_us
     }
     const int64_t W=sr*15/1000;
     std::vector<double> P;
+    std::vector<uint32_t> mb; uint32_t marked=~0u, nm=0;       // the marks of the recording being measured
     auto measure=[&](uint32_t ut,uint64_t at,float old)->float{
-      uint32_t nm; const uint32_t* M=marks(ut,nm); if(nm<3) return old;
+      if(ut!=marked){ marks(ut,nm,mb); marked=ut; }
+      const uint32_t* M=mb.data(); if(nm<3) return old;
       const int64_t c=int64_t(at-utts[ut].first);
       const uint32_t* q=std::lower_bound(M,M+nm,uint32_t(std::max<int64_t>(0,c-W))*2);
       P.clear(); size_t total=0;
@@ -463,7 +465,8 @@ namespace fasih_us
             if(shared&&i+1>=nu) throw std::runtime_error("fasih_us: units.bin: the last unit shares an edge");
             if(shared) for(uint32_t k=0;k<=jd;++k) hb[k]=left[i+1][k];
             else f.read((char*)hb.data(),2*(jd+1));
-            for(uint32_t k=0;k<jd;++k) x.jr[k]=hb[k]; x.lf0r=h2f(hb[jd]);
+            x.own_end=-1; x.lf0r=h2f(hb[jd]);
+            if(!shared){ x.own_end=int32_t(jr_own.size()/jd); jr_own.insert(jr_own.end(),hb.begin(),hb.begin()+jd); }
           }
       }
     else
@@ -477,8 +480,9 @@ namespace fasih_us
         std::memset(x.ctx,0,sizeof(x.ctx));
         f.read((char*)x.ctx,nc);
         f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jl[i]=hb[i]; x.lf0l=h2f(hb[jd]);
-        f.read((char*)hb.data(),2*(jd+1)); for(uint32_t i=0;i<jd;++i) x.jr[i]=hb[i]; x.lf0r=h2f(hb[jd]);
+        f.read((char*)hb.data(),2*(jd+1)); x.own_end=int32_t(jr_own.size()/jd); jr_own.insert(jr_own.end(),hb.begin(),hb.begin()+jd); x.lf0r=h2f(hb[jd]);
       }
+    jr_own.shrink_to_fit();
     if(!f) throw std::runtime_error("fasih_us: truncated units.bin");
   }
 
@@ -653,21 +657,22 @@ namespace fasih_us
     if(std::memcmp(magic,"FSPM0002",8)!=0) throw std::runtime_error("bad marks");
     uint32_t n; f.read((char*)&n,4);
     if(n!=utts.size()) throw std::runtime_error("marks do not match");
-    mark_off.assign(1,0);
-    std::vector<uint16_t> d;
+    mark_off.assign(1,0); mark_first.assign(n,0);
+    f.seekg(0,std::ios::end); const uint64_t fsize=uint64_t(f.tellg()); f.seekg(12);
+    mark_data.reserve(size_t(fsize/2));
     for(uint32_t i=0;i<n;++i)
       {
-        uint32_t c; f.read((char*)&c,4);
-        size_t o=mark_data.size(); mark_data.resize(o+c);
+        uint32_t c=0; f.read((char*)&c,4);
+        if(!f||uint64_t(c)*2>fsize) throw std::runtime_error("truncated marks");
+        const size_t o=mark_data.size(); mark_data.resize(o+c);
         if(c)
           {
-            uint32_t first; f.read((char*)&first,4);
-            d.resize(c-1); f.read((char*)d.data(),2*std::streamsize(d.size()));
-            uint32_t v=first; mark_data[o]=v;
-            for(uint32_t j=1;j<c;++j){ v+=d[j-1]; mark_data[o+j]=v; }
+            f.read((char*)&mark_first[i],4); mark_data[o]=0;
+            f.read((char*)(mark_data.data()+o+1),2*std::streamsize(c-1));
           }
         mark_off.push_back(mark_data.size());
       }
+    mark_data.shrink_to_fit();
     if(!f) throw std::runtime_error("truncated marks");
   }
 
@@ -807,6 +812,7 @@ namespace fasih_us
     for(auto* m: {&index,&index_wide})
       for(auto& kv: *m)
         {
+          kv.second.shrink_to_fit();
           auto& c=pool_ctx[&kv.second]; c.resize(kv.second.size()*size_t(nc));
           for(size_t i=0;i<kv.second.size();++i) std::memcpy(&c[i*nc],u[kv.second[i]].ctx,nc);
         }
@@ -999,8 +1005,8 @@ namespace fasih_us
       const auto& T=v.trees;
       double d=c*w.ling;
       d+=w.dur*std::fabs(x.logdur-t.pdur)/T[0].sd[0];
-      double e=0; int n=std::min<int>(v.jdim(),T[2].dim);
-      for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(x.jr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
+      double e=0; int n=std::min<int>(v.jdim(),T[2].dim); const uint16_t* xr=v.end_features(x);
+      for(int i=0;i<n;++i){ double z=(0.5*(half_to_float(x.jl[i])+half_to_float(xr[i]))-t.pspec[i])/T[2].sd[i]; e+=z*z; }
       d+=w.spec*std::sqrt(e/std::max(n,1));
       d+=w.quality*x.quality/20.0;
       if(w.melody>0&&x.lf0l>0&&x.lf0r>0) d+=w.melody*std::fabs(0.5*(x.lf0l+x.lf0r)-t.plf0)/T[1].sd[0];   // 3.1
@@ -1308,7 +1314,8 @@ namespace fasih_us
       for(size_t k=0;k<c;++k)
         {
           const unit& x=U[cand[i][k]];
-          for(int d=0;d<jd;++d){ S.l[k*jd+d]=half_to_float(x.jl[d]); S.r[k*jd+d]=half_to_float(x.jr[d]); }
+          const uint16_t* xe=v.end_features(x);
+          for(int d=0;d<jd;++d){ S.l[k*jd+d]=half_to_float(x.jl[d]); S.r[k*jd+d]=half_to_float(xe[d]); }
           S.l[k*jd]*=float(w.join_energy); S.r[k*jd]*=float(w.join_energy);
           S.lf0l[k]=x.lf0l; S.lf0r[k]=x.lf0r; S.utt[k]=x.utt; S.half[k]=x.half;
           S.stop[k]=(!v.is_stop.empty()&&x.phone<v.is_stop.size()&&v.is_stop[x.phone])?1:0;
@@ -1321,11 +1328,7 @@ namespace fasih_us
           // when the search reaches it as the unit before a join (2.2: most candidates never are)
           S.el.resize(c*NE); S.er.resize(c*NE); S.has_er.assign(c,0);
           if(i+1<n&&T[i+1].phone>=0){ S.nph=T[i+1].phone; S.nh=T[i+1].half; }
-          for(size_t k=0;k<c;++k)
-            {
-              const float* z=jn->start_code(uint32_t(cand[i][k]));
-              std::copy(z,z+NE,&S.el[k*NE]);
-            }
+          for(size_t k=0;k<c;++k) jn->start_code(uint32_t(cand[i][k]),&S.el[k*NE]);
         }
     };
     for(size_t i=0;i<n;++i) if(T[i].phone>=0) unpack(i);
@@ -1340,8 +1343,8 @@ namespace fasih_us
             double j=0;
             if(!contiguous(U,prev_unit,cand[0][b]))
               {
-                float d=0;
-                for(int k=0;k<jd;++k){ float xr=half_to_float(x.jr[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
+                float d=0; const uint16_t* xe=v.end_features(x);
+                for(int k=0;k<jd;++k){ float xr=half_to_float(xe[k])*(k==0?float(w.join_energy):1.0f); float e=xr-Q.l[b*jd+k]; d+=e*e; }
                 j=w.join_spec*std::sqrt(d*inv_jd);
                 if(x.lf0r>0&&Q.lf0l[b]>0) j+=pitch_step(w,x.lf0r,Q.lf0l[b]); else if((x.lf0r>0)!=(Q.lf0l[b]>0)) j+=w.join_vuv;
                 if(jn)
@@ -1513,7 +1516,7 @@ namespace fasih_us
     {
       if(z1<=z0) return;
       const int sr=v.sample_rate();
-      uint32_t nm; const uint32_t* M=v.marks(s.utt,nm);
+      uint32_t nm; std::vector<uint32_t> mb; const uint32_t* M=v.marks(s.utt,nm,mb);
       if(!M||nm<3) return;
       const int64_t ubase=int64_t(v.utt_start(s.utt))-int64_t(s.A); // utterance start, local
       std::vector<int64_t> mk; std::vector<char> vo;
@@ -2312,7 +2315,7 @@ namespace fasih_us
     const int ni=NZ+NP+1;
     const int ph=(phone>=0&&phone<nphones)?phone:nphones;
     const float* c=&pbias[(size_t(ph)*2+(half?1:0))*NH];
-    const float* x=&ze[size_t(a)*NZ];
+    float x[NZ]; { const uint16_t* q=&ze[size_t(a)*NZ]; for(int j=0;j<NZ;++j) x[j]=half_to_float(q[j]); }
     float h[NH];
     for(int i=0;i<NH;++i)
       {
@@ -2342,10 +2345,9 @@ namespace fasih_us
     pred.ni=NZ+NP+1; pred.nh=NH; pred.no=NZ;
     rd(pred.w1,size_t(NH)*pred.ni); rd(pred.b1,NH); rd(pred.w2,size_t(NZ)*NH); rd(pred.b2,NZ);
     rd(phone_vec,size_t(nphones)*NP);
-    std::vector<uint16_t> q(v.units().size()*NZ);
-    ze.resize(q.size()); zs.resize(q.size());
-    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) ze[i]=half_to_float(q[i]);
-    f.read((char*)q.data(),std::streamsize(q.size()*2)); for(size_t i=0;i<q.size();++i) zs[i]=half_to_float(q[i]);
+    ze.resize(v.units().size()*NZ); zs.resize(ze.size());
+    f.read((char*)ze.data(),std::streamsize(ze.size()*2));
+    f.read((char*)zs.data(),std::streamsize(zs.size()*2));
     if(!f) return false;
     for(float x: pred.w1) if(!std::isfinite(x)) return false;
     scale=sc; acc_raw=a0; acc_net=a1;
@@ -2495,13 +2497,21 @@ namespace fasih_us
       }
     // 3. every unit's two codes
     ze.resize(n*NZ); zs.resize(n*NZ);
-    { float x[NI], h[NH]; for(size_t i=0;i<n;++i){ input(i,1,x); jnet::fwd(enc[1],x,h,&ze[i*NZ]); input(i,0,x); jnet::fwd(enc[0],x,h,&zs[i*NZ]); } }
+    {
+      float x[NI], h[NH], z[NZ];
+      for(size_t i=0;i<n;++i)
+        {
+          input(i,1,x); jnet::fwd(enc[1],x,h,z); for(int k=0;k<NZ;++k) ze[i*NZ+k]=float_to_half(z[k]);
+          input(i,0,x); jnet::fwd(enc[0],x,h,z); for(int k=0;k<NZ;++k) zs[i*NZ+k]=float_to_half(z[k]);
+        }
+    }
     prep();
     // 4. held-out: the real successor ranked first among 8, by the net and by the plain mel distance (E of a to S of b)
     const weights& w=v.get_weights();
     const int jd=v.jdim();
     auto base_cost=[&](uint32_t a,uint32_t b)->double{
-      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(U[a].jr[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
+      const uint16_t* ae=v.end_features(U[a]);
+      float d=0; for(int k=0;k<jd;++k){ float e=(half_to_float(ae[k])-half_to_float(U[b].jl[k]))*(k==0?float(w.join_energy):1.0f); d+=e*e; }
       double j=w.join_spec*std::sqrt(d/jd);
       if(U[a].lf0r>0&&U[b].lf0l>0) j+=pitch_step(w,U[a].lf0r,U[b].lf0l);
       return j;
@@ -2511,7 +2521,7 @@ namespace fasih_us
       {
         uint32_t a=pairs[i], b=a+1, neg[K]; others(b,neg);
         float p[NZ]; predict(a,U[b].phone,U[b].half,p);
-        auto dn=[&](uint32_t c){ double s=0; for(int o=0;o<NZ;++o){ double e=p[o]-zs[size_t(c)*NZ+o]; s+=e*e; } return s; };
+        auto dn=[&](uint32_t c){ float q[NZ]; start_code(c,q); double s=0; for(int o=0;o<NZ;++o){ double e=p[o]-q[o]; s+=e*e; } return s; };
         auto dr=[&](uint32_t c){ double s=0; for(int m=0;m<NM;++m){ double e=0.25*(F[(size_t(a)*3+2)*NM+m]-F[(size_t(c)*3+0)*NM+m]); s+=e*e; } return s; };
         double tn=dn(b), tr=dr(b); bool bn=true, br=true;
         for(int k=0;k<K;++k){ double x=dn(neg[k]); if(x<=tn) bn=false; sn+=x; sb+=base_cost(a,neg[k]); ++cnt; if(dr(neg[k])<=tr) br=false; }
@@ -2537,11 +2547,8 @@ namespace fasih_us
           o.write((const char*)hd,sizeof hd); o.write((const char*)&st,8); o.write((const char*)&scale,8); o.write((const char*)&acc_raw,8); o.write((const char*)&acc_net,8);
           auto wr=[&](const std::vector<float>& x){ o.write((const char*)x.data(),std::streamsize(x.size()*sizeof(float))); };
           wr(pred.w1); wr(pred.b1); wr(pred.w2); wr(pred.b2); wr(phone_vec);
-          std::vector<uint16_t> q(n*NZ);
-          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(ze[i]);
-          o.write((const char*)q.data(),std::streamsize(q.size()*2));
-          for(size_t i=0;i<q.size();++i) q[i]=float_to_half(zs[i]);
-          o.write((const char*)q.data(),std::streamsize(q.size()*2));
+          o.write((const char*)ze.data(),std::streamsize(ze.size()*2));
+          o.write((const char*)zs.data(),std::streamsize(zs.size()*2));
           if(!o) throw std::runtime_error("write");
         }
 #ifdef _WIN32
