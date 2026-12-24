@@ -5,7 +5,7 @@
 ### Responsiveness
 
 - **Quicker answer to every key**: while NVDA is still busy with the key you pressed, Fasih's first sound came late, because Python lets one thread run at a time and Fasih waited for its turn several times. It now gets its turns at once until the first sound is out. In tests that press keys quickly while NVDA is busy, English speech starts after about 16 ms instead of 40, and Arabic after about 19 ms instead of 52, or about 30 instead of 60 with a Premium voice.
-- **Rawi inside NVDA**: Rawi, my own engine written in C, is now a small library like Barq instead of a separate program, with exactly the same results. There is no second program to start, for an antivirus to check or for Windows to slow down, and stopping speech stops Rawi at once.
+- **Rawi inside NVDA**: Rawi, the diacritizer by TigreGotico in the version I fine-tuned for Fasih, now runs as a small library like Barq instead of a separate program, with exactly the same results. There is no second program to start, for an antivirus to check or for Windows to slow down, and stopping speech stops Rawi at once.
 - **A quicker voice engine**: the parts of the engine that make the sound were reworked, so compact voices in every language make their first sound in about half the time, and Premium voices in about two thirds of it. The voices sound the same.
 - **Less silence before the first sound**: 2 ms instead of 5.
 - **Faster English for the fastest listeners**: with NVDA's rate at or near its maximum and rate boost on, Secondary voice speed could make the secondary voice slower but no faster. Now it can reach twice the fastest speed there was.
