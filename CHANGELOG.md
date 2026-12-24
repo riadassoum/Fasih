@@ -4,7 +4,7 @@
 
 ### Responsiveness
 
-- **Arabic right after NVDA starts**: the first words no longer wait for Rawi to load (up to three seconds on a slow start); Barq adds their tashkeel until Rawi is ready. Pressing keys quickly while Rawi was loading also made it start over, several times in a row; it now loads once.
+- **Arabic right after NVDA starts**: the first words no longer wait for Rawi to load (up to three seconds on a slow start); Barq adds their tashkeel until Rawi is ready. Pressing keys quickly while Rawi was loading, or slow to answer, also made it start over, and after five times Barq read alone for a minute, with a few more mistakes; Rawi now goes on.
 - **Full processor speed on Windows 11**: Windows can run programs that have no window at reduced speed, to save power, on the slower cores of recent processors. Fasih now asks it not to do so with Rawi, the neural and Phonon voices and its own speech.
 - **Memory**: a voice you no longer use is let go after a minute. Every voice you had heard used to stay in memory until Fasih closed, so going through the Premium voices could take NVDA past 1 GB (reported by code-with-maher).
 - **Voice networks learn only when you say so**: a Premium voice learns when you check it in the Voice networks window or press Learn again, never by itself. A voice whose network was missing or learned by an older Fasih used to learn in the background while it spoke, which kept one processor core busy for about four minutes and started over if NVDA was closed. If you had turned a network on in an earlier version, look at that window: a voice shown as not learned, or learned by an older Fasih, speaks without its network until you check it.
