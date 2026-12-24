@@ -2424,69 +2424,22 @@ namespace fasih_us
     net_checked.store(now);
     const bool on=file_exists(join_path(folder,"join.on"));
     net_on.store(on);
-    if(on&&!net_started.exchange(true)) return true;
-    return false;
+    return on&&!net.ready();      // learned while the voice is loaded: found within two seconds
   }
 
-  // 2.23: background learning threads are owned, not detached: when the engine is closed (Fasih switched off, NVDA
-  // quitting) they are told to stop between steps and waited for, so none runs on after its DLL is unloaded
-  static std::mutex g_net_threads_mutex;
-  static std::atomic<bool> g_net_stop{false};
-  // a learning thread still running when the library is unloaded without the engine being closed first (a program
-  // quitting) is told to stop and waited for here, instead of the process being aborted for a thread left running
-  struct net_threads: std::vector<std::thread>
-  {
-    ~net_threads(){ g_net_stop.store(true); for(auto& x: *this) if(x.joinable()) x.join(); }
-  };
-  static net_threads g_net_threads;
-
-  void voice::start_background_net(std::shared_ptr<const voice> v)
-  {
-    std::lock_guard<std::mutex> lock(g_net_threads_mutex);
-    if(g_net_stop.load()) return;
-    g_net_threads.emplace_back([v]{ v->train_join_net(true); });
-  }
-
-  void voice::stop_background_nets()
-  {
-    std::vector<std::thread> t;
-    {
-      std::lock_guard<std::mutex> lock(g_net_threads_mutex);
-      g_net_stop.store(true);
-      t.swap(static_cast<std::vector<std::thread>&>(g_net_threads));
-    }
-    for(auto& x: t) if(x.joinable()) x.join();
-    g_net_stop.store(false);
-  }
-
-#ifdef _WIN32
-  // 3.1.1: learning takes a few minutes of one core while the user goes on working, so its thread gives way to everything
-  // else: background priority for the processor, the disk and memory, and (Windows 10 and 11) the power-saving cores
-  static void give_way()
-  {
-    HANDLE t=GetCurrentThread();
-    if(!SetThreadPriority(t,0x00010000 /* THREAD_MODE_BACKGROUND_BEGIN */)) SetThreadPriority(t,THREAD_PRIORITY_LOWEST);
-    typedef BOOL (WINAPI *set_info)(HANDLE,int,LPVOID,DWORD);
-    set_info f=(set_info)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"SetThreadInformation");
-    struct { ULONG version, control, state; } eco={1,1,1};      // THREAD_POWER_THROTTLING_EXECUTION_SPEED
-    if(f) f(t,3 /* ThreadPowerThrottling */,&eco,sizeof eco);
-  }
-#endif
-
-  void voice::train_join_net(bool may_build) const
+  // 3.1.1: a voice only reads the network it has learned. It learns when the user says so (Voice networks, which runs
+  // fasih-us-learn), never by itself while it speaks
+  void voice::load_join_net() const
   {
     std::lock_guard<std::mutex> lock(net_mutex);
     if(net.ready()) return;
     const std::string file=join_path(folder,"join.fasihnet");
     try
       {
-        if(net.load(*this,file)) { if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw); return; }
-        if(std::FILE* po=prof_out()) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, learned again":"not learned yet");
-        if(!may_build) return;
-#ifdef _WIN32
-        give_way();
-#endif
-        net.build(*this,file,[](double){ return !g_net_stop.load(); });
+        const bool ok=net.load(*this,file);
+        std::FILE* po=prof_out();
+        if(po&&ok) std::fprintf(po,"voice network of %s loaded: picks the right piece %.1f%% of the time, %.1f%% without it\n",folder.c_str(),100*net.acc_net,100*net.acc_raw);
+        else if(po&&!net_missing_said.exchange(true)) std::fprintf(po,"voice network of %s: %s\n",folder.c_str(),file_exists(file)?"learned by an older Fasih or for other recordings, not used":"not learned yet");
       }
     catch(...) {}
   }

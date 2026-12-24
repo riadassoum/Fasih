@@ -74,7 +74,7 @@ The Download voices window is explained in [Installing](01-install.md). Space ch
 
 ## Voice networks (premium voices)
 
-In the Tools menu, choose Fasih, then Voice networks, which lists the installed premium voices. Check a voice to give it a small neural network that has learned from its recordings how its sounds really follow one another; Fasih uses it to choose which recorded pieces to join, and the recordings themselves stay as they are. A voice learns once, when you first check it (one to three minutes, while you can go on using NVDA), and keeps what it learned in its folder (`join.fasihnet`, about 25 MB for a large voice). Unchecking it stops the network within two seconds and keeps what was learned, so checking it again is immediate. Updating a voice pack replaces its folder, so a checked voice learns again in the background.
+In the Tools menu, choose Fasih, then Voice networks, which lists the installed premium voices. Check a voice to give it a small neural network that has learned from its recordings how its sounds really follow one another; Fasih uses it to choose which recorded pieces to join, and the recordings themselves stay as they are. A voice learns once, when you first check it (one to three minutes, while you can go on using NVDA), and keeps what it learned in its folder (`join.fasihnet`, about 25 MB for a large voice). Unchecking it stops the network within two seconds and keeps what was learned, so checking it again is immediate. Updating a voice pack replaces its folder; check the voice again to have it learn again. A voice never learns by itself: only when you check it or press Learn again.
 
 ## Optional voices
 

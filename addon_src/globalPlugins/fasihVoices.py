@@ -1884,7 +1884,7 @@ class EntryDialog(wx.Dialog):
 		self.original.SetFocus()
 
 
-JOIN_NET_VERSION = 3     # unit/src/us_core.cpp, jnet::VERSION: a network file of another version is learned again
+JOIN_NET_VERSION = 3     # unit/src/us_core.cpp, jnet::VERSION: a network file of another version is not used
 
 
 def _premium_voices():
@@ -2001,7 +2001,7 @@ class VoiceNetworksDialog(wx.Dialog):
 		s.Add(wx.StaticText(self, label=_("&Premium voices:")), 0, wx.LEFT | wx.RIGHT, 8)
 		self.list = wx.CheckListBox(self, choices=[self._label(n, d) for n, d in self.voices])
 		for i, (n, d) in enumerate(self.voices):
-			self.list.Check(i, os.path.isfile(os.path.join(d, "join.on")))
+			self.list.Check(i, self._on(d))
 		self.list.Bind(wx.EVT_CHECKLISTBOX, self.onCheck)
 		s.Add(self.list, 1, wx.EXPAND | wx.ALL, 8)
 		if not self.voices:
@@ -2023,8 +2023,8 @@ class VoiceNetworksDialog(wx.Dialog):
 
 	@staticmethod
 	def _state(data):
-		"""2.23: what the voice's network file says: None (not learned), "old" (learned by an older Fasih: it is learned
-		again the next time the voice speaks with its network on), or (how often it picks the recording that really
+		"""2.23: what the voice's network file says: None (not learned), "old" (learned by an older Fasih: 3.1.1, not
+		used until the user has the voice learn again), or (how often it picks the recording that really
 		follows, how often the plain comparison does)."""
 		path = os.path.join(data, "join.fasihnet")
 		try:
@@ -2042,16 +2042,22 @@ class VoiceNetworksDialog(wx.Dialog):
 		return (acc_net, acc_raw)
 
 	@classmethod
+	def _on(cls, data):
+		"""3.1.1: switched on and learned. A voice whose network is missing or old is shown unchecked, since it speaks
+		without it; checking it has it learn. Nothing else starts learning."""
+		return os.path.isfile(os.path.join(data, "join.on")) and isinstance(cls._state(data), tuple)
+
+	@classmethod
 	def _label(cls, name, data):
 		st = cls._state(data)
 		if st is None:
 			state = _("not learned yet")
 		elif st == "old":
-			state = _("learned by an older Fasih, will learn again")
+			state = _("learned by an older Fasih, not used until it learns again")
 		else:
 			# Translators: how often a voice's network picks the recorded piece that really comes next, against the plain comparison
 			state = _("learned: picks the right piece {net}% of the time, {plain}% without it").format(net=int(round(100 * st[0])), plain=int(round(100 * st[1])))
-		on = os.path.isfile(os.path.join(data, "join.on"))
+		on = cls._on(data)
 		return "%s (%s%s)" % (name, state, "" if on else ", " + _("off"))
 
 	def onAgain(self, evt):
@@ -2080,7 +2086,7 @@ class VoiceNetworksDialog(wx.Dialog):
 			except OSError:
 				pass
 		self.list.SetString(i, self._label(name, data))
-		self.list.Check(i, os.path.isfile(os.path.join(data, "join.on")))
+		self.list.Check(i, self._on(data))
 		self.list.SetSelection(i)
 		self.list.SetFocus()
 
@@ -2112,7 +2118,7 @@ class VoiceNetworksDialog(wx.Dialog):
 		except OSError:
 			log.error("Fasih: voice network switch", exc_info=True)
 			messageBox(_("The setting could not be changed: the voice's folder cannot be written."), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
-			self.list.Check(i, os.path.isfile(flag))
+			self.list.Check(i, self._on(data))
 
 
 class DictionaryDialog(wx.Dialog):

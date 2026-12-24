@@ -97,18 +97,13 @@ namespace RHVoice
     return path::isfile(path::join(info.get_data_path(),"units.bin"));
   }
 
-  // 2.23: engines alive; when the last one goes (the engine is closed), the background learning threads are stopped
-  static std::atomic<int> g_engines{0};
-
   us_engine_impl::us_engine_impl(const voice_info& info_):
     hts_engine_impl("unit",info_)
   {
-    ++g_engines;
   }
 
   us_engine_impl::~us_engine_impl()
   {
-    if(--g_engines==0) fasih_us::voice::stop_background_nets();
   }
 
   hts_engine_impl::pointer us_engine_impl::do_create() const
@@ -131,9 +126,9 @@ namespace RHVoice
     db=open_db(data_path);
     sample_rate=static_cast<sample_rate_t>(db->sample_rate());
     // 2.2: the voice's join network, when the user switched it on for this voice (Fasih menu, Voice networks):
-    // loaded, or learned from its recordings in the background the first time; until it is ready, units are chosen
-    // with the plain spectral and pitch distance
-    start_net_if_wanted();
+    // loaded when the voice has learned it. 3.1.1: never learned here, only in that window; without it, units are
+    // chosen with the plain spectral and pitch distance
+    load_net_if_wanted();
     // neural smoothing: on for voices that ask for it (weights.txt "vocoder 1"), when the vocoder is installed
     if(db->get_weights().vocoder>0||db->has_mel())
       {
@@ -151,15 +146,10 @@ namespace RHVoice
   {
   }
 
-  void us_engine_impl::start_net_if_wanted()
+  void us_engine_impl::load_net_if_wanted()
   {
     if(!db||!db->update_net_switch()) return;
-    // 2.2: a network already learned (the Voice networks window learns it) is loaded here, so the sentence being
-    // said already uses it; only a missing one is learned in the background
-    db->train_join_net(false);
-    if(db->join_ready()) return;
-    try { fasih_us::voice::start_background_net(db); }
-    catch(...) {}
+    db->load_join_net();
   }
 
   bool us_engine_impl::vocoder_off() const
@@ -172,7 +162,7 @@ namespace RHVoice
   void us_engine_impl::do_synthesize()
   {
     const double t_msg=fasih_us::prof_ms();
-    start_net_if_wanted();       // 2.2: the switch can change while the voice is loaded
+    load_net_if_wanted();       // 2.2: the switch can change while the voice is loaded
     const double t_net=fasih_us::prof_ms();
     const auto& utt=input->lbegin()->get_segment().get_relation().get_utterance();
     const std::string& ut=utt.get_utt_type();

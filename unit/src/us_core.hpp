@@ -212,23 +212,19 @@ namespace fasih_us
     std::vector<char> is_noise;  // 3.1: by phone id, unvoiced consonants (joined with an equal-power fade)
     float creak_lf0{0};          // log F0 below which a unit counts as creaky (speaker's 10th percentile)// unvoiced stops: silent closure, safe place to cut for streaming   // -1 previous side, +1 next side, 0 other
     const float* predict(int t,const std::vector<std::string>& v,int half,char utt_type) const;
-    // 2.2: the voice's join network, learned once (train_join_net, normally on a background thread); null until ready
+    // 2.2: the voice's join network, learned once by fasih-us-learn (Voice networks window); null until ready
     // used only when the user has switched it on for this voice (a file "join.on" in the voice's folder, set from
     // Fasih's menu); null otherwise or until ready
     const join_net* join_model() const {return (net_on.load()&&net.ready())?&net:nullptr;}
     bool join_ready() const {return net.ready();}
-    // 2.2: may_build false only loads join.fasihnet (quick), so a network that was already learned is used from the
-    // first sentence after it is switched on; true also learns it when it is missing (about a minute, once)
-    void train_join_net(bool may_build=true) const;
-    // 2.23: learning in the background on a thread of its own, which stop_background_nets() stops and waits for
-    static void start_background_net(std::shared_ptr<const voice> v);
-    static void stop_background_nets();
-    // reads the switch (at most every 2 s); true when the network should now be loaded or built (once)
-    bool update_net_switch() const;      // loads join.fasihnet, or builds it (about a minute, once)
+    // reads join.fasihnet when it is there and right for this voice (quick). 3.1.1: it never learns
+    void load_join_net() const;
+    // reads the switch (at most every 2 s); true when the network is on and not loaded yet
+    bool update_net_switch() const;
     float mean_lf0{0};
   private:
     mutable join_net net;
-    mutable std::atomic<bool> net_on{false}, net_started{false};
+    mutable std::atomic<bool> net_on{false}, net_missing_said{false};
     mutable std::atomic<long long> net_checked{-100000};
     mutable std::mutex net_mutex;
     std::vector<uint32_t> mark_data;

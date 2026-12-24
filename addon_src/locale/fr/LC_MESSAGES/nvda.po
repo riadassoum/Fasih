@@ -2145,8 +2145,8 @@ msgstr "Longueur maximale d'un morceau de phrase (caractères, 0 pour aucune lim
 msgid "&Learn again"
 msgstr "&Réapprendre"
 
-msgid "learned by an older Fasih, will learn again"
-msgstr "appris par une ancienne version de Fasih, sera réappris"
+msgid "learned by an older Fasih, not used until it learns again"
+msgstr "appris par une ancienne version de Fasih, inutilisé tant qu'elle n'a pas réappris"
 
 #, python-brace-format, python-format
 msgid "learned: picks the right piece {net}% of the time, {plain}% without it"

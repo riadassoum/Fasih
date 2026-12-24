@@ -2177,8 +2177,8 @@ msgstr "أطول جزء من الجملة (بالأحرف، و0 بلا حد)"
 msgid "&Learn again"
 msgstr "أ&عد التعلّم"
 
-msgid "learned by an older Fasih, will learn again"
-msgstr "تعلّم بإصدار أقدم من فصيح، وسيتعلّم من جديد"
+msgid "learned by an older Fasih, not used until it learns again"
+msgstr "تعلّم بإصدار أقدم من فصيح، ولا تُستعمل شبكته حتى يتعلّم من جديد"
 
 #. Translators: how often a voice's network picks the recorded piece that
 #. really comes next, against the plain comparison
