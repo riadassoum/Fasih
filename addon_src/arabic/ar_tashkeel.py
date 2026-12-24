@@ -346,8 +346,48 @@ def take_notice():
     return _notices.pop(0) if _notices else None
 
 
+_rawi_libs = {}          # library path -> the loaded library, or None when it cannot be used
+
+
+def _rawi_library(folder, model):
+    """3.1.2: Rawi's own engine (rawi.dll, plain C: no numpy, no onnxruntime) loaded here, as Barq's is. A text is a call of
+    one to three milliseconds, without Python's lock, instead of a conversation with a second program through pipes and
+    a helper thread. None when it cannot be loaded: rawi_host.exe, the same engine as a program, is used then."""
+    import ctypes
+    path = os.path.join(folder, "rawi.dll" if os.name == "nt" else "librawi.so")
+    if path not in _rawi_libs:
+        lib = None
+        try:
+            if not os.environ.get("FASIH_RAWI_HOST") and os.path.exists(path):
+                lib = ctypes.CDLL(path)
+                lib.rawi_open.argtypes = (ctypes.c_wchar_p if os.name == "nt" else ctypes.c_char_p,)
+                lib.rawi_run.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int)
+                lib.rawi_open.restype = lib.rawi_run.restype = ctypes.c_int
+                lib.rawi_stop.argtypes, lib.rawi_stop.restype = (), None
+                if not lib.rawi_open(model if os.name == "nt" else os.fsencode(model)):
+                    lib = None
+        except Exception:
+            lib = None
+        if lib is None and os.path.exists(path) and not os.environ.get("FASIH_RAWI_HOST"):
+            try:
+                from logHandler import log
+                log.warning("Fasih: Rawi's library could not be loaded; its helper program is used")
+            except Exception:
+                pass
+        _rawi_libs[path] = lib
+    return _rawi_libs[path]
+
+
+def stop_rawi():
+    """Speech was stopped: what Rawi is working on is given up at once (a text someone else waits for is done again)."""
+    for lib in list(_rawi_libs.values()):
+        if lib is not None:
+            lib.rawi_stop()
+
+
 class _Rawi(object):
-    """Rawi ensemble diacritizer, run in a separate process (rawi_host.exe).
+    """Rawi ensemble diacritizer: its library when it can be loaded (3.1.2, _rawi_library), else a separate process
+    (rawi_host.exe), which is what the rest of this text is about.
 
     NVDA never loads numpy or onnxruntime: other add-ons ship their own copies,
     and two copies of those native libraries in one process can hang the whole
@@ -380,7 +420,9 @@ class _Rawi(object):
         self._lock = threading.Lock()
         self._fails = 0
         self._res_cache = None
-        self._start()
+        self._lib = _rawi_library(os.path.dirname(self._paths()[0]), self._model)
+        if self._lib is None:
+            self._start()
 
     def _paths(self):
         base = os.path.dirname(os.path.dirname(os.path.abspath(self._model)))   # arabic/lib
@@ -489,8 +531,26 @@ class _Rawi(object):
             buf += chunk
         return buf
 
+    def _run_library(self, ids, is_cancelled):
+        import ctypes
+        n = len(ids)
+        given, cls, conf = (ctypes.c_int64 * n)(*ids), (ctypes.c_int32 * n)(), (ctypes.c_float * n)()
+        for attempt in range(6):
+            try:
+                if is_cancelled is not None and is_cancelled():
+                    return None
+            except Exception:
+                pass
+            # a stop meant for another text (NVDA's speech, while a file is being made): done again, the last time to the end
+            r = self._lib.rawi_run(given, n, cls, conf, 1 if attempt < 5 else 0)
+            if r != 1:
+                break
+        return (cls[:], conf[:] if self._conf else None) if r == 0 else None
+
     def _classes(self, ids, is_cancelled=None):
         import struct
+        if getattr(self, "_lib", None) is not None:
+            return self._run_library(ids, is_cancelled)
         with self._lock:
             if self._proc is None or self._proc.poll() is not None:
                 if self._fails >= 5:

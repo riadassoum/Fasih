@@ -19,6 +19,16 @@ typedef char pchar;
 #define FOPEN(p) fopen(p, "rb")
 #endif
 
+/* 3.1.2: built with RAWI_LIBRARY this is rawi.dll, which NVDA loads as it loads Barq: no second program, no pipes and no
+ * Python between a text and its vowels. rawi_host.exe (the same code) stays for when the library cannot be loaded.
+ * A run is given up when rawi_stop() is called while it works. */
+#ifdef RAWI_LIBRARY
+static volatile long stop_count = 0, stop_mine = 0;
+#define STOPPED (stop_mine >= 0 && stop_count != stop_mine)
+#else
+#define STOPPED 0
+#endif
+
 #define H 256
 #define G (4 * H)
 static uint32_t V, E, D;
@@ -562,6 +572,7 @@ static void dirpass(int l, int d, const float *x, int in, int n, float *y, float
         }
         float h[H] = {0}, c[H] = {0}, z[G];
         for (int s = 0; s < n; s++) {
+            if (!(s & 15) && STOPPED) return;
             int t = d ? n - 1 - s : s; const float *pt = proj + (size_t)t * G;
 #ifdef HAVE_AVX2_KERNEL
             if (qhh[l][d]) rows_i8_fn(qhh[l][d], shh[l][d], G, H, h, z);
@@ -622,36 +633,35 @@ static void layer(int l, const float *x, int in, int n, float *y, const int64_t 
 #endif
 }
 
+#ifndef RAWI_LIBRARY
 static int rd(void *b, size_t n) { return fread(b, 1, n, stdin) == n; }
 /* 2.2: a reply that cannot be written (Fasih closed the pipe) ends the process instead of computing for nobody */
 static void wr(const void *b, size_t n) { if (n && fwrite(b, 1, n, stdout) != n) exit(6); }
+#endif
 
-static int run(const pchar *wpath, int want_conf) {
-    pick_kernel();
-    if (!load(wpath)) { fprintf(stderr, "rawi_native: cannot load weights\n"); return 3; }
-    int64_t *ids = NULL; int32_t *res = NULL; float *cf = NULL, *x0 = NULL, *y0 = NULL, *y1 = NULL; size_t cap = 0;
-    float *lg = malloc(D * sizeof *lg);
-    for (;;) {
-        uint32_t n;
-        if (!rd(&n, 4)) break;
-        if (n > 100000) return 4;
-        if (n > cap) {
-            cap = n * 2;
-            ids = realloc(ids, cap * sizeof *ids); res = realloc(res, cap * sizeof *res); cf = realloc(cf, cap * sizeof *cf);
-            x0 = realloc(x0, cap * E * sizeof *x0); y0 = realloc(y0, cap * 2 * H * sizeof *y0);
-            y1 = realloc(y1, cap * 2 * H * sizeof *y1); projd[0] = realloc(projd[0], cap * G * sizeof(float)); projd[1] = realloc(projd[1], cap * G * sizeof(float));
-            if (!ids || !res || !cf || !x0 || !y0 || !y1 || !projd[0] || !projd[1]) return 5;
-        }
-        if (n && !rd(ids, n * sizeof *ids)) break;
-        if (n == 0) { wr(&n, 4); fflush(stdout); continue; }
-        int bad = 0;
+/* the working memory, grown for the longest text so far. 0 when there is no more memory (what there was stays usable) */
+static float *x0, *y0, *y1, *lg; static size_t cap;
+static int grow(void *pp, size_t bytes) { void *q = realloc(*(void **)pp, bytes); if (!q) return 0; *(void **)pp = q; return 1; }
+static int room(uint32_t n) {
+    if (!lg && !(lg = malloc(D * sizeof *lg))) return 0;
+    if (n <= cap) return 1;
+    size_t c = (size_t)n * 2;
+    if (!grow(&x0, c * E * sizeof *x0) || !grow(&y0, c * 2 * H * sizeof *y0) || !grow(&y1, c * 2 * H * sizeof *y1)
+        || !grow(&projd[0], c * G * sizeof(float)) || !grow(&projd[1], c * G * sizeof(float))) return 0;
+    cap = c; return 1;
+}
+
+/* the vowels of one text: 0 done, 1 stopped, -1 a letter the model does not have, -2 no memory */
+static int infer(const int64_t *ids, uint32_t n, int32_t *res, float *cf) {
+        if (!room(n)) return -2;
         for (uint32_t i = 0; i < n; i++) {
-            if (ids[i] < 0 || ids[i] >= (int64_t)V) { bad = 1; break; }
+            if (ids[i] < 0 || ids[i] >= (int64_t)V) return -1;
             memcpy(x0 + (size_t)i * E, emb + (size_t)ids[i] * E, E * sizeof *x0);
         }
-        if (bad) { uint32_t e = 0xFFFFFFFFu; wr(&e, 4); fflush(stdout); continue; }
         layer(0, x0, (int)E, (int)n, y0, ids);
+        if (STOPPED) return 1;
         layer(1, y0, 2 * H, (int)n, y1, ids);
+        if (STOPPED) return 1;
         for (uint32_t i = 0; i < n; i++) {
             const float *hh = y1 + (size_t)i * 2 * H;
             float p0, mx = -1e30f; int arg = 0;
@@ -665,6 +675,72 @@ static int run(const pchar *wpath, int want_conf) {
                 float sm = 1.0f / sum; res[i] = arg; cf[i] = pr < sm ? pr : sm;
             } else { res[i] = 0; cf[i] = 1.0f - pr; }
         }
+        return 0;
+}
+
+#ifdef RAWI_LIBRARY
+#ifdef _WIN32
+#define X __declspec(dllexport)
+static SRWLOCK gate = SRWLOCK_INIT;
+#define ENTER AcquireSRWLockExclusive(&gate)
+#define LEAVE ReleaseSRWLockExclusive(&gate)
+#define ADD(p) InterlockedIncrement(p)
+#else
+#define X __attribute__((visibility("default")))
+static pthread_mutex_t gate = PTHREAD_MUTEX_INITIALIZER;
+#define ENTER pthread_mutex_lock(&gate)
+#define LEAVE pthread_mutex_unlock(&gate)
+#define ADD(p) __sync_add_and_fetch(p, 1)
+#endif
+static int ready = 0;
+/* 1 when the model is loaded (once: later calls only say so), 0 when it cannot be */
+X int rawi_open(const pchar *weights) {
+    ENTER;
+    if (!ready) {
+        pick_kernel();
+        ready = load(weights) ? 1 : -1;
+        for (int d = 0; ready == 1 && d < 2; d++) {         /* nothing left to allocate while speaking but the text's room */
+            tbl[d] = malloc((size_t)V * G * sizeof(float)); tblok[d] = calloc(V, 1);
+            if (!tbl[d] || !tblok[d]) ready = -1;
+        }
+        if (ready == 1 && !room(256)) ready = -1;
+    }
+    int r = ready == 1;
+    LEAVE; return r;
+}
+/* stoppable 0: rawi_stop() is not listened to. Answers as infer() does; -3 when there is no model or the text is absurd */
+X int rawi_run(const int64_t *ids, uint32_t n, int32_t *res, float *cf, int stoppable) {
+    if (!ids || !res || !cf || n > 100000) return -3;
+    if (!n) return 0;
+    long mine = stop_count;
+    ENTER;
+    int r = -3;
+    if (ready == 1) {
+        stop_mine = stoppable ? mine : -1;
+        r = STOPPED ? 1 : infer(ids, n, res, cf);
+    }
+    LEAVE; return r;
+}
+X void rawi_stop(void) { if (ADD(&stop_count) < 0) stop_count = 0; }
+#else
+static int run(const pchar *wpath, int want_conf) {
+    pick_kernel();
+    if (!load(wpath)) { fprintf(stderr, "rawi_native: cannot load weights\n"); return 3; }
+    int64_t *ids = NULL; int32_t *res = NULL; float *cf = NULL; size_t have = 0;
+    for (;;) {
+        uint32_t n;
+        if (!rd(&n, 4)) break;
+        if (n > 100000) return 4;
+        if (n > have) {
+            have = n * 2;
+            ids = realloc(ids, have * sizeof *ids); res = realloc(res, have * sizeof *res); cf = realloc(cf, have * sizeof *cf);
+            if (!ids || !res || !cf) return 5;
+        }
+        if (n && !rd(ids, n * sizeof *ids)) break;
+        if (n == 0) { wr(&n, 4); fflush(stdout); continue; }
+        int r = infer(ids, n, res, cf);
+        if (r == -2) return 5;
+        if (r) { uint32_t e = 0xFFFFFFFFu; wr(&e, 4); fflush(stdout); continue; }
         wr(&n, 4); wr(res, n * sizeof *res); if (want_conf) wr(cf, n * sizeof *cf);
         if (fflush(stdout) != 0) exit(6);
     }
@@ -682,4 +758,5 @@ int main(int argc, char **argv) {
     if (argc < 3) return 1;
     return run(argv[2], argc > 3 && argv[3][0] == 'c');
 }
+#endif
 #endif

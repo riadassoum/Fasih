@@ -97,8 +97,10 @@ jobs:
         run: |
           sh addon_src/audio/src/build.sh
           FASIH_AUDIO_LIB=$PWD/build/audio/libfasih_audio.so python tests/test_limiter.py
-      - name: Rawi's native host
-        run: bash addon_src/rawi_host/build.sh
+      - name: Rawi's native engine
+        run: |
+          bash addon_src/rawi_host/build.sh
+          python tests/test_rawi_library.py
       - name: Barq
         run: sh third_party/tashkeel_engine/scripts/build_windows_zig.sh
       - name: The language data rebuilds (numbers, spelling, keys)

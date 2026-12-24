@@ -43,6 +43,11 @@ for i in range(60):
     s.cancel(); s.speak(["قائمة %d" % i]); time.sleep(0.004 * (i % 6))
 settle(); time.sleep(0.1); check("and after sixty quick key presses", usual(), sys.getswitchinterval())
 s.speak([""]); settle(); check("and after nothing to say", usual())
+kept = 0
+for i in range(30):
+    s.speak(["نافذة رقم %d" % i]); time.sleep(0.002 * (i % 8)); s.cancel(); s.speak(["Close button"]); time.sleep(0.001 if i % 2 else 0)
+    kept += sys.getswitchinterval() < 0.001 or bool(first) and first[-1][0] > time.perf_counter() - 0.01; settle()
+check("a message that ends does not take them from the next one", kept >= 28, kept); time.sleep(0.05); check("which gives them back", usual())
 real = fasih.arabic_pipeline.process
 def broken(*a, **k): raise SystemError("test")
 fasih._attach_lone_numbers, keep = (lambda seq, **k: [object, broken]), fasih._attach_lone_numbers
@@ -61,6 +66,6 @@ def late(text):
     while time.perf_counter() - a < 0.04: pass
     settle(); return first[0][0] - a
 quick = sorted(late("Close button") for _ in range(9))[4]
-fasih._quick_turns.begin = lambda: None; slow = sorted(late("Close button") for _ in range(9))[4]
+fasih._quick_turns.begin = lambda: 0; slow = sorted(late("Close button") for _ in range(9))[4]
 check("with NVDA busy the first sound comes sooner (%.0f ms, %.0f without)" % (1000 * quick, 1000 * slow), quick < slow)
 print("%d failure(s)" % fails); sys.stdout.flush(); os._exit(1 if fails else 0)

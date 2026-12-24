@@ -352,25 +352,30 @@ class _QuickTurns:
     for it (on Windows often a whole clock tick, up to 16 ms). Between a key and the first sound Fasih's threads need
     several turns, while NVDA's main thread is still busy with that same key, so most of the delay was this waiting: 36 ms
     to the first English sound instead of 11. From speak() to the first sound they ask after half a millisecond (under
-    1 ms, Windows' clock plays no part); then Python's own setting is put back."""
+    1 ms, Windows' clock plays no part); then Python's own setting is put back. begin() gives a ticket, and only the
+    latest one ends it: a message that is just finishing must not end it for the key pressed meanwhile."""
     ASK = 0.0005
 
     def __init__(self):
         self.lock = threading.Lock()
         self.before = None
+        self.ticket = 0
 
     def begin(self):
         with self.lock:
+            self.ticket += 1
             now = sys.getswitchinterval()
             if self.before is None and now > self.ASK * 1.5:
                 self.before = now
                 sys.setswitchinterval(self.ASK)
+            return self.ticket
 
-    def end(self):
+    def end(self, ticket=None):
+        """ticket None: whoever began it (speech was stopped)"""
         if self.before is None:
             return
         with self.lock:
-            if self.before is not None:
+            if self.before is not None and ticket in (None, self.ticket):
                 if sys.getswitchinterval() < self.ASK * 1.5:       # not when someone else has changed it since
                     sys.setswitchinterval(self.before)
                 self.before = None
@@ -404,6 +409,7 @@ class AudioPlayer:
         self.__feeder = None
 
     AHEAD_MS = 3000
+    turn = 0             # 3.1.2: the quick-turns ticket of the message whose sound comes now
     raw = False          # 2.2: a neural voice's sound is already levelled and limited in neural_host: no output filter
 
     def _pf(self):
@@ -547,7 +553,7 @@ class AudioPlayer:
             except Exception:
                 log.debugWarning("Error feeding audio to nvWave", exc_info=True)
             finally:
-                _quick_turns.end()             # 3.1.2: the first sound is with NVDA's player
+                _quick_turns.end(self.turn)    # 3.1.2: the first sound is with NVDA's player
                 with self.__q_cond:
                     self.__q_busy = False
                     self.__q_cond.notify_all()
@@ -2661,9 +2667,12 @@ class SynthDriver(SynthDriver):
         token = threading.Event()
         self._utt_token = token
 
+        turn = [0]
+
         def job():
             # 2.2: whatever goes wrong while preparing, say all gets its one "done" and is not left waiting
             _busy[:] = ["preparing", primary, 0, time.time()]
+            self.__player.turn = turn[0]
             try:
                 run()
             except Exception:
@@ -2678,7 +2687,7 @@ class SynthDriver(SynthDriver):
                     synthDoneSpeaking.notify(synth=self)
             finally:
                 if not self._standalone:
-                    _quick_turns.end()
+                    _quick_turns.end(turn[0])
                 if _busy[0] == "preparing":
                     _busy[0] = None
 
@@ -2940,7 +2949,7 @@ class SynthDriver(SynthDriver):
                 synthDoneSpeaking.notify(synth=self)
 
         if not self._standalone:
-            _quick_turns.begin()
+            turn[0] = _quick_turns.begin()
         self.__tts_queue.put(job)
 
     def pause(self, switch):
@@ -2958,6 +2967,11 @@ class SynthDriver(SynthDriver):
             tok = getattr(self, "_utt_token", None)
             if tok is not None:
                 tok.set()
+            try:
+                from .arabic import ar_tashkeel
+                ar_tashkeel.stop_rawi()        # 3.1.2: the next text does not wait for this one's vowels
+            except Exception:
+                log.debugWarning("Fasih: stopping Rawi", exc_info=True)
             self.__tts_queue.put(self.__cancel_flag.clear)
             self.__player.stop()
             if _busy[0] is not None:

@@ -118,7 +118,7 @@ cp "$HERE"/arabic/*.py "$HERE"/arabic/ar_fixed.tsv "$HERE"/arabic/ar_pauses.json
 cp -r "$HERE/pbt" "$D/pbt"; touch "$D/pbt/__init__.py"
 
 # Rawi diacritizer: separate helper process (Fasih's native engine, rawi_host/rawi_native.c, no onnxruntime) + weights
-cp "$HERE/rawi_host/rawi_host.exe" "$D/arabic/lib/"
+cp "$HERE/rawi_host/rawi.dll" "$HERE/rawi_host/rawi_host.exe" "$D/arabic/lib/"     # 3.1.2: the library NVDA loads; the program is for when it cannot
 # second diacritizer: Barq, PlanetBlindTech's tashkeel engine (in process, one DLL + one model)
 mkdir -p "$D/arabic/lib/tashkeel_engine"
 cp "$T/tashkeel_engine/bin/tashkeel_engine.dll" "$T/tashkeel_engine/bin/tashkeel_engine_base.dll" "$T/tashkeel_engine/models/tashkeel_engine.tash" "$D/arabic/lib/tashkeel_engine/"

@@ -8,3 +8,6 @@ out/
 unit/bin/
 lang/src_bi/
 MagicMock/
+addon_src/rawi_host/librawi.so
+addon_src/rawi_host/rawi_host
+addon_src/rawi_host/*.lib

@@ -31,7 +31,7 @@
 - `arabic/ar_tashkeel.py` et `arabic/ar_g2p.py` : modules arabes de ClaritySynth (diacritisation, et conversion des lettres en sons).
 - `pbt/` : ce que j'ai repris du projet rhvoice-arabic de PlanetBlindTech avec leur bénédiction : le dictionnaire de prononciation par défaut, le dictionnaire utilisateur, les noms des émojis, la normalisation du texte et le filtre audio.
 - `loudness.py` : l'équilibrage du volume et le limiteur à anticipation.
-- `rawi_host/` : le programme auxiliaire qui fait fonctionner Rawi hors de NVDA, avec mon propre moteur natif écrit en C, sans onnxruntime (`rawi_native.c` et son exécutable Windows).
+- `rawi_host/` : le moteur natif de Rawi, que j'ai écrit en C, sans onnxruntime (`rawi_native.c`) : la bibliothèque que NVDA charge (`rawi.dll`) et, quand elle ne peut pas l'être, le même moteur comme programme auxiliaire (`rawi_host.exe`).
 - `neural_host/` et `phonon_host/` : les programmes auxiliaires des voix neuronales et des voix Phonon. Les moteurs et les modèles eux-mêmes sont des téléchargements facultatifs.
 - `sapi/` : les voix de Fasih dans les autres programmes : les bibliothèques SAPI5 (64 et 32 bits) et le programme qui fait fonctionner le synthétiseur pour elles.
 - `trainer/` : l'outil d'entraînement de voix sous Windows.
