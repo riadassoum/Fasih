@@ -70,6 +70,10 @@ typedef struct {
 
   RandnState randn_state;
 
+  // Fasih 3.1.2: pulses before this sample are silence: they are counted (the noise
+  // generator goes on as if they were made), but not made
+  int silent_until;
+
   // FFT
   MinimumPhaseAnalysis minimum_phase;
   InverseRealFFT inverse_real_fft;

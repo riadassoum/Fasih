@@ -144,6 +144,9 @@ namespace fasih_us
     const std::vector<uint32_t>& candidates(int phone,int half,int neighbour) const;
     // the context bytes of a candidate list, contiguous (nctx per candidate), for fast scanning
     const uint8_t* candidate_ctx(const std::vector<uint32_t>& pool) const;
+    // 3.1.2: false for a unit pruned from this voice (quality 255), from a table of its own: the units themselves are far
+    // apart in memory
+    bool usable(uint32_t id) const {return !gone[id];}
     int16_t sample(uint64_t pos) const;
     // samples [a,b) (global positions inside recording utt) as floats in [-1,1)
     void read(uint32_t utt,uint64_t a,uint64_t b,float* out) const;
@@ -224,6 +227,7 @@ namespace fasih_us
     float mean_lf0{0};
   private:
     mutable join_net net;
+    std::vector<uint8_t> gone;
     mutable std::atomic<bool> net_on{false}, net_missing_said{false};
     mutable std::atomic<long long> net_checked{-100000};
     mutable std::mutex net_mutex;

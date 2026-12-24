@@ -21,6 +21,7 @@
 #include <math.h>
 
 #include "world/constantnumbers.h"
+#include "world/fastmath.h"
 #include "world/matlabfunctions.h"
 
 namespace {
@@ -206,17 +207,10 @@ void GetMinimumPhaseSpectrum(const MinimumPhaseAnalysis *minimum_phase) {
 
   // Since x is complex number, calculation of exp(x) is as following.
   // Note: This FFT library does not keep the aliasing.
-  double tmp;
-  for (int i = 0; i <= minimum_phase->fft_size / 2; ++i) {
-    tmp = exp(minimum_phase->minimum_phase_spectrum[i][0] /
-      minimum_phase->fft_size);
-    minimum_phase->minimum_phase_spectrum[i][0] = tmp *
-      cos(minimum_phase->minimum_phase_spectrum[i][1] /
-      minimum_phase->fft_size);
-    minimum_phase->minimum_phase_spectrum[i][1] = tmp *
-      sin(minimum_phase->minimum_phase_spectrum[i][1] /
-      minimum_phase->fft_size);
-  }
+  // Fasih 3.1.2: two at a time
+  fasih_math::polar_array(minimum_phase->minimum_phase_spectrum,
+    minimum_phase->fft_size, minimum_phase->minimum_phase_spectrum,
+    minimum_phase->fft_size / 2 + 1);
 }
 
 void DestroyMinimumPhaseAnalysis(MinimumPhaseAnalysis *minimum_phase) {

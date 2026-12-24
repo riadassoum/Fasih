@@ -5,6 +5,7 @@ Every file runs on its own with `python3 tests/NAME.py`, prints one line per che
 Needing nothing built:
 
 - `test_arabic.py`: the Arabic text pipeline (waqf, hamzat al-wasl, helping vowels, your own harakat, numbers and Latin islands, script splitting), the driver's text steps and parts of the download window. The full Rawi checks also need `RAWI_ORT_LIB` (an ONNX Runtime library) and `FASIH_ADDON_DIR` (a built driver folder).
+- `test_fastmath.py`: the vocoder's own exponentials, logarithms and sines against the C library's, and the silence passed over at the start of a message (needs g++).
 - `test_language_data.py`: the shipped language data (numbers, spelling, keys, the Arabic and bilingual pronunciation, English words in bilingual voices) and no loop that reads nothing.
 - `test_french.py`: the French front end against its lexicon.
 - `test_more_langs.py`: German, Norwegian and Turkish front ends (engine readings when those languages are built).

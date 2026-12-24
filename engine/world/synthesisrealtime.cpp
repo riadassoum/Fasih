@@ -21,6 +21,7 @@
 
 #include "world/common.h"
 #include "world/constantnumbers.h"
+#include "world/fastmath.h"
 #include "world/matlabfunctions.h"
 
 namespace {
@@ -52,14 +53,16 @@ static void GetAperiodicResponse(int noise_size, int fft_size,
     RandnState* randn_state) {
   GetNoiseSpectrum(noise_size, fft_size, forward_real_fft, randn_state);
 
+  // Fasih 3.1.2: the logarithms two at a time
   if (current_vuv != 0.0)
     for (int i = 0; i <= minimum_phase->fft_size / 2; ++i)
       minimum_phase->log_spectrum[i] =
-        log(spectrum[i] * aperiodic_ratio[i] +
-        world::kMySafeGuardMinimum) / 2.0;
+        spectrum[i] * aperiodic_ratio[i] + world::kMySafeGuardMinimum;
   else
     for (int i = 0; i <= minimum_phase->fft_size / 2; ++i)
-      minimum_phase->log_spectrum[i] = log(spectrum[i]) / 2.0;
+      minimum_phase->log_spectrum[i] = spectrum[i];
+  fasih_math::half_log_array(minimum_phase->log_spectrum,
+    minimum_phase->log_spectrum, minimum_phase->fft_size / 2 + 1);
   GetMinimumPhaseSpectrum(minimum_phase);
 
   for (int i = 0; i <= fft_size / 2; ++i) {
@@ -164,8 +167,9 @@ static void GetPeriodicResponse(int fft_size, const double *spectrum,
 
   for (int i = 0; i <= minimum_phase->fft_size / 2; ++i)
     minimum_phase->log_spectrum[i] =
-      log(spectrum[i] * (1.0 - aperiodic_ratio[i]) +
-      world::kMySafeGuardMinimum) / 2.0;
+      spectrum[i] * (1.0 - aperiodic_ratio[i]) + world::kMySafeGuardMinimum;
+  fasih_math::half_log_array(minimum_phase->log_spectrum,
+    minimum_phase->log_spectrum, minimum_phase->fft_size / 2 + 1);
   GetMinimumPhaseSpectrum(minimum_phase);
 
   for (int i = 0; i <= fft_size / 2; ++i) {
@@ -203,6 +207,8 @@ static void GetSpectralEnvelope(double current_location,
       (1.0 - interpolation) * fabs(front[i]) + interpolation * fabs(next[i]);
 }
 
+static inline double Square(double x) { return x * x; }
+
 static void GetAperiodicRatio(double current_location,
     WorldSynthesizer *synth, double *aperiodic_spectrum) {
   int current_frame_floor =
@@ -219,12 +225,12 @@ static void GetAperiodicRatio(double current_location,
 
   if (current_frame_floor == current_frame_ceil)
     for (int i = 0; i <= synth->fft_size / 2; ++i)
-      aperiodic_spectrum[i] = pow(GetSafeAperiodicity(front[i]), 2.0);
+      aperiodic_spectrum[i] = Square(GetSafeAperiodicity(front[i]));
   else
     for (int i = 0; i <= synth->fft_size / 2; ++i)
       aperiodic_spectrum[i] =
-        pow((1.0 - interpolation) * GetSafeAperiodicity(front[i]) +
-        interpolation * GetSafeAperiodicity(next[i]), 2.0);
+        Square((1.0 - interpolation) * GetSafeAperiodicity(front[i]) +
+        interpolation * GetSafeAperiodicity(next[i]));
 }
 
 static double GetCurrentVUV(int current_location, WorldSynthesizer *synth) {
@@ -245,6 +251,11 @@ static double GetCurrentVUV(int current_location, WorldSynthesizer *synth) {
 //-----------------------------------------------------------------------------
 static void GetOneFrameSegment(int noise_size, int current_location,
     WorldSynthesizer *synth) {
+  if (current_location < synth->silent_until) {
+    for (int i = 0; i < noise_size; ++i) randn(&synth->randn_state);
+    for (int i = 0; i < synth->fft_size; ++i) synth->impulse_response[i] = 0.0;
+    return;
+  }
   double *aperiodic_response = new double[synth->fft_size];
   double *periodic_response = new double[synth->fft_size];
   double *spectral_envelope = new double[synth->fft_size];
@@ -253,9 +264,11 @@ static void GetOneFrameSegment(int noise_size, int current_location,
   double tmp_location = static_cast<double>(current_location) / synth->fs;
   SeekSynthesizer(tmp_location, synth);
   GetSpectralEnvelope(tmp_location, synth, spectral_envelope);
-  GetAperiodicRatio(tmp_location, synth, aperiodic_ratio);
 
   double current_vuv = GetCurrentVUV(current_location, synth);
+  // Fasih 3.1.2: an unvoiced pulse is noise alone and never looks at it
+  if (current_vuv != 0.0)
+    GetAperiodicRatio(tmp_location, synth, aperiodic_ratio);
 
   // Synthesis of the periodic response
   GetPeriodicResponse(synth->fft_size, spectral_envelope, aperiodic_ratio,
@@ -534,6 +547,7 @@ void RefreshSynthesizer(WorldSynthesizer *synth) {
   synth->current_frame = 0;
 
   synth->synthesized_sample = 0;
+  synth->silent_until = 0;
 
   for (int i = 0; i < synth->buffer_size * 2 + synth->fft_size; ++i)
     synth->buffer[i] = 0;

@@ -21,6 +21,9 @@
 #ifdef FASIH_US_OPUS
 #include <opus.h>
 #endif
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -767,6 +770,7 @@ namespace fasih_us
 
   void voice::build_index()
   {
+    gone.resize(u.size()); for(size_t i=0;i<u.size();++i) gone[i]=u[i].quality==255;
     {
       std::vector<float> f;
       for(size_t i=0;i<u.size();i+=7) if(u[i].lf0l>0&&u[i].lf0r>0) f.push_back(0.5f*(u[i].lf0l+u[i].lf0r));
@@ -965,20 +969,28 @@ namespace fasih_us
       return w.ctx[k]*side*m;
     }
 
-    double target_cost(const voice& v,const target& t,const unit& x,bool ling_only=false)
+    // the cost of a context feature whose value the target does not know
+    double unknown_cost(const voice& v,const target& t,int k)
+    {
+      double side=1.0;
+      if(v.ctx_side[k]){ bool vowel=!v.is_vowel.empty()&&t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
+        side=vowel?1.25:(((v.ctx_side[k]<0)==(t.half==0))?1.5:0.5);}
+      return v.get_weights().ctx[k]*side;
+    }
+
+    // td (3.1.2): the context costs of this target already worked out for every value (the same numbers, added in the same order)
+    double target_cost(const voice& v,const target& t,const unit& x,bool ling_only=false,const double* td=nullptr)
     {
       const weights& w=v.get_weights();
       double c=0;
       int nc=v.nctx();
-      for(int k=0;k<nc;++k)
+      if(td) for(int k=0;k<nc;++k){ if(w.ctx[k]!=0) c+=td[size_t(k)*256+x.ctx[k]]; }
+      else for(int k=0;k<nc;++k)
         {
           if(w.ctx[k]==0) continue;
           if(!t.known[k])
             {
-              double side=1.0;
-              if(v.ctx_side[k]){ bool vowel=!v.is_vowel.empty()&&t.phone>=0&&t.phone<int(v.is_vowel.size())&&v.is_vowel[t.phone];
-                side=vowel?1.25:(((v.ctx_side[k]<0)==(t.half==0))?1.5:0.5);}
-              c+=w.ctx[k]*side; continue;
+              c+=unknown_cost(v,t,k); continue;
             }
           c+=feature_cost(v,t,k,x.ctx[k]);
         }
@@ -1042,6 +1054,57 @@ namespace fasih_us
     return lone;
   }
 
+  namespace
+  {
+    // 3.1.2: what is known cheaply about the previous candidates of a step of the search, dearest last
+    struct low_parts { std::vector<float> ca,lf0,creak,pace,reg,utt,low; };
+
+    // a cost no path through these candidates can be under: everything a join costs but its spectra and its network. In
+    // single precision, so a ten-thousandth is taken off: the exact cost is worked out for whatever is not clearly dearer
+    void low_joins(const weights& w,low_parts& L,size_t from,size_t to,double base_,float lf0,float creak,float pace,float reg,float utt)
+    {
+      const float base=float(base_), jf=float(w.join_f0*10.0), free_=float(w.join_f0_free), jv=float(w.join_vuv), jc=float(w.join_creak),
+        jp=float(w.join_pace), jr=float(w.join_register), jw=float(w.join);
+      const float *ca=L.ca.data(), *lf=L.lf0.data(), *cr=L.creak.data(), *pa=L.pace.data(), *rg=L.reg.data(), *ut=L.utt.data();
+      float* low=L.low.data();
+      const float vb=lf0>0?1.0f:0.0f, rb=reg>0?1.0f:0.0f;
+      size_t q=from;
+#if defined(__SSE2__)
+      {
+        const __m128 zero=_mm_setzero_ps(), pos=_mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
+        const __m128 VB=vb>0?_mm_castsi128_ps(_mm_set1_epi32(-1)):zero, RB=rb>0?_mm_castsi128_ps(_mm_set1_epi32(-1)):zero;
+        const __m128 LF=_mm_set1_ps(lf0), CR=_mm_set1_ps(creak), PA=_mm_set1_ps(pace), RG=_mm_set1_ps(reg), UT=_mm_set1_ps(utt);
+        const __m128 B=_mm_set1_ps(base), JF=_mm_set1_ps(jf), FR=_mm_set1_ps(free_), JV=_mm_set1_ps(jv), JC=_mm_set1_ps(jc), JP=_mm_set1_ps(jp), JR=_mm_set1_ps(jr), JW=_mm_set1_ps(jw);
+        const __m128 one=_mm_set1_ps(1.0f), eps=_mm_set1_ps(1e-4f);
+        for(;q+4<=to+3;q+=4)                     // the arrays have room for a last group of four
+          {
+            const __m128 l=_mm_loadu_ps(lf+q), va=_mm_cmpgt_ps(l,zero), both=_mm_and_ps(va,VB), lone=_mm_xor_ps(va,VB);
+            const __m128 d=_mm_max_ps(_mm_sub_ps(_mm_and_ps(_mm_sub_ps(l,LF),pos),FR),zero);
+            __m128 j=_mm_add_ps(_mm_mul_ps(JF,d),_mm_and_ps(_mm_cmpneq_ps(_mm_loadu_ps(cr+q),CR),JC));
+            j=_mm_add_ps(_mm_and_ps(j,both),_mm_and_ps(JV,lone));
+            const __m128 g=_mm_loadu_ps(rg+q), rr=_mm_and_ps(_mm_cmpgt_ps(g,zero),RB);
+            __m128 o=_mm_mul_ps(JP,_mm_and_ps(_mm_sub_ps(_mm_loadu_ps(pa+q),PA),pos));
+            o=_mm_add_ps(o,_mm_and_ps(rr,_mm_mul_ps(JR,_mm_and_ps(_mm_sub_ps(g,RG),pos))));
+            j=_mm_add_ps(_mm_add_ps(B,j),_mm_and_ps(_mm_cmpneq_ps(_mm_loadu_ps(ut+q),UT),o));
+            const __m128 c=_mm_add_ps(_mm_loadu_ps(ca+q),_mm_mul_ps(j,JW));
+            _mm_storeu_ps(low+q,_mm_sub_ps(c,_mm_mul_ps(_mm_add_ps(_mm_and_ps(c,pos),one),eps)));
+          }
+        return;
+      }
+#endif
+      for(;q<to;++q)
+        {
+          const float va=lf[q]>0?1.0f:0.0f, ra=rg[q]>0?1.0f:0.0f;
+          const float both=va*vb, one=va+vb-2.0f*both;
+          const float d=std::fabs(lf[q]-lf0)-free_;
+          const float other=ut[q]!=utt?1.0f:0.0f;
+          const float j=base+both*(jf*(d>0?d:0.0f)+(cr[q]!=creak?jc:0.0f))+one*jv+other*(jp*std::fabs(pa[q]-pace)+ra*rb*jr*std::fabs(rg[q]-reg));
+          const float c=ca[q]+j*jw;
+          low[q]=c-(std::fabs(c)+1.0f)*1e-4f;
+        }
+    }
+  }
+
   select_result select_units(const voice& v,const std::vector<target>& T,int64_t exclude_utt,int64_t prev_unit)
   {
     const auto& U=v.units();
@@ -1081,8 +1144,10 @@ namespace fasih_us
         // stage 1: context only, over the whole pool; stage 2: full acoustic cost for the best few hundred
         // the context cost depends only on the target: one table per half-phone, then lookups per candidate
         static thread_local std::vector<float> tab; tab.assign(size_t(v.nctx())*256,0.0f);
+        static thread_local std::vector<double> tabd; tabd.assign(size_t(v.nctx())*256,0.0);
         for(int k=0;k<v.nctx();++k)
-          if(t.known[k]) for(int val=0;val<256;++val) tab[size_t(k)*256+val]=float(feature_cost(v,t,k,uint8_t(val)));
+          if(t.known[k]) for(int val=0;val<256;++val){ const double f=feature_cost(v,t,k,uint8_t(val)); tabd[size_t(k)*256+val]=f; tab[size_t(k)*256+val]=float(f); }
+          else if(v.get_weights().ctx[k]!=0) std::fill_n(&tabd[size_t(k)*256],256,unknown_cost(v,t,k));
         auto q1=now(); ms_tab+=el(q0,q1);
         const int NCX=v.nctx();
         const uint8_t* pc=v.candidate_ctx(pool);
@@ -1095,15 +1160,39 @@ namespace fasih_us
           // again, rather than nothing, which made the voice read another phone in its place
           for(int pass=tname[i]?0:1;pass<2&&scored.empty();++pass)
             {
+            // 3.1.2: 256 candidates at a time, one feature after the other: each candidate's sum is made of the same terms in
+            // the same order, but the processor adds up many candidates side by side instead of waiting for each addition
+            static thread_local std::vector<float> sums; sums.resize(pool.size());
+            for(size_t p0=0;p0<pool.size();p0+=256)
+              {
+                const size_t m=std::min<size_t>(256,pool.size()-p0);
+                float* c=&sums[p0];
+                std::fill(c,c+m,0.0f);
+                for(int k=0;k<NCX;++k)
+                  {
+                    if(!t.known[k]) continue;          // its table is all zeros
+                    const float* tk=&tab[size_t(k)*256];
+                    if(pc){ const uint8_t* cx=pc+p0*NCX+k; for(size_t q=0;q<m;++q) c[q]+=tk[cx[q*NCX]]; }
+                    else for(size_t q=0;q<m;++q) c[q]+=tk[U[pool[p0+q]].ctx[k]];
+                  }
+              }
+            // only the best few hundred go on: the rest are left out by their sum before anything is copied
+            float limit=std::numeric_limits<float>::infinity();
+            const bool plain=pass==1&&exclude_utt<0;
+            if(plain&&t.pred&&pool.size()>PRE*2)
+              {
+                static thread_local std::vector<float> kth; kth.clear();
+                for(size_t pi=0;pi<pool.size();++pi) if(v.usable(pool[pi])) kth.push_back(sums[pi]);
+                if(kth.size()>PRE){ std::nth_element(kth.begin(),kth.begin()+(PRE-1),kth.end()); limit=kth[PRE-1]; }
+              }
             for(size_t pi=0;pi<pool.size();++pi)
               {
+                if(sums[pi]>limit) continue;
                 uint32_t id=pool[pi];
                 if(exclude_utt>=0&&int64_t(U[id].utt)==exclude_utt) continue;
-                if(U[id].quality==255) continue;   // pruned from this voice (its audio is gone)
+                if(!v.usable(id)) continue;   // pruned from this voice (its audio is gone)
                 if(pass==0&&!v.name_unit(id)) continue;
-                const uint8_t* cx=pc?pc+pi*NCX:U[id].ctx; float c=0;
-                for(int k=0;k<NCX;++k) c+=tab[size_t(k)*256+cx[k]];
-                scored.push_back({double(c)+base,id});
+                scored.push_back({double(sums[pi])+base,id});
               }
             }
         if(t.pred&&scored.size()>PRE)
@@ -1112,7 +1201,14 @@ namespace fasih_us
             scored.resize(PRE);
           }
         auto q2=now(); ms_scan+=el(q1,q2);
-        if(t.pred) for(auto& sc: scored) sc.first=target_cost(v,t,U[sc.second]);
+        if(t.pred)
+          for(size_t q=0;q<scored.size();++q)
+            {
+#if defined(__GNUC__)
+              if(q+6<scored.size()){ const char* z=reinterpret_cast<const char*>(&U[scored[q+6].second]); __builtin_prefetch(z); __builtin_prefetch(z+64); }
+#endif
+              scored[q].first=target_cost(v,t,U[scored[q].second],false,tabd.data());
+            }
         ms_tc+=el(q2,now());
         static const int MC=std::getenv("FASIH_MAX_CANDS")?std::atoi(std::getenv("FASIH_MAX_CANDS")):0;
         size_t K=std::min<size_t>(MC>0?size_t(MC):size_t(w.max_cands),scored.size());
@@ -1262,6 +1358,7 @@ namespace fasih_us
       }
     int prev=-1;
     std::vector<int> order;
+    low_parts lp;
     for(size_t i=0;i<n;++i)
       {
         if(T[i].phone<0) continue;
@@ -1272,6 +1369,14 @@ namespace fasih_us
             for(size_t a=0;a<order.size();++a) order[a]=a;
             std::sort(order.begin(),order.end(),[&](int x,int y){return cost[prev][x]<cost[prev][y];});
             std::vector<double> nc(cand[i].size(),INF);
+            // 3.1.2: the previous candidates in that order, side by side, for low_joins()
+            const size_t np=order.size();
+            for(auto* z: {&lp.ca,&lp.lf0,&lp.creak,&lp.pace,&lp.reg,&lp.utt,&lp.low}) z->resize(np+16);
+            for(size_t q=0;q<np;++q)
+              {
+                const int a=order[q];
+                lp.ca[q]=float(cost[prev][a]); lp.lf0[q]=P.lf0r[a]; lp.creak[q]=float(P.creakr[a]); lp.pace[q]=P.pace[a]; lp.reg[q]=P.reg[a]; lp.utt[q]=float(P.utt[a]);
+              }
             for(size_t b=0;b<cand[i].size();++b)
               {
                 double best=INF; int arg=-1;
@@ -1292,8 +1397,22 @@ namespace fasih_us
                     }
                 }
                 const double floor_j=std::max(0.0,base*w.join);
-                for(int a: order)
+                for(size_t oi=0;oi<np;++oi)
                   {
+                    if(oi%32==0)
+                      {
+                        if(cost[prev][order[oi]]+floor_j>=best) break;
+                        // 3.1.2: the parts of a join that cost next to nothing to work out come first, for 32 candidates at
+                        // once: when they alone make the path dearer than the best one, the spectra (and the network) are
+                        // not compared
+                        low_joins(w,lp,oi,std::min<size_t>(np,oi+32),base,Q.lf0l[b],float(Q.creakl[b]),Q.pace[b],Q.reg[b],float(Q.utt[b]));
+                      }
+#if defined(__SSE2__)
+                    // four that are all dearer are passed over together
+                    if(oi%4==0&&!_mm_movemask_ps(_mm_cmplt_ps(_mm_loadu_ps(&lp.low[oi]),_mm_set1_ps(std::nextafter(float(best),std::numeric_limits<float>::infinity()))))){ oi+=3; continue; }
+#endif
+                    if(double(lp.low[oi])>=best) continue;
+                    const int a=order[oi];
                     double ca=cost[prev][a];
                     if(ca+floor_j>=best) break;
                     if(a==cont) continue;
@@ -1541,6 +1660,23 @@ namespace fasih_us
       for(size_t len=2;len<=n;len<<=1)
         {
           const std::complex<double>* w=tw.w.data()+(len/2-1); const size_t h=len/2;
+#if defined(__SSE2__)
+          // 3.1.2: the same sums, real and imaginary part side by side
+          const double* wp=reinterpret_cast<const double*>(w);
+          const __m128d neg=_mm_set_pd(0.0,-0.0);
+          for(size_t i=0;i<n;i+=len)
+            {
+              double* u=p+2*i; double* v=u+2*h;
+              for(size_t j=0;j<h;++j)
+                {
+                  const __m128d V=_mm_loadu_pd(v+2*j), X=_mm_loadu_pd(u+2*j), W=_mm_loadu_pd(wp+2*j);
+                  const __m128d a1=_mm_mul_pd(V,_mm_unpacklo_pd(W,W)), a2=_mm_mul_pd(_mm_shuffle_pd(V,V,1),_mm_unpackhi_pd(W,W));
+                  const __m128d Y=_mm_add_pd(a1,_mm_xor_pd(a2,neg));
+                  _mm_storeu_pd(u+2*j,_mm_add_pd(X,Y)); _mm_storeu_pd(v+2*j,_mm_sub_pd(X,Y));
+                }
+            }
+          continue;
+#endif
           for(size_t i=0;i<n;i+=len)
             for(size_t j=0;j<h;++j)
               {
@@ -1557,10 +1693,13 @@ namespace fasih_us
     {
       if(c-N/2<0||c+N/2>long(x.size())) return false;
       std::vector<std::complex<double>> a(N); double e=0;
-      for(int i=0;i<N;++i){ double w=0.5-0.5*std::cos(2*JS_PI*(i+0.5)/N); double v=x[size_t(c-N/2+i)]*w; a[i]=v; e+=v*v; }
+      static thread_local std::vector<double> win;       // 3.1.2: made once, not for every envelope
+      if(win.size()!=size_t(N)){ win.resize(N); for(int i=0;i<N;++i) win[i]=0.5-0.5*std::cos(2*JS_PI*(i+0.5)/N); }
+      for(int i=0;i<N;++i){ double v=x[size_t(c-N/2+i)]*win[i]; a[i]=v; e+=v*v; }
       if(e<1e-8) return false;
       fft(a,false);
-      for(auto& z: a) z=std::log(std::abs(z)+1e-6);
+      // 3.1.2: the spectrum of a real signal is the same on both sides
+      for(int k=0;k<=N/2;++k){ const double g=std::log(std::sqrt(a[k].real()*a[k].real()+a[k].imag()*a[k].imag())+1e-6); a[k]=g; if(k>0&&k<N/2) a[N-k]=g; }
       fft(a,true);
       for(int i=ncep;i<=N-ncep;++i) a[i]=0;
       fft(a,false);
