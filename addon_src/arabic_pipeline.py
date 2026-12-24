@@ -815,6 +815,22 @@ def _phrase_breaks_rules(text):
 # vowels (إِنَّهُۥ, بِهِۦ), the Mushaf's sukun, tanween and madda forms become the usual marks, a letter marked as never
 # pronounced is left out (أُو۟لَٰٓئِكَ), and the pause signs are pauses where stopping is required or preferred.
 # 3.1: the reading itself is in quran_prep.
+# 3.1.3: the long a that is said and not written. The language's own rules know it in هذا، ذلك، هكذا and after و ف ب ل ك, but
+# not after the hamza of a question (أهذا كتابك؟ أذلك صحيح؟), nor in ههنا and in رحمن without its article: there it is written
+# out for the voice. Said on vowelled words, the writer's or the diacritizer's.
+_Q = "((?<![\u0621-\u0652\u0670\u0671])[وف]?َ?أَ(?:[وفك]َ|[بل]ِ)*)"
+_HIDDEN_A = ((re.compile(_Q + "هَ(?=ذ|ؤُلَ|كَذَ)"), "\\1هَا"), (re.compile(_Q + "ذَ(?=لِك)"), "\\1ذَا"),
+             (re.compile("(?<![\u0621-\u064A\u0671])((?:[وفك]َ|[بل]ِ)*)هَ(?=هُنَا)"), "\\1هَا"),
+             (re.compile("(?<![\u0621-\u064A\u0671])((?:[وفك]َ|[بل]ِ|أَ)*)هَ(?=أَنَ?ذَا)"), "\\1هَا"),
+             (re.compile("(?<![\u0621-\u064A\u0671])((?:[وفك]َ|[بل]ِ)*رَحْمَ)(?=ن[\u064B-\u0650\u0652]*(?![\u0621-\u0652]))"), "\\1ا"))
+
+
+def _hidden_a(text):
+    for rule, said in _HIDDEN_A:
+        text = rule.sub(said, text)
+    return text
+
+
 def _uthmani(text):
     from .arabic import quran_prep
     proofing = options.get("proofing", False)
@@ -840,7 +856,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None, typed=None):
     if not _LONE_GRAPHEME.fullmatch(out):     # a grapheme being inspected (بَّ) is not named: kept as written below
         out = _step(lambda s: _name_lone_letters(s, pt.get_single_char_name), out)
     if pt.is_pre_diacritized_spelling(out):
-        return _step(_mark_wasl, _alif_marks(_alif_fatha(out)))
+        return _step(_mark_wasl, _step(_hidden_a, _alif_marks(_alif_fatha(out))))
     out = _step(_tanween_pre, out)
     authored = _authored(out)
     try:
@@ -889,6 +905,7 @@ def _arabic_core(out, diacritize, pt, ar_prep, is_cancelled=None, typed=None):
         # vowel, the last word's included
         out = _step(ar_prep.pausal_ending, out)
         out = _step(_tanween_post, out)
+    out = _step(_hidden_a, out)
     return _step(_mark_wasl, out)
 
 

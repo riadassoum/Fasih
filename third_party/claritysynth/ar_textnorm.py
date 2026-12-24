@@ -397,7 +397,7 @@ _SYMBOLS = {
 # NOT listed, because they cannot be told apart from a normal word without a
 # terminating dot.
 _ABBREV = {
-    "أ.د.": "أستاذ دكتور", "أ.د": "أستاذ دكتور", "ص.ب": "صندوق بريد",
+    "أ.د.": "أستاذ دكتور", "أ.د": "أستاذ دكتور", "ص.ب": "صُنْدُوق بَرِيد",
     "ق.م": "قبل الميلاد", "ب.م": "بعد الميلاد", "إلخ": "إلى آخره",
     "ا.هـ": "انتهى",
     "د.": "دكتور", "م.": "مهندس", "أ.": "أستاذ",
@@ -859,6 +859,8 @@ def _x_abbrev(t, opts):
     # alone: whitespace, punctuation or the edge of the text on both sides.
     word = r"[\u0610-\u061A\u0620-\u065F\u0660-\u0669\u0670-\u06D3\u06D5-\u06ED\u06FA-\u06FF\uFB50-\uFDFF\uFE70-\uFEFFA-Za-z0-9_]"
     # years: "632م" / "1990 م." / "1445هـ" -> ميلادي / هجري
+    # 3.1.3: a short Hijri year after its word too (سنة 11 هـ); without the word it may be a class (الصف 5 هـ)
+    t = re.sub(r"((?:سنة|عام)\s+)(\d{1,2})\s*(?:هـ|ه)(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))", r"\1\2 هجري", t)
     t = re.sub(r"(?<![\d:])(\d{3,4})\s*م(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))", r"\1 ميلادي", t)
     t = re.sub(r"(?<![\d:])(\d{3,4})\s*(?:هـ|ه)(?=\.?(?:$|[\s.,،؛:!?؟)\]»]))", r"\1 هجري", t)
     for ab, full in sorted(_ABBREV.items(), key=lambda kv: -len(kv[0])):
@@ -866,7 +868,10 @@ def _x_abbrev(t, opts):
         if ab.endswith(".") and len(ab) == 2:
             # a one-letter title (د. م. أ. ت.) only before a following word,
             # never at the end of a sentence where it is just a word's last letter
-            pattern = r"(?<!" + word + r")" + esc + r"(?=\s*[\u0621-\u064A])"
+            # 3.1.3: nor the first letter of an abbreviation (أ.ش.أ was read أستاذ), but أ. د. محمد is two titles; and م.
+            # after a number is metres (طوله 7 م. ثم)
+            pattern = (r"(?<!" + word + r")" + (r"(?<!\d\s)" if ab == "م." else "") + esc
+                       + r"(?=\s*[\u0621-\u064A])(?!\s*(?![دم]\.)[\u0621-\u064A](?!" + word + r"))")
         else:
             pattern = r"(?<!" + word + r")" + esc + r"(?!" + word + r")"
         t = re.sub(pattern, full + " ", t)
@@ -889,6 +894,15 @@ def normalize(text, opts=None):
         o.update({k: v for k, v in opts.items() if k in DEFAULTS})
     try:
         t = _to_ascii_digits(text)
+        if o.get("abbrev"):
+            # 3.1.3: before the currencies, which know ج.م: the Republic, a post box and BC written with spaces, a trade
+            # register number
+            edge = r"[\u0621-\u0652\u0670-\u06D3A-Za-z0-9_.]"
+            t = re.sub(r"(?<!" + edge + r")ج\.\s?م\.\s?ع(?![\u0621-\u0652])(?:\.(?=\s*[\u0621-\u064A(]))?", "جمهورية مصر العربية", t)
+            t = re.sub(r"(?<!" + edge + r")ص\.?\s?ب\.?(?=\s*:?\s*\d)", "صُنْدُوق بَرِيد", t)
+            t = re.sub(r"(?<!" + edge + r")أ\.\s?([شف])\.\s?([أب])\.?(?=\s|$|[،؛:!?؟)])", r"أ.\1.\2", t)          # the news agencies
+            t = re.sub(r"(?<=\d)(\s*)ق\.\s+م(?![\u0621-\u0652])", r"\1ق.م", t)
+            t = re.sub(r"(?<!" + edge + r")س\.\s?ت\.?(?=\s*:?\s*\d)", "سجل تجاري", t)
         # 2.23: a run of 16 digits or more (a hash, a code, a log line) is no number anyone reads: it is spelled digit by
         # digit before the other rules, which would otherwise spend time on it that grows with its square
         t = re.sub(r"\d{16,}", lambda m: " " + _spell_digits(m.group(0)) + " ", t)
@@ -964,7 +978,7 @@ def normalize(text, opts=None):
                    lambda m: {"أ": "أَلِفْ", "ب": "بَاءْ", "ج": "جِيمْ", "د": "دَالْ", "ه": "هَاءْ", "و": "وَاوْ", "ز": "زَايْ",
                               "ح": "حَاءْ", "ط": "طَاءْ", "ي": "يَاءْ"}[m.group(1) or m.group(2)] + "، ", t)
         # units after a number
-        for u, w in ((r"كم\s*/\s*س(?:اعة)?", "كيلومتر في الساعة"), (r"كم", "كيلومتر"), (r"سم", "سنتيمتر"), (r"مم", "مليمتر"),
+        for u, w in ((r"كم\s*/\s*س(?:اعة)?", "كيلومتر في الساعة"), (r"كم|كلم", "كيلومتر"), (r"سم", "سنتيمتر"), (r"مم", "مليمتر"),
                      (r"كغ|كجم", "كيلوغرام"), (r"غ|جم", "غرام"), (r"مل", "مليلتر"), (r"ل(?!\.)", "لتر"), (r"م²", "متر مربع"),
                      (r"km/h", "كيلومتر في الساعة"), (r"kg", "كيلوغرام"), (r"km", "كيلومتر"), (r"cm", "سنتيمتر"),
                      (r"GB|غيغا|ج\.ب|جب", "غيغابايت"), (r"MB|ميغا|م\.ب|مب", "ميغابايت"), (r"KB|ك\.ب|كب", "كيلوبايت"), (r"TB", "تيرابايت")):

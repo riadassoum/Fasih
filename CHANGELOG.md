@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.3
+
+### Arabic
+
+- **Questions with أهذا and its sisters**: أهذا، أهذه، أذلك، أهؤلاء، أهكذا and the like lost their long "aa", and some were given a wrong haraka («أهذه مدرستك؟» was read أَهَذُه). They are now read as they should be.
+- **More words with a long "aa" that isn't written**: رحمن without its article, ههنا, هأنذا, يس, ثلثمائة, and the old spellings إسحق, إبرهيم, إسمعيل and سليمن.
+- **Abbreviations**: ج.م.ع is «جمهورية مصر العربية» and no longer an Egyptian pound; the news agencies أ.ش.أ and أ.ف.ب are spelled out and no longer begin with «أستاذ»; «سنة 11 هـ» is a Hijri year; ص. ب. and ق. م. are understood with a space between their letters; س.ت. before a number is a trade register; كلم is kilometres; and «7 م.» no longer becomes an engineer. The list of Arabic abbreviations in Musharraf Omer's TQSM (github.com/mush42/tqsm) helped find these.
+
 ## 3.1.2
 
 ### Responsiveness

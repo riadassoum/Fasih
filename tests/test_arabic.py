@@ -478,6 +478,18 @@ for _src, _want in [("لله", "لِلَّه"), ("ولله", "وَلِلَّه")
                     ("اللهم.", "اللَّهُمَّ."), ("عبدالله", "عبدالله"), ("الله،", "اللَّه،"),
                     ("يالله", "يَاللَّه"), ("قُلْ هُوَ ٱللَّهُ أَحَدٌ", "قُلْ هُوَ ٱللَّهُ أَحَدٌ"), ("بِٱللَّهِ", "بِٱللَّهِ")]:
     check("divine name " + _src, _ag._fix_allah_diacritics(_src), _want)
+# 3.1.3: abbreviations: news agencies are not professors, a short Hijri year, metres, the Republic, a post box
+for _src, _want in [("أ.ش.أ", "أ.ش.أ"), ("وقالت أ. ف. ب. إن", "وقالت أ.ف.ب إن"), ("قال أ. د. محمد", "قال أستاذ  دكتور  محمد"),
+                    ("سنة 11 هـ. ثم", "سنة أحد عشر هجري. ثم"), ("الصف 5 هـ", "الصف الخامس هـ"),
+                    ("ج. م. ع.", "جمهورية مصر العربية."), ("ص. ب. 1234", "صُنْدُوق بَرِيد ألف ومئتان وأربعة وثلاثون")]:
+    check("textnorm abbreviation " + _src, " ".join(_tn.normalize(_src).split()), " ".join(_want.split()))
+check("textnorm 7 م. is not an engineer", "مهندس" in _tn.normalize("طوله 7 م. ثم"), False)
+check("textnorm 30 كلم", "كيلومتر" in _tn.normalize("30 كلم. ثم"), True)
+# 3.1.3: the long a that is said and not written, after a question's hamza, in ههنا and رحمن
+for _src, _want in [("أَهَذَا كِتَابُك", "أَهَاذَا كِتَابُك"), ("أَفَهَذَا", "أَفَهَاذَا"), ("أَذَلِكَ خَيْر", "أَذَالِكَ خَيْر"), ("أَهَؤُلَاء", "أَهَاؤُلَاء"),
+                    ("هَهُنَا", "هَاهُنَا"), ("يَا رَحْمَن", "يَا رَحْمَان"), ("رَحْمَنُ ٱلدُّنْيَا", "رَحْمَانُ ٱلدُّنْيَا"),
+                    ("هَذَا أَذَلُّ ٱلنَّاس", "هَذَا أَذَلُّ ٱلنَّاس"), ("رَحِمَنَا", "رَحِمَنَا"), ("هَذِه أَهْدَاف", "هَذِه أَهْدَاف")]:
+    check("hidden long a: " + _src, _apm._hidden_a(_src), _want)
 check("textnorm honorific sign", _tn.normalize("النبي \uFDFA"), "النبي صلى الله عليه وسلم")
 check("textnorm (رض)", _tn.normalize("عمر (رض) قال"), "عمر رضي الله عنه قال")
 check("textnorm emoji selector dropped", "\uFE0F" in _tn.normalize("أحبك \u2764\uFE0F"), False)
