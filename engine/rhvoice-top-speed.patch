@@ -1,0 +1,11 @@
+--- a/src/core/params.cpp	2026-12-24 15:00:55.340630598 +0200
++++ b/src/core/params.cpp	2026-12-24 15:00:55.343984957 +0200
+@@ -18,7 +18,7 @@
+ namespace
+ {
+   const double MAX_MAX_VOLUME=4;
+-  const double MAX_MAX_RATE=5;
++  const double MAX_MAX_RATE=10; // Fasih: was 5, which rate 100 with rate boost already reaches
+   const double NO_MIN_SONIC_RATE=MAX_MAX_RATE+1;
+ }
+ 

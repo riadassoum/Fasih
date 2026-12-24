@@ -14,7 +14,7 @@ class P:
     def feed(self,data,onDone=None): feeds.append(data); (onDone and onDone())
     def stop(self): pass
     def idle(self): pass
-ns={"threading":threading,"array":array,"log":mock.MagicMock(),"nvwave":mock.MagicMock(),"synthIndexReached":types.SimpleNamespace(notify=lambda synth,index: notes.append(index)),
+ns={"_quick_turns":mock.MagicMock(),"threading":threading,"array":array,"log":mock.MagicMock(),"nvwave":mock.MagicMock(),"synthIndexReached":types.SimpleNamespace(notify=lambda synth,index: notes.append(index)),
     "_post_filter":loudness.Output(6.0)}
 exec(src[a:b],ns)
 ap=ns["AudioPlayer"](mock.MagicMock(),threading.Event()); ap.get_player=lambda: P(); ap._AudioPlayer__sample_rate=24000

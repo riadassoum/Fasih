@@ -188,7 +188,7 @@ try:
     # high-pass (after PlanetBlindTech's post-filter) + make-up gain + look-ahead limiter,
     # pure Python: louder output without clipping, and no numpy inside NVDA
     from . import loudness as _loud
-    _post_filter = _loud.Output(6.0)
+    _post_filter = _loud.Output(6.0, keep=48)         # 3.1.2: 2 ms before the first sound (5 in Convert text to audio)
 except Exception:
     _post_filter = None
 
@@ -345,6 +345,38 @@ def load_tts_library():
     lib.RHVoice_speak.argtypes = (RHVoice_message,)
     lib.RHVoice_speak.restype = c_int
     return lib
+
+
+class _QuickTurns:
+    """3.1.2: Python runs one thread at a time, and a thread that needs a turn waits 5 ms before it asks the running one
+    for it (on Windows often a whole clock tick, up to 16 ms). Between a key and the first sound Fasih's threads need
+    several turns, while NVDA's main thread is still busy with that same key, so most of the delay was this waiting: 36 ms
+    to the first English sound instead of 11. From speak() to the first sound they ask after half a millisecond (under
+    1 ms, Windows' clock plays no part); then Python's own setting is put back."""
+    ASK = 0.0005
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.before = None
+
+    def begin(self):
+        with self.lock:
+            now = sys.getswitchinterval()
+            if self.before is None and now > self.ASK * 1.5:
+                self.before = now
+                sys.setswitchinterval(self.ASK)
+
+    def end(self):
+        if self.before is None:
+            return
+        with self.lock:
+            if self.before is not None:
+                if sys.getswitchinterval() < self.ASK * 1.5:       # not when someone else has changed it since
+                    sys.setswitchinterval(self.before)
+                self.before = None
+
+
+_quick_turns = _QuickTurns()
 
 
 class AudioPlayer:
@@ -515,6 +547,7 @@ class AudioPlayer:
             except Exception:
                 log.debugWarning("Error feeding audio to nvWave", exc_info=True)
             finally:
+                _quick_turns.end()             # 3.1.2: the first sound is with NVDA's player
                 with self.__q_cond:
                     self.__q_busy = False
                     self.__q_cond.notify_all()
@@ -2644,6 +2677,8 @@ class SynthDriver(SynthDriver):
                             pass
                     synthDoneSpeaking.notify(synth=self)
             finally:
+                if not self._standalone:
+                    _quick_turns.end()
                 if _busy[0] == "preparing":
                     _busy[0] = None
 
@@ -2904,6 +2939,8 @@ class SynthDriver(SynthDriver):
                     self.__player.idle()
                 synthDoneSpeaking.notify(synth=self)
 
+        if not self._standalone:
+            _quick_turns.begin()
         self.__tts_queue.put(job)
 
     def pause(self, switch):
@@ -2916,6 +2953,7 @@ class SynthDriver(SynthDriver):
             while True:
                 self.__tts_queue.get_nowait()
         except queue.Empty:
+            _quick_turns.end()             # what was waiting for its first sound is dropped
             self.__cancel_flag.set()
             tok = getattr(self, "_utt_token", None)
             if tok is not None:

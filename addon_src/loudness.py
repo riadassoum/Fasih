@@ -44,7 +44,8 @@ def _get_native():
 
 
 class Output:
-    def __init__(self, gain_db=6.0):
+    def __init__(self, gain_db=6.0, keep=TRIM_KEEP):
+        self.keep = keep           # samples kept before the first sound
         self.makeup = 10 ** (gain_db / 20.0)
         self._n = _get_native()
         self._st = ctypes.create_string_buffer(self._n.fa_limit_size()) if self._n else None
@@ -54,14 +55,15 @@ class Output:
         self.reset()
 
     def _trim(self, a):
-        """Drop the silence before the first sound of an utterance (keeping 5 ms of it)."""
+        """Drop the silence before the first sound of an utterance (keeping a few ms of it)."""
+        KEEP = self.keep
         for i, v in enumerate(a):
             if v > TRIM_LEVEL or v < -TRIM_LEVEL:
-                keep = (self._trim_tail + list(a[max(0, i - TRIM_KEEP):i]))[-TRIM_KEEP:]
+                keep = (self._trim_tail + list(a[max(0, i - KEEP):i]))[-KEEP:]
                 self.trim_next = False
                 self._trim_tail = []
                 return array.array("h", keep) + a[i:]
-        self._trim_tail = (self._trim_tail + list(a[-TRIM_KEEP:]))[-TRIM_KEEP:]
+        self._trim_tail = (self._trim_tail + list(a[-KEEP:]))[-KEEP:]
         return array.array("h")
 
     def reset(self):

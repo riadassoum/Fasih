@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.2
+
+### Responsiveness
+
+- **Quicker answer to every key**: while NVDA is still busy with the key you pressed, Fasih's first sound came late, because Python lets one thread run at a time and Fasih waited for its turn several times. It now gets its turns at once until the first sound is out. In tests with NVDA kept busy, English speech starts after about 11 ms instead of 36, and Arabic after about 26 ms instead of 52. Premium voices gain nearly as much.
+- **Less silence before the first sound**: 2 ms instead of 5.
+- **Faster English for the fastest listeners**: with NVDA's rate at or near its maximum and rate boost on, Secondary voice speed could make the secondary voice slower but no faster. Now it can reach twice the fastest speed there was.
+
 ## 3.1.1
 
 ### Responsiveness

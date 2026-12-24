@@ -41,7 +41,7 @@ def pace(text, rate, second, boost=False):
     return length(text[:-1] + ", " + " ".join([text[:-1].lower()] * 2) + ".", rate, second, boost) - length(text, rate, second, boost)
 length(EN, 50, 50); length(AR, 50, 50)          # the voices' silent first words, when they load, are not counted
 check("50 is the default", s._get_secondaryRate() == 50)
-for rate, boost in ((50, False), (0, False), (80, False), (100, False), (50, True)):
+for rate, boost in ((50, False), (0, False), (80, False), (100, False), (50, True), (100, True)):
     base = pace(EN, rate, 50, boost)
     seen = {x: base / pace(EN, rate, x, boost) for x in (0, 25, 75, 100)}
     want = {0: 0.5, 25: 0.71, 75: 1.41, 100: 2.0}
