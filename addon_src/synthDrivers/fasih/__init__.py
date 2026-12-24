@@ -458,8 +458,8 @@ class AudioPlayer:
                 return
             old_player = self.__players.get(self.__sample_rate, None)
         if old_player is not None:
-            self._drain()
-            old_player.idle()
+            if self._drain():
+                old_player.idle()
         with self.__lock:
             self.__sample_rate = sr
 
@@ -567,10 +567,14 @@ class AudioPlayer:
             self.__q_cond.notify_all()
 
     def _drain(self):
-        """Waits until everything queued has been given to NVDA's player (or speech was stopped)."""
+        """Waits until everything queued has been given to NVDA's player: True, or False when speech was stopped.
+        3.1.2: after a stop nothing may wait in the player. Its one wake signal frees one waiting thread, and the thread
+        that feeds it can still be inside: whoever waited beside it slept on until the stopped sound would have ended
+        (0.2 to 0.35 s), and the next key's text with it."""
         with self.__q_cond:
             while (self.__q or self.__q_busy) and not self.__closed and not self.__cancel_flag.is_set():
                 self.__q_cond.wait(0.05)
+            return not self.__closed and not self.__cancel_flag.is_set()
 
     final = True
     _TH = 50            # 16-bit amplitude under which a sample counts as silence
@@ -673,7 +677,8 @@ class AudioPlayer:
                 log.error("Fasih: pause", exc_info=True)
 
     def idle(self):
-        self._drain()
+        if not self._drain():
+            return
         player = self.get_player()
         if player is not None:
             player.idle()

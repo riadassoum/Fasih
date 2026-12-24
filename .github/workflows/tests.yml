@@ -124,5 +124,6 @@ jobs:
           FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_secondary_rate.py
           FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_responsiveness.py
           FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_quick_turns.py
+          FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_stop_at_once.py
           FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_cadence_driver.py
           FASIH_TEST_RHVOICE_LIB=$PWD/build/rhvoice/b/src/lib/libRHVoice.so FASIH_TEST_ADDON=$PWD/build/x python tests/test_more_langs.py
