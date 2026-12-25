@@ -1366,7 +1366,7 @@ def _prepare_ahead(piece, cancel, numbers=True):
 
 
 # 2.2: ids of the downloaded voices that run outside RHVoice: neural voices and Cadence Pulse voices; 2.23: Phonon voices
-_EXT_PREFIXES = ("neural:", "cadence:", "phonon:")
+_EXT_PREFIXES = ("neural:", "cadence:", "phonon:", "tinyvoca:")     # 3.2: and Tiny-voca voices
 
 
 _FIRST_CLAUSE = re.compile("[\u060c,\u061b;:]\\s")
@@ -2122,6 +2122,14 @@ class SynthDriver(SynthDriver):
         except Exception:
             log.error("Fasih: Phonon voices unavailable", exc_info=True)
             self._phonon = None
+        # 3.2: optional Tiny-voca voices (very small models published on Hugging Face, downloaded; voice ids
+        # "tinyvoca:<model>:<voice>"), run in tiny_host; Arabic ones are Fasih voices, the others secondary voices
+        try:
+            from . import tinyvoca as _tiny_mod
+            self._tiny = _tiny_mod.Engine(module_dir)
+        except Exception:
+            log.error("Fasih: Tiny-voca voices unavailable", exc_info=True)
+            self._tiny = None
         self._neural_seen = (0.0, [])
         if not self._standalone:          # 3.1: symbol names in the language of the text around them, also on Automatic
             from . import symbol_names
@@ -2152,6 +2160,12 @@ class SynthDriver(SynthDriver):
                     lst += _phonon_mod.voices(self._phonon.base)
                 except Exception:
                     pass
+            if getattr(self, "_tiny", None) is not None:
+                from . import tinyvoca as _tiny_mod
+                try:
+                    lst += _tiny_mod.voices(self._tiny.base)
+                except Exception:
+                    pass
             self._neural_seen = (time.time(), lst)
         return lst
 
@@ -2161,8 +2175,8 @@ class SynthDriver(SynthDriver):
 
     def _ext(self, voice):
         """The engine of a voice that runs outside RHVoice."""
-        if voice.startswith("phonon:"):
-            ph = getattr(self, "_phonon", None)
+        if voice.startswith(("phonon:", "tinyvoca:")):
+            ph = getattr(self, "_phonon" if voice.startswith("phonon:") else "_tiny", None)
             if ph is not None and getattr(self, "_background", False):
                 ph.background = True          # 3.0: Convert text to audio: its helpers run below normal priority
             return ph
@@ -2173,6 +2187,8 @@ class SynthDriver(SynthDriver):
         """What a voice that runs outside RHVoice is called after its name in the voice lists."""
         if voice.startswith("phonon:"):
             return "Phonon"
+        if voice.startswith("tinyvoca:"):
+            return "Tiny-voca"
         return "Cadence Pulse" if voice.startswith("cadence:") else _("neural")
 
     def _phonon_own_diacritics(self):
@@ -2578,7 +2594,8 @@ class SynthDriver(SynthDriver):
             # 2.23: the neural and Cadence Pulse helpers are processes of their own: they are closed even when the speech
             # thread is stuck (which may free it), so none is left running for the next load to duplicate
             # 3.1: and the Phonon helpers, each with its model in memory (each new load of Fasih left one more behind)
-            for helper in (getattr(self, "_neural", None), getattr(self, "_cadence", None), getattr(self, "_phonon", None)):
+            for helper in (getattr(self, "_neural", None), getattr(self, "_cadence", None), getattr(self, "_phonon", None),
+                           getattr(self, "_tiny", None)):
                 if helper is not None:
                     try:
                         helper.close()

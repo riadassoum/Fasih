@@ -114,10 +114,11 @@ def workers_wanted(voice=None):
     every four (two physical cores each), and more memory each."""
     cores = os.cpu_count() or 2
     phonon = bool(voice) and str(voice).startswith("phonon:")
-    n = max(1, min(MAX_WORKERS, cores // 4 if phonon else cores))
+    tiny = bool(voice) and str(voice).startswith("tinyvoca:")          # 3.2: a driver and a small model each
+    n = max(1, min(MAX_WORKERS, cores // 4 if phonon else cores // 2 if tiny else cores))
     free = _free_mb()
     if free is not None:
-        n = max(1, min(n, free // 2 // (PHONON_WORKER_MB if phonon else PER_WORKER_MB)))
+        n = max(1, min(n, free // 2 // (PHONON_WORKER_MB if phonon or tiny else PER_WORKER_MB)))
     return n
 
 

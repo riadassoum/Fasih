@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2
+
+### Voices
+
+- **Tiny-voca voices**: a new window in the Fasih menu downloads very small neural voices that people publish for free on Hugging Face: 39 models with 139 voices, in Arabic and 19 other languages, most of them about 21 MB. Arabic ones appear among Fasih's voices and read with Fasih's diacritizer, your harakat, your pronunciation dictionary and its numbers; the others are secondary voices. All are as loud and as fast as Fasih's own voices and follow its rate, pitch and volume. Models published later show up in the window by themselves, marked as not tested. Nothing is downloaded until you ask for it. Tiny-voca is by n4ze3m, and each model by the author the window names.
+
 ## 3.1.3
 
 ### Arabic

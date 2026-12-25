@@ -6,7 +6,7 @@ Fasih itself is under the GNU General Public License, version 3 or later (LICENS
 
 - **RHVoice** (Olga Yakovleva and contributors): the speech engine, RHVoice.dll and libRHVoice_core.dll. The library is under the GNU Lesser General Public License 2.1 or later (LGPL-2.1.txt); built with MAGE, as it is here, the combination is under the GNU General Public License 3 or later (licenses/LICENSE).
 - **hts_engine API** (HTS Working Group, Nagoya Institute of Technology and Tokyo Institute of Technology), in the modified form RHVoice uses: modified BSD licence, hts_engine-BSD.txt.
-- **Sonic** (Bill Cox), which changes the speed of Fasih's voices, also built into phonon_host.exe and neural_host.exe for the Phonon and neural voices: Apache License 2.0, Apache-2.0.txt.
+- **Sonic** (Bill Cox), which changes the speed of Fasih's voices, also built into phonon_host.exe, neural_host.exe and tiny_host.exe for the Phonon, neural and Tiny-voca voices: Apache License 2.0, Apache-2.0.txt.
 - **WORLD** (Masanori Morise): the vocoder added to the engine for Fasih's voices, modified BSD licence, WORLD-BSD.txt.
 - **Bdl**, the English voice, and its recordings (the CMU ARCTIC "bdl" speaker, Carnegie Mellon University): the CMU licence published with CMU ARCTIC and Festvox (festvox.org).
 - **Nadine** and **Nadine Premium** (voice packs), from Nadine Eckert-Boulet's LibriVox readings (public domain), in the French data of the Blizzard Challenge 2023 prepared by GIPSA-lab (zenodo.org/records/7560290 and 13918615): CC BY 4.0.
@@ -38,4 +38,4 @@ Fasih itself is under the GNU General Public License, version 3 or later (LICENS
 
 ## Not part of Fasih
 
-Evan's voice data is IBM's and is not covered by any licence here: see Evan-NOTICE.md. The neural voices, the Cadence Pulse voices and the Phonon voices are separate downloads, each with its own licence, which the download keeps beside the files. Phonon's models and voices are Gradium's, under CC BY-NC 4.0 (non-commercial use); its runtime is MIT or Apache 2.0, both the build in OnjLouis's Phonon add-on and Fasih's own build of Gradium's xn-ptts.
+Evan's voice data is IBM's and is not covered by any licence here: see Evan-NOTICE.md. The neural voices, the Cadence Pulse voices and the Phonon voices are separate downloads, each with its own licence, which the download keeps beside the files. So are the Tiny-voca voices: each model has the licence its author gives it, shown in the window before the download. Phonon's models and voices are Gradium's, under CC BY-NC 4.0 (non-commercial use); its runtime is MIT or Apache 2.0, both the build in OnjLouis's Phonon add-on and Fasih's own build of Gradium's xn-ptts.

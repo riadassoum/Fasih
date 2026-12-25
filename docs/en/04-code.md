@@ -32,7 +32,7 @@
 - `pbt/`: what I took from PlanetBlindTech's rhvoice-arabic with their blessing: the default pronunciation dictionary, the user dictionary, emoji names, text normalization and the audio filter.
 - `loudness.py`: loudness balancing and the look-ahead limiter.
 - `rawi_host/`: Rawi's native engine, which I wrote in C, without onnxruntime (`rawi_native.c`): the library NVDA loads (`rawi.dll`) and, for when it cannot be loaded, the same engine as a helper program (`rawi_host.exe`).
-- `neural_host/` and `phonon_host/`: the helper programs for neural and Phonon voices. The engines and models themselves are optional downloads.
+- `neural_host/`, `phonon_host/` and `tiny_host/`: the helper programs for neural, Phonon and Tiny-voca voices. The engines and models themselves are optional downloads.
 - `sapi/`: Fasih's voices in other programs: the SAPI5 libraries (64-bit and 32-bit) and the program that runs the synthesizer for them.
 - `trainer/`: the voice trainer on Windows.
 - `audio/` and `sonic/`: the MP3 and Opus encoder for Convert text to audio, and the sonic library.

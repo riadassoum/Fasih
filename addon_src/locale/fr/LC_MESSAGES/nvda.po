@@ -2361,3 +2361,266 @@ msgstr "Aucune voix ne correspond à ces filtres."
 msgid "Voice s&tatus:"
 msgstr "É&tat de la voix :"
 
+msgid "assistant"
+msgstr "assistant"
+
+msgid "news"
+msgstr "actualités"
+
+msgid "story"
+msgstr "récit"
+
+msgid "promo"
+msgstr "publicité"
+
+msgid "calm"
+msgstr "calme"
+
+msgid "brisk"
+msgstr "vif"
+
+msgid "second voice"
+msgstr "deuxième voix"
+
+msgid "third voice"
+msgstr "troisième voix"
+
+msgid "neutral"
+msgstr "neutre"
+
+msgid "conversation"
+msgstr "conversation"
+
+msgid "happy"
+msgstr "joyeux"
+
+msgid "sad"
+msgstr "triste"
+
+msgid "angry"
+msgstr "en colère"
+
+msgid "afraid"
+msgstr "effrayé"
+
+msgid "surprised"
+msgstr "surpris"
+
+msgid "disgusted"
+msgstr "dégoûté"
+
+msgid "Arabic 2.1"
+msgstr "Arabe 2.1"
+
+msgid "Arabic 2.1 Prime"
+msgstr "Arabe 2.1 Prime"
+
+msgid "Arabic Narrators"
+msgstr "Arabe, narrateurs"
+
+msgid "Arabic 1"
+msgstr "Arabe 1"
+
+msgid "Arabic MSA"
+msgstr "Arabe standard"
+
+msgid "Arabic Beta"
+msgstr "Arabe bêta"
+
+msgid "Arabic Saudi"
+msgstr "Arabe saoudien"
+
+msgid "Arabic Bilingual"
+msgstr "Arabe bilingue"
+
+msgid "Saudi Bilingual"
+msgstr "Saoudien bilingue"
+
+msgid "Saudi Neural"
+msgstr "Saoudien neuronal"
+
+msgid "Levantine Neural"
+msgstr "Levantin neuronal"
+
+msgid "Egyptian Neural"
+msgstr "Égyptien neuronal"
+
+msgid "English 8 voices"
+msgstr "Anglais, 8 voix"
+
+msgid "English HD"
+msgstr "Anglais HD"
+
+msgid "English Kenosis"
+msgstr "Anglais Kenosis"
+
+msgid "French 5 voices"
+msgstr "Français, 5 voix"
+
+msgid "French 5 voices, small"
+msgstr "Français, 5 voix, petite version"
+
+msgid "German 4 voices"
+msgstr "Allemand, 4 voix"
+
+msgid "German 32 voices"
+msgstr "Allemand, 32 voix"
+
+msgid "Portuguese (Brazil)"
+msgstr "Portugais (Brésil)"
+
+msgid "Portuguese (Brazil) 2"
+msgstr "Portugais (Brésil) 2"
+
+msgid "Portuguese (Portugal)"
+msgstr "Portugais (Portugal)"
+
+msgid "Dutch"
+msgstr "Néerlandais"
+
+msgid "Danish"
+msgstr "Danois"
+
+msgid "Swahili"
+msgstr "Swahili"
+
+msgid "Malay"
+msgstr "Malais"
+
+msgid "Sinhala"
+msgstr "Cingalais"
+
+msgid "Luganda"
+msgstr "Luganda"
+
+msgid "Chinese"
+msgstr "Chinois"
+
+msgid "Greek"
+msgstr "Grec"
+
+msgid "Persian"
+msgstr "Persan"
+
+msgid "Urdu"
+msgstr "Ourdou"
+
+msgid "Hindi"
+msgstr "Hindi"
+
+msgid "man"
+msgstr "homme"
+
+msgid "woman"
+msgstr "femme"
+
+msgid "Tiny-voca voices"
+msgstr "Voix Tiny-voca"
+
+msgid "Downloading Tiny-voca voices"
+msgstr "Téléchargement des voix Tiny-voca"
+
+msgid "Tin&y-voca voices..."
+msgstr "Voix Tin&y-voca..."
+
+msgid "Download very small neural voices that people publish, in Arabic and many other languages"
+msgstr "Télécharger de très petites voix neuronales publiées par divers auteurs, en arabe et dans beaucoup d'autres langues"
+
+msgid "Tiny-voca voices are very small neural voices (most are about 21 MB, for one voice or for many) that people publish for free in many languages. They are optional and are not part of Fasih: nothing is downloaded until you check a model and press Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours; the others are secondary voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."
+msgstr "Les voix Tiny-voca sont de très petites voix neuronales (environ 21 Mo pour la plupart, pour une seule voix ou pour plusieurs) que des auteurs publient gratuitement dans de nombreuses langues. Elles sont facultatives et ne font pas partie de Fasih : rien n'est téléchargé tant que vous n'avez pas coché un modèle et appuyé sur Télécharger les éléments cochés. Les voix arabes sont des voix Fasih et lisent les diacritiques de Fasih et les vôtres ; les autres sont des voix secondaires. Toutes ont le volume et le débit des voix de Fasih, et suivent son débit, sa hauteur et son volume."
+
+msgid "Looking for newly published models..."
+msgstr "Recherche des modèles publiés récemment..."
+
+msgid "Open its &web page"
+msgstr "Ouvrir sa page &web"
+
+msgid "1 voice, a man"
+msgstr "1 voix, un homme"
+
+msgid "Its author states no licence, so ask before any use beyond your own listening."
+msgstr "Son auteur n'indique aucune licence ; demandez-lui avant tout usage autre que votre propre écoute."
+
+msgid "Its author publishes only the training file; this copy was converted for Fasih, with nothing else changed."
+msgstr "Son auteur ne publie que le fichier d'entraînement ; cette copie a été convertie pour Fasih, sans autre modification."
+
+msgid "This NVDA's eSpeak NG has no reading rules for this language, so its voices could not speak."
+msgstr "L'eSpeak NG de ce NVDA n'a pas de règles de lecture pour cette langue ; ses voix ne pourraient donc pas parler."
+
+msgid "Fasih was not tested with this model: it may mispronounce, or not work."
+msgstr "Fasih n'a pas été testé avec ce modèle : il peut mal prononcer, ou ne pas fonctionner."
+
+msgid "Check the models to download first."
+msgstr "Cochez d'abord les modèles à télécharger."
+
+msgid "The voices are ready. Choose an Arabic one in NVDA's Speech settings, and any other as the secondary voice; their names end in Tiny-voca."
+msgstr "Les voix sont prêtes. Choisissez une voix arabe dans les paramètres Parole de NVDA, et toute autre comme voix secondaire ; leur nom se termine par « Tiny-voca »."
+
+msgid "The voices are ready. Choose one as the secondary voice in NVDA's Speech settings; their names end in Tiny-voca."
+msgstr "Les voix sont prêtes. Choisissez-en une comme voix secondaire dans les paramètres Parole de NVDA ; leur nom se termine par « Tiny-voca »."
+
+msgid "Check the installed models to remove first."
+msgstr "Cochez d'abord les modèles installés à supprimer."
+
+msgid "&Models:"
+msgstr "&Modèles :"
+
+msgid "&About this model:"
+msgstr "À &propos de ce modèle :"
+
+msgid "No other models have been published since this version of Fasih."
+msgstr "Aucun autre modèle n'a été publié depuis cette version de Fasih."
+
+msgid "1 voice, a woman"
+msgstr "1 voix, une femme"
+
+msgid "1 voice"
+msgstr "1 voix"
+
+msgid "Published by {author} on Hugging Face."
+msgstr "Publié par {author} sur Hugging Face."
+
+msgid "The Tiny-voca voices could not be installed. See NVDA's log for details."
+msgstr "Les voix Tiny-voca n'ont pas pu être installées. Consultez le journal de NVDA pour les détails."
+
+msgid "Newly published models could not be looked for. {error} The models Fasih was tested with are listed."
+msgstr "Impossible de rechercher les modèles publiés récemment. {error} Les modèles avec lesquels Fasih a été testé sont dans la liste."
+
+msgid "All languages"
+msgstr "Toutes les langues"
+
+msgid "{n} voices, {men} male and {women} female"
+msgstr "{n} voix, {men} masculine(s) et {women} féminine(s)"
+
+msgid "{n} voices, all women"
+msgstr "{n} voix, toutes féminines"
+
+msgid "{n} voices, all men"
+msgstr "{n} voix, toutes masculines"
+
+msgid "{n} voices"
+msgstr "{n} voix"
+
+msgid "installed; another version is available ({size}): check it to update"
+msgstr "installé ; une autre version est disponible ({size}) : cochez-le pour le mettre à jour"
+
+msgid "not tested"
+msgstr "non testé"
+
+msgid "Licence: {licence}."
+msgstr "Licence : {licence}."
+
+msgid "Voices: {names}."
+msgstr "Voix : {names}."
+
+msgid "The Tiny-voca voices could not be downloaded. {error}"
+msgstr "Les voix Tiny-voca n'ont pas pu être téléchargées. {error}"
+
+msgid "Remove {n} model(s)? A Tiny-voca voice in use is replaced by a Fasih voice."
+msgstr "Supprimer {n} modèle(s) ? Une voix Tiny-voca en cours d'utilisation est remplacée par une voix Fasih."
+
+msgid "{n} newly published model(s) added at the end of the list; Fasih was not tested with them."
+msgstr "{n} modèle(s) publié(s) récemment ajouté(s) à la fin de la liste ; Fasih n'a pas été testé avec eux."
+
+msgid "These voices need the engine the Neural voices use (ONNX Runtime by Microsoft, about {size}), so it will be downloaded too. Continue?"
+msgstr "Ces voix ont besoin du moteur des voix neuronales (ONNX Runtime de Microsoft, environ {size}) ; il sera donc téléchargé aussi. Continuer ?"

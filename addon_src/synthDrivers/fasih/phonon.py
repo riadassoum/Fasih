@@ -580,7 +580,7 @@ class Host:
         (a quarter to half a second at Rate boost) and the next thing NVDA said waited behind it. Both sides take a
         lock and nothing is sent once the reply has ended, so a late 'C' never stops the next sentence (the host also
         ignores a 'C' that comes while it is idle)."""
-        data = text.encode("utf-8")
+        data = text if isinstance(text, bytes) else text.encode("utf-8")       # bytes: Tiny-voca's sounds (3.2)
         if not data:
             return
         p = self.proc

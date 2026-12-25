@@ -3770,6 +3770,408 @@ class PhononVoicesDialog(wx.Dialog):
 		ui.message(_("Removed"))
 
 
+# --- Tiny-voca voices (3.2): very small speech models that people publish on Hugging Face ----------------------------
+# The models Fasih was tested with come from its own list (synthDrivers/fasih/tinyvoca_catalog.json): each is fetched
+# from its author's page, at the version tested, and checked against its SHA-256. A few whose authors publish only the
+# training file were converted for Fasih, and come from Fasih's own release. Then Hugging Face is asked for what has been
+# published since: a model in the usual form, in a language Fasih can read for, is offered too, marked as not tested.
+_TV_API = "https://huggingface.co/api/models"
+_TV_FILE = "https://huggingface.co/%s/resolve/%s/%s"
+_TV_MAX = 200 * 1024 * 1024
+# looked at and left out: copies of the models in the list, other formats of them, models no text of ours can reach
+# (Japanese, whose readings eSpeak does not know), other designs, and two weaker Chinese ones
+_TV_REVIEWED = {
+	"autobahn247365/tiny-voca", "zahrabaran/tiny-voca", "davanstrien/tiny-voca-jobs-repro", "GhaythMahadin/tiny-voca-arabic",
+	"GhaythMahadin/tiny-voca-arabic-v2.1", "vlapky/tiny-voca-ru", "steptu/tiny-voca-urdu", "ymelka/tiny-voca-english-onnx",
+	"Inomjonov/tiny-voca-english-reproduction", "elsare7now/egi-tiny-voca-opt", "gachimoto/tiny-voca-ja", "Mohamad-I8/tiny-voca-arabic",
+	"ayousanz/tiny-voca-ja-tsukuyomi-chan", "WariHima/Mean-Style_Tiny-VOCA", "SebastianBodza/Kartoffel-TinyVoca-Nano",
+	"SebastianBodza/Kartoffel-TinyVoca-Small", "apptor/Erdapfel-TinyVoca", "Eddylin03/tiny-voca-zh-warm", "songLucasXXX/tiny-voca-zh",
+	"AllenReder/tiny-voca-chinese", "batteryphil/VAULT-PRIMAL-Tiny-Voca-4.5M", "ggml-org/tiny-voca-GGUF", "prithivMLmods/tiny-voca-GGUF",
+	"gowombat/tiny-voca-dk", "litert-community/tiny-voca", "loom-ai-org/tiny-voca-loom", "ngxson/tiny-voca-esp32s3",
+	"mlboydaisuke/Kartoffel-TinyVoca-v0.4-LiteRT", "JaiJaya/telugu-tiny-voca", "RL10x/tiny-voca-hindi-5m", "RL10x/tiny-voca-indic-30m",
+}
+
+
+def _tiny_module():
+	import sys
+	for name, mod in list(sys.modules.items()):
+		if name.endswith("synthDrivers.fasih.tinyvoca") and mod is not None:
+			return mod
+	import importlib.util
+	path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "synthDrivers", "fasih", "tinyvoca.py")
+	spec = importlib.util.spec_from_file_location("fasih_tinyvoca_gui", path)
+	mod = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(mod)
+	return mod
+
+
+def _tiny_symbols(data):
+	"""(sounds, voices, inputs) of a model's metadata file, or None."""
+	if not isinstance(data, dict):
+		return None
+	sy = data.get("symbols") or (data.get("frontend") or {} if isinstance(data.get("frontend"), dict) else {}).get("symbols")
+	vo = data.get("voices") or data.get("speakers")
+	if isinstance(vo, dict):
+		vo = sorted(vo, key=lambda k: vo[k] if isinstance(vo[k], int) else 0)
+	if not (isinstance(sy, list) and isinstance(vo, list) and 10 < len(sy) < 2000 and 0 < len(vo) < 200):
+		return None
+	if not all(isinstance(s, str) and 0 < len(s) < 40 for s in sy + vo):
+		return None
+	return sy, vo, data.get("inputs")
+
+
+def _tiny_new(tm, known):
+	"""The Tiny-voca models published on Hugging Face that Fasih's list does not have and can be read for, newest first."""
+	r = requests.get(_TV_API, params={"search": "voca", "sort": "lastModified", "direction": "-1", "limit": "200"}, timeout=TIMEOUT)
+	r.raise_for_status()
+	out = []
+	for m in r.json():
+		repo = str(m.get("id", ""))
+		if not re.fullmatch(r"[\w.\-]+/[\w.\-]+", repo) or not re.search(r"tiny[-_]?voca(?!b|l)", repo, re.I):
+			continue
+		if repo in known or repo in _TV_REVIEWED or m.get("private") or m.get("gated"):
+			continue
+		if len(out) >= 40:
+			break
+		try:
+			e = _tiny_read(tm, repo)
+		except Exception:
+			log.debugWarning("Fasih: the Tiny-voca model %s could not be read" % repo, exc_info=True)
+			e = None
+		if e:
+			out.append(e)
+	return out
+
+
+def _tiny_read(tm, repo):
+	r = requests.get("%s/%s" % (_TV_API, repo), params={"blobs": "true"}, timeout=TIMEOUT)
+	r.raise_for_status()
+	info = r.json()
+	sha = str(info.get("sha", ""))
+	if not re.fullmatch("[0-9a-f]{40}", sha):
+		return None
+	files = {str(s.get("rfilename", "")): s for s in info.get("siblings", [])}
+	models = [n for n, s in files.items() if n.endswith(".onnx") and re.fullmatch("[0-9a-f]{64}", str((s.get("lfs") or {}).get("sha256", "")))
+		and 1024 * 1024 < int(s.get("size") or 0) < _TV_MAX and not re.search("vocoder|vocos|g2p|catt|encoder|decoder|duration", n, re.I)]
+	models.sort(key=lambda n: (n != "onnx/model.onnx", "int8" in n or "q8" in n, n.count("/"), n))
+	if not models:
+		return None
+	name = models[0]
+	card = info.get("cardData") or {}
+	langs = card.get("language") or [t for t in info.get("tags", []) if re.fullmatch("[a-z]{2,3}", str(t))]
+	langs = [langs] if isinstance(langs, str) else [str(x) for x in langs]
+	stem = name.rsplit(".", 1)[0]
+	metas = sorted((n for n in files if n.endswith(".json") and int(files[n].get("size") or 0) < 2000000),
+		key=lambda n: (n != stem + ".json", n.count("/"), n))
+	for meta in metas[:5]:
+		g = requests.get(_TV_FILE % (repo, sha, requests.utils.quote(meta)), timeout=TIMEOUT)
+		if g.status_code != 200:
+			continue
+		try:
+			got = _tiny_symbols(g.json())
+		except ValueError:
+			got = None
+		if got is None:
+			continue
+		symbols, names, inputs = got
+		lang = tm.primary_language(langs[0]) if langs else ""
+		if len(langs) > 1 and "ʕ" in symbols and "ħ" in symbols:
+			lang = "ar"
+		entry = {"key": "x-" + re.sub(r"[^a-z0-9\-]+", "-", repo.lower()), "title": repo.split("/")[1], "language": lang, "author": repo.split("/")[0],
+			"repo": repo, "revision": sha, "file": name, "license": str(card.get("license") or ""), "size": int(files[name]["size"]),
+			"sha256": files[name]["lfs"]["sha256"], "symbols": symbols, "untested": True,
+			"voices": [{"id": re.sub(r"[^\w\-]+", "_", v), "n": i, "style": v, "gender": ""} for i, v in enumerate(names)]}
+		if isinstance(inputs, list) and "pitch_shift" not in inputs:
+			entry["no_pitch"] = True
+		return entry if tm.front_end(entry) else None
+	return None
+
+
+def _tiny_url(e):
+	return e.get("url") or _TV_FILE % (e["repo"], e["revision"], requests.utils.quote(e["file"]))
+
+
+class TinyVoicesDialog(wx.Dialog):
+	"""Fasih menu > Tiny-voca voices: the whole of what people publish in that form, that Fasih can read for."""
+
+	def __init__(self, parent):
+		super().__init__(parent, title=_("Tiny-voca voices"))
+		self.tm = _tiny_module()
+		self.base = self.tm.folder()
+		self.nm = _neural_module()
+		self.new = []
+		self.checked = set()
+		sizer = wx.BoxSizer(wx.VERTICAL)
+		intro = wx.StaticText(self, label=_(
+			"Tiny-voca voices are very small neural voices (most are about 21 MB, for one voice or for many) that people publish for free in "
+			"many languages. They are optional and are not part of Fasih: nothing is downloaded until you check a model and press "
+			"Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours; the others are secondary "
+			"voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."))
+		intro.Wrap(560)
+		sizer.Add(intro, flag=wx.ALL, border=8)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		row.Add(wx.StaticText(self, label=_("&Language:")), flag=wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, border=6)
+		self.language = wx.Choice(self)
+		row.Add(self.language)
+		sizer.Add(row, flag=wx.LEFT | wx.RIGHT, border=8)
+		sizer.Add(wx.StaticText(self, label=_("&Models:")), flag=wx.LEFT | wx.RIGHT | wx.TOP, border=8)
+		self.list = wx.CheckListBox(self, size=(560, 200))
+		sizer.Add(self.list, flag=wx.EXPAND | wx.ALL, border=8)
+		sizer.Add(wx.StaticText(self, label=_("&About this model:")), flag=wx.LEFT | wx.RIGHT, border=8)
+		self.details = wx.TextCtrl(self, size=(560, 90), style=wx.TE_MULTILINE | wx.TE_READONLY)
+		sizer.Add(self.details, flag=wx.EXPAND | wx.ALL, border=8)
+		self.status = wx.StaticText(self, label=_("Looking for newly published models..."))
+		sizer.Add(self.status, flag=wx.LEFT | wx.RIGHT, border=8)
+		buttons = wx.BoxSizer(wx.HORIZONTAL)
+		self.installButton = wx.Button(self, label=_("&Download checked"))
+		self.removeButton = wx.Button(self, label=_("&Remove checked"))
+		self.pageButton = wx.Button(self, label=_("Open its &web page"))
+		close = wx.Button(self, wx.ID_CLOSE, _("&Close"))
+		for b in (self.installButton, self.removeButton, self.pageButton, close):
+			buttons.Add(b, flag=wx.RIGHT, border=6)
+		sizer.Add(buttons, flag=wx.ALIGN_RIGHT | wx.ALL, border=8)
+		self.Bind(wx.EVT_BUTTON, self.onInstall, self.installButton)
+		self.Bind(wx.EVT_BUTTON, self.onRemove, self.removeButton)
+		self.Bind(wx.EVT_BUTTON, self.onPage, self.pageButton)
+		self.Bind(wx.EVT_BUTTON, lambda e: self.Close(), close)
+		self.Bind(wx.EVT_CHOICE, lambda e: self.refresh(), self.language)
+		self.Bind(wx.EVT_CHECKLISTBOX, self.onToggle, self.list)
+		self.Bind(wx.EVT_LISTBOX, lambda e: self.describe(), self.list)
+		self.Bind(wx.EVT_CLOSE, lambda e: self.Destroy())
+		self.SetEscapeId(wx.ID_CLOSE)
+		self.SetSizerAndFit(sizer)
+		self.codes = None
+		self.refresh()
+		self.CentreOnScreen()
+		self.list.SetFocus()
+		threading.Thread(target=self._fetch, name="FasihTinyCatalogue", daemon=True).start()
+
+	def _fetch(self):
+		try:
+			new, err = _tiny_new(self.tm, {e["repo"] for e in self.tm.catalogue()}), None
+		except Exception as e:
+			log.debugWarning("Fasih: Hugging Face could not be asked for new Tiny-voca models", exc_info=True)
+			new, err = [], _plain_download_error(e)
+		wx.CallAfter(self._fetched, new, err)
+
+	def _fetched(self, new, err):
+		if not self:
+			return
+		self.new = new
+		if err:
+			self.status.SetLabel(_("Newly published models could not be looked for. {error} The models Fasih was tested with are listed.").format(error=err))
+		elif new:
+			self.status.SetLabel(_("{n} newly published model(s) added at the end of the list; Fasih was not tested with them.").format(n=len(new)))
+			self.refresh()
+		else:
+			self.status.SetLabel(_("No other models have been published since this version of Fasih."))
+		ui.message(self.status.GetLabel())
+
+	@staticmethod
+	def _language(code):
+		full = code.replace("-", "_")
+		full = "pt_BR" if full == "pt_br" else "pt_PT" if full == "pt" else full
+		try:
+			name = languageHandler.getLanguageDescription(full)
+		except Exception:
+			name = None
+		return name or code
+
+	def _all(self):
+		"""Every model: Fasih's list, the new ones, then installed ones that neither has any more."""
+		rows = list(self.tm.catalogue()) + self.new
+		known = {e["key"] for e in rows}
+		return rows + [dict(e, key=k) for k, e in self.tm.read_manifest(self.base)["models"].items() if k not in known]
+
+	def refresh(self):
+		rows = self._all()
+		codes = []
+		for e in rows:
+			c = self.tm.primary_language(e["language"])
+			if c not in codes:
+				codes.append(c)
+		codes.sort(key=lambda c: (c != "ar", self._language(c).lower()))
+		if codes != self.codes:
+			i = self.language.GetSelection()
+			was = self.codes[i - 1] if self.codes and i > 0 else None
+			self.codes = codes
+			self.language.Set([_("All languages")] + [self._language(c) for c in codes])
+			self.language.SetSelection(codes.index(was) + 1 if was in codes else 0)
+		i = self.language.GetSelection()
+		want = self.codes[i - 1] if i > 0 else None
+		at = self.list.GetSelection()
+		here = self.rows[at]["key"] if at != wx.NOT_FOUND and at < len(getattr(self, "rows", [])) else None
+		self.rows = [e for e in rows if want is None or self.tm.primary_language(e["language"]) == want]
+		m = self.tm.read_manifest(self.base)
+		have = self.tm.models(self.base, m)
+		self.list.Set([self._label(e, have.get(e["key"])) for e in self.rows])
+		for k, e in enumerate(self.rows):
+			self.list.Check(k, e["key"] in self.checked)
+		if self.rows:
+			self.list.SetSelection(next((k for k, e in enumerate(self.rows) if e["key"] == here), 0))
+		self.describe()
+
+	def _label(self, e, installed):
+		n = len(e["voices"])
+		title = self.tm.title(e)
+		if e.get("untested"):
+			title += ", " + self._language(e["language"])
+		who = [sum(v.get("gender") == g for v in e["voices"]) for g in "MF"]
+		if n == 1:
+			voices = _("1 voice, a man") if who[0] else _("1 voice, a woman") if who[1] else _("1 voice")
+		elif sum(who) == n:
+			voices = (_("{n} voices, all women") if not who[0] else _("{n} voices, all men") if not who[1]
+				else _("{n} voices, {men} male and {women} female")).format(n=n, men=who[0], women=who[1])
+		else:
+			voices = _("{n} voices").format(n=n)
+		if installed and installed.get("sha256") == e.get("sha256"):
+			state = _("installed")
+		elif installed:
+			state = _("installed; another version is available ({size}): check it to update").format(size=_size(e["size"]))
+		else:
+			state = _size(e["size"])
+		return "%s, %s (%s%s)" % (title, voices, state, ", " + _("not tested") if e.get("untested") else "")
+
+	def _current(self):
+		i = self.list.GetSelection()
+		return self.rows[i] if i != wx.NOT_FOUND and i < len(self.rows) else None
+
+	def describe(self):
+		e = self._current()
+		self.pageButton.Enable(bool(e))
+		if not e:
+			self.details.SetValue("")
+			return
+		lines = [_("Published by {author} on Hugging Face.").format(author=e["author"])]
+		lic = e.get("license") or ""
+		lines.append(_("Its author states no licence, so ask before any use beyond your own listening.") if not lic or lic == "other"
+			else _("Licence: {licence}.").format(licence=lic))
+		if e.get("converted"):
+			lines.append(_("Its author publishes only the training file; this copy was converted for Fasih, with nothing else changed."))
+		names = [self.tm.voice_label(dict(e, title=""), v) for v in e["voices"]]
+		names = [x for x in names if x]
+		if len(e["voices"]) > 1 and names:
+			lines.append(_("Voices: {names}.").format(names="; ".join(names[:12]) + ("…" if len(names) > 12 else "")))
+		lang = self.tm.primary_language(e["language"])
+		if self.tm.front_end(e) in ("espeak", "zh") and not self.tm.espeak_reads(self.base, lang):
+			lines.append(_("This NVDA's eSpeak NG has no reading rules for this language, so its voices could not speak."))
+		if e.get("untested"):
+			lines.append(_("Fasih was not tested with this model: it may mispronounce, or not work."))
+		self.details.SetValue("\n".join(lines))
+
+	def onToggle(self, evt):
+		i = evt.GetInt()
+		on = self.list.IsChecked(i)
+		(self.checked.add if on else self.checked.discard)(self.rows[i]["key"])
+		self.list.SetSelection(i)
+		self.describe()
+		ui.message(_("checked") if on else _("not checked"))
+
+	def onPage(self, evt):
+		e = self._current()
+		if e:
+			import webbrowser
+			webbrowser.open("https://huggingface.co/" + e["repo"])
+
+	def onInstall(self, evt):
+		have = self.tm.models(self.base)
+		chosen = [e for e in self._all() if e["key"] in self.checked and (have.get(e["key"]) or {}).get("sha256") != e.get("sha256")]
+		title = _("Tiny-voca voices")
+		if not chosen:
+			messageBox(_("Check the models to download first."), title, wx.OK | wx.ICON_INFORMATION, parent=self)
+			return
+		runtime = None
+		if not self.tm.runtime_library(self.base):
+			runtime = next(e for e in NEURAL_CATALOGUE if e[0] == "runtime")
+			if messageBox(_("These voices need the engine the Neural voices use (ONNX Runtime by Microsoft, about {size}), so it will be downloaded too. Continue?").format(
+					size="%d %s" % (runtime[3], _("MB"))), title, wx.YES_NO | wx.ICON_QUESTION, parent=self) != wx.YES:
+				return
+		try:
+			os.makedirs(os.path.join(self.base, "models"), exist_ok=True)
+			tmp = tempfile.mkdtemp(dir=self.base)
+		except OSError:
+			messageBox(_("Fasih could not write to its settings folder. Check that the disk is not full, then try again."),
+				_("Error"), style=wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		items = [("%s-%d" % (runtime[1], i), url, None, sha) for i, (url, sha, _d, _m) in enumerate(runtime[4])] if runtime else []
+		items += [(e["key"], _tiny_url(e), None, e["sha256"]) for e in chosen]
+		dlg = DownloadDialog(self, _("Downloading Tiny-voca voices"), items, tmp)
+		result = dlg.ShowModal()
+		worker = dlg.worker
+		dlg.Destroy()
+		if result == wx.ID_CANCEL:
+			threading.Thread(target=lambda: (worker.join(60), shutil.rmtree(tmp, ignore_errors=True)), daemon=True).start()
+			return
+		if result != wx.ID_OK:
+			shutil.rmtree(tmp, ignore_errors=True)
+			messageBox(_("The Tiny-voca voices could not be downloaded. {error}").format(error=worker.error), _("Error"),
+				style=wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		self._close_engine()                      # a running model's file cannot be replaced on Windows
+		try:
+			if runtime:
+				nb = self.nm.folder()
+				os.makedirs(nb, exist_ok=True)
+				_kind, _key, entry = _neural_place(runtime, worker.paths, nb)
+				nmf = self.nm.read_manifest(nb)
+				nmf["runtime"] = entry
+				self.nm.write_manifest(nb, nmf)
+			for e in chosen:
+				os.replace(str(worker.paths[e["key"]]), self.tm.model_path(self.base, e["key"]))
+
+				def apply(mm, e=e):
+					mm["models"][e["key"]] = e
+					mm["cal"] = {v: c for v, c in mm["cal"].items() if self.tm.parse(v)[0] != e["key"]}
+				self.tm.update_manifest(self.base, apply)
+				self.checked.discard(e["key"])
+		except Exception:
+			log.error("Fasih: Tiny-voca voices could not be installed", exc_info=True)
+			messageBox(_("The Tiny-voca voices could not be installed. See NVDA's log for details."), _("Error"), wx.OK | wx.ICON_ERROR, parent=self)
+			return
+		finally:
+			shutil.rmtree(tmp, ignore_errors=True)
+			self.refresh()
+		got = {self.tm.primary_language(e["language"]) for e in chosen}
+		if "ar" in got:
+			ui.message(_("The voices are ready. Choose an Arabic one in NVDA's Speech settings, and any other as the secondary voice; their names end in Tiny-voca."))
+		else:
+			ui.message(_("The voices are ready. Choose one as the secondary voice in NVDA's Speech settings; their names end in Tiny-voca."))
+
+	@staticmethod
+	def _close_engine():
+		try:
+			import synthDriverHandler
+			synth = synthDriverHandler.getSynth()
+			if synth is not None and synth.name == "fasih" and getattr(synth, "_tiny", None) is not None:
+				synth._tiny.close()
+		except Exception:
+			log.debugWarning("Fasih: Tiny-voca", exc_info=True)
+
+	def onRemove(self, evt):
+		have = self.tm.models(self.base)
+		chosen = [k for k in self.checked if k in have]
+		if not chosen:
+			messageBox(_("Check the installed models to remove first."), _("Tiny-voca voices"), wx.OK | wx.ICON_INFORMATION, parent=self)
+			return
+		if messageBox(_("Remove {n} model(s)? A Tiny-voca voice in use is replaced by a Fasih voice.").format(n=len(chosen)),
+				_("Tiny-voca voices"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent=self) != wx.YES:
+			return
+		self._close_engine()
+		for key in chosen:
+			try:
+				os.remove(self.tm.model_path(self.base, key))
+			except OSError:
+				log.debugWarning("Fasih: a Tiny-voca model could not be deleted", exc_info=True)
+
+			def apply(mm, key=key):
+				mm["models"].pop(key, None)
+				mm["cal"] = {v: c for v, c in mm["cal"].items() if self.tm.parse(v)[0] != key}
+			self.tm.update_manifest(self.base, apply)
+			self.checked.discard(key)
+		self.refresh()
+		ui.message(_("Removed"))
+
+
 class NeuralSettingsDialog(wx.Dialog):
 	"""Neural voices > Settings (3.0): what the vocoder does with the sound, and which vocoder. Fasih's own settings
 	(rate, pitch, the dictionary) apply to neural voices as to every Fasih voice."""
@@ -3961,6 +4363,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onNeural, item)
 		item = self.menu.Append(wx.ID_ANY, _("Phonon voice&s..."), _("Download optional Phonon voices (Gradium) in Arabic and other languages, and set how they read"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onPhonon, item)
+		item = self.menu.Append(wx.ID_ANY, _("Tin&y-voca voices..."), _("Download very small neural voices that people publish, in Arabic and many other languages"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onTiny, item)
 		item = self.menu.Append(wx.ID_ANY, _("Cadence Pu&lse voices..."), _("Download the optional Cadence Pulse voices (Arabic and English), a small offline engine by Zakaria Belhadi"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onCadence, item)
 		item = self.menu.Append(wx.ID_ANY, _("Voice &networks..."), _("Choose which Premium voices use their neural network to join their recordings more naturally"))
@@ -4137,6 +4541,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			PhononVoicesDialog(gui.mainFrame).Show()
 		except Exception:
 			log.error("Fasih: Phonon voices", exc_info=True)
+		finally:
+			gui.mainFrame.postPopup()
+
+	def onTiny(self, evt=None):
+		gui.mainFrame.prePopup()
+		try:
+			TinyVoicesDialog(gui.mainFrame).Show()
+		except Exception:
+			log.error("Fasih: Tiny-voca voices", exc_info=True)
 		finally:
 			gui.mainFrame.postPopup()
 
