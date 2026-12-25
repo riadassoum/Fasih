@@ -469,6 +469,7 @@ class Engine(phonon.Engine):
     def __init__(self, module_dir, base=None):
         super().__init__(module_dir, base or folder())
         self._words = {}
+        self._timer = None
 
     def whole_pieces(self):
         return False
@@ -500,21 +501,59 @@ class Engine(phonon.Engine):
             raise RuntimeError("this Tiny-voca voice is not installed")
         h = self.hosts.get(key)
         if h is not None and h.entry.get("sha256") != e.get("sha256"):
-            self.hosts.pop(key).close()
+            self._let_go(self.hosts.pop(key))
             h = None
         if h is None:
-            role = self.role(key, primary_language(e.get("language")))
-            for other in list(self.hosts):
-                # one model per role in memory: the main voice's and the secondary voice's
-                if self.role(other, self.hosts[other].lang) == role:
-                    self.hosts.pop(other).close()
             exe = host_exe(self.module_dir)
             if not exe:
                 raise RuntimeError("tiny_host is missing")
             h = self.hosts[key] = Host(exe, snap["lib"], self.base, dict(e, key=key))
             h.background = self.background
         h.options = settings(self.base, snap["m"])
+        h.used = time.monotonic()
+        if len(self.hosts) > 1:
+            self._tidy()
         return h
+
+    # The main voice's model and the secondary voice's stay in memory. Others that spoke a moment ago stay too, for as long as
+    # Fasih's own voices do (going back to one is then instant; loading a model takes about half a second, and it holds
+    # 50 to 60 MB), but never more than a few.
+    KEPT = 60.0
+    KEEP = 4
+
+    def _tidy(self):
+        now, newest, old = time.monotonic(), set(), []
+        try:
+            order = sorted(self.hosts.items(), key=lambda x: -x[1].used)
+        except RuntimeError:                              # changed meanwhile: at the next sentence
+            return
+        for key, h in order:
+            role = self.role(key, h.lang)
+            if role not in newest:
+                newest.add(role)
+            else:
+                old.append((key, h))
+        for k, (key, h) in enumerate(old):
+            if now - h.used >= self.KEPT or k >= self.KEEP - 1:
+                if self.hosts.pop(key, None) is h:
+                    self._let_go(h)
+        if any(key in self.hosts for key, _h in old) and self._timer is None:
+            self._timer = threading.Timer(self.KEPT / 2, self._tick)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _tick(self):
+        self._timer = None
+        if self.hosts:
+            self._tidy()
+
+    @staticmethod
+    def _let_go(h):
+        """Closes a model's helper on a thread of its own: the speech thread never waits for it to end."""
+        def close():
+            with h.lock:
+                h.close()
+        threading.Thread(target=close, name="FasihTinyClose", daemon=True).start()
 
     def calibration(self, voice):
         key, name = parse(voice)

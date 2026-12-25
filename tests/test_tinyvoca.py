@@ -227,6 +227,30 @@ else:
             ap.process = oproc
     s._set_voice(arv); s._set_voice(en)
     check("an English one is not taken as the main voice", s._get_voice() == arv)
+    # --- going back to a voice that spoke a moment ago does not load its model again; one long unused is let go ---
+    first, models = {}, []
+    for v in mine:
+        k = v.split(":")[1]
+        if k not in first and s._tiny.role(k, s._tiny.host(v).lang) == s._tiny.role(arv.split(":")[1], "ar"):
+            first[k] = v; models.append(k)
+    if len(models) >= 2:
+        speak("مرحبا.", first[models[0]], "Bdl"); one = s._tiny.hosts[models[0]].proc
+        speak("مرحبا.", first[models[1]], "Bdl")
+        speak("أهلا.", first[models[0]], "Bdl")
+        check("going back to a voice keeps its model", one and s._tiny.hosts[models[0]].proc is one and one.poll() is None)
+        check("no more than a few models are kept", len(s._tiny.hosts) <= s._tiny.KEEP + 1, list(s._tiny.hosts))
+        s._tiny.KEPT = 0.0; s._tiny._tidy(); time.sleep(0.5)
+        check("a model not in use is let go in the end", one.poll() is None or models[0] not in s._tiny.hosts, list(s._tiny.hosts))
+        check("one model per role is left", len(s._tiny.hosts) <= 2, list(s._tiny.hosts))
+        speak("مرحبا.", first[models[1]], "Bdl")
+        s._tiny.KEPT = 60.0
+    # --- while NVDA is still applying its settings, only the voices it ends up with are got ready ---
+    s._settled.clear(); s._set_voice("Aseel"); s._set_voice(arv)
+    with s._tiny.hosts[arv.split(":")[1]].lock if arv.split(":")[1] in s._tiny.hosts else threading.Lock():
+        pass
+    s._settled.set(); s._warm()
+    ok, n = speak("مرحبا.", arv, "Bdl")
+    check("speech goes on after the settings are applied", ok and n > 0.2, n)
     procs = [x.proc for x in list(s._tiny.hosts.values()) + list(s._tiny.hosts2.values()) if x.proc]
     s.terminate(); time.sleep(0.5)
     check("the helper is closed with the driver", procs and all(x.poll() is not None for x in procs))

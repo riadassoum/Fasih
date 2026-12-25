@@ -2204,7 +2204,19 @@ class SynthDriver(SynthDriver):
         if not self._standalone:          # 3.1: symbol names in the language of the text around them, also on Automatic
             from . import symbol_names
             symbol_names.install(self._symbol_locale)
-        self._warm(*[v for v in (self.__profile, self._secondary_profile()) if v])
+        # 3.2: the voices got ready are the user's: NVDA gives Fasih the saved ones just after this, and getting Fasih's own two
+        # ready first as well made the first sentence wait for four
+        self._settled = threading.Event()
+        if self._standalone:
+            self._settled.set()
+        self._warm()
+
+    def initSettings(self):
+        try:
+            super().initSettings()
+        finally:
+            self._settled.set()
+            self._warm()                              # does nothing for a voice that is ready already
 
     def _neural_voices(self):
         """[(id, label, language)] of the downloaded neural and Cadence Pulse voices, looked at again every few seconds (so
@@ -2316,10 +2328,15 @@ class SynthDriver(SynthDriver):
         player_rate = [22050]
         engine = self._ext(voice)
         try:
+            began = time.time()
             host = engine.host(voice)
             with host.lock:
                 host.ensure()                    # started (or already running) before a word is given to it
             player_rate[0] = host.rate
+            if _PROFILE:
+                now = time.time()
+                _prof("%s: text ready at +%.0f ms%s" % (voice, 1000 * (began - _prof_t0[0]),
+                      ", its helper started in %.0f ms" % (1000 * (now - began)) if now - began > 0.03 else ""))
         except Exception:
             if time.time() - failed.get(voice, -1e9) > 600.0:
                 log.error("Fasih: the neural voice %s could not start" % voice, exc_info=True)
@@ -3305,15 +3322,31 @@ class SynthDriver(SynthDriver):
             self._release_later()
 
     def _warm(self, *voices):
+        """Gets voices ready before their first word; with none named, the two in use, once NVDA has applied its settings."""
         player = self.__player
+        if voices and not self._settled.is_set():
+            return                                    # the start's own warm-up sees to them
 
-        def job():
-            for v in voices:
+        def job(voices=voices):
+            if not voices:
+                self._settled.wait(0.5)
+                voices = [v for v in (self.__profile, self._secondary_profile()) if v]
+            for n, v in enumerate(voices):
                 if self.__cancel_flag.is_set():
                     break
+                if n:                                 # the secondary voice: behind anything already waiting to be said
+                    self._warm(*voices[n:])
+                    break
+                if v not in (self.__profile, self._secondary_profile()) or v in self.__dict__.get("_voices_loaded", {}):
+                    continue                          # another was chosen meanwhile, or it is ready
+                began = time.time()
                 if self._is_neural(v):
                     try:
-                        self._ext(v).host(v).ensure()        # loads the model and vocoder (or voice) before the first word
+                        host = self._ext(v).host(v)
+                        with host.lock:
+                            host.ensure()                    # loads the model and vocoder (or voice) before the first word
+                        if _PROFILE:
+                            _prof("%s made ready in %.0f ms" % (v, 1000 * (time.time() - began)))
                     except Exception:
                         log.debugWarning("Fasih: neural voice %s could not start" % v, exc_info=True)
                     continue
@@ -3326,6 +3359,8 @@ class SynthDriver(SynthDriver):
                     task.final = False
                     task.set_voice_profile(v)
                     task()
+                    if _PROFILE:
+                        _prof("%s made ready in %.0f ms" % (v, 1000 * (time.time() - began)))
                 except Exception:
                     log.debugWarning("Fasih: warm-up of %s failed" % v, exc_info=True)
                 finally:

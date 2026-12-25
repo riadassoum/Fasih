@@ -23,6 +23,7 @@
 
 ### Fixes
 
+- **The first words when NVDA starts**: Fasih got its own default voices ready before yours, so the first sentence after NVDA started could wait about a second. Only your voices are got ready now, and it comes in about half that time or less.
 - **Removing Fasih**: its voices no longer stay in the voice list of other programs after Fasih is removed. The question about also removing your downloaded voices and settings never appeared, because NVDA cannot ask at that moment; the help page now says how to remove everything.
 
 ## 3.1.2
