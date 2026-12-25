@@ -244,6 +244,27 @@ else:
         check("one model per role is left", len(s._tiny.hosts) <= 2, list(s._tiny.hosts))
         speak("مرحبا.", first[models[1]], "Bdl")
         s._tiny.KEPT = 60.0
+    # --- the next sentence's harakat wait for the first sound, and nothing is left waiting ---
+    import synthDrivers.fasih as drv
+    order = []; op, og = drv._prepare_piece, s._tiny._run
+    def prep(piece, *a, **k):
+        order.append("harakat"); return op(piece, *a, **k)
+    def run_(*a, **k):
+        for b in og(*a, **k):
+            order.append("sound"); yield b
+    drv._prepare_piece, s._tiny._run = prep, run_
+    try:
+        three = "والدولة الأموية أقوى دول العرب وأشدها بطشا. وهي وحدها دولة عربية خالية من شوائب العجمة. ثم انتقل الحكم إلى بني العباس."
+        calls.clear(); ok, n = speak(three, arv, "Bdl")
+        check("the first sound comes before the next sentence's harakat", ok and order[:2] == ["harakat", "sound"], order[:4])
+        check("every sentence is spoken, prepared once each", order.count("harakat") == 3 and len(calls) >= 3, (order, calls))
+        s._tiny._run = lambda *a, **k: iter(())
+        ok, n = speak(three, arv, "Bdl")
+        check("a voice that gives no sound holds nothing up", ok)
+        time.sleep(0.2)
+        check("no thread is left waiting", not [t for t in threading.enumerate() if t.name == "FasihPrepareAhead"])
+    finally:
+        drv._prepare_piece = op; s._tiny.__dict__.pop("_run", None)
     # --- while NVDA is still applying its settings, only the voices it ends up with are got ready ---
     s._settled.clear(); s._set_voice("Aseel"); s._set_voice(arv)
     with s._tiny.hosts[arv.split(":")[1]].lock if arv.split(":")[1] in s._tiny.hosts else threading.Lock():

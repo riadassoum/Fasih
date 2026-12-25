@@ -1418,12 +1418,16 @@ def _prepare_piece(piece, cancel, numbers=True, reading=None):
         return piece
 
 
-def _prepare_ahead(piece, cancel, numbers=True, reading=None):
+def _prepare_ahead(piece, cancel, numbers=True, reading=None, after=None):
     """2.2: diacritizes a sentence on a thread of its own while the one before it is spoken. Returns (thread, result);
-    the result list stays empty when the work was stopped or failed, and the sentence is then prepared again."""
+    the result list stays empty when the work was stopped or failed, and the sentence is then prepared again.
+    3.2: after, an event: the work begins only once it is set (a Tiny-voca voice's first sound is out)."""
     out = []
 
     def work():
+        while after is not None and not after.wait(0.05):
+            if cancel.is_set():
+                return
         if cancel.is_set():
             return
         r = _prepare_piece(piece, cancel, numbers, reading)
@@ -2322,6 +2326,7 @@ class SynthDriver(SynthDriver):
         player, cancel = self.__player, self.__cancel_flag
         if cancel.is_set():
             return
+        sounding = self.__dict__.get("_sounding")      # 3.2: set at the first sound, see speak()
         failed = self.__dict__.setdefault("_neural_failed", {})
         if may_fail and time.time() - failed.get(voice, -1e9) < 60.0:
             return False                     # it failed a moment ago: not started again for every English word
@@ -2394,6 +2399,8 @@ class SynthDriver(SynthDriver):
                     return max(0.0, heard[0] - time.time())
 
                 def give(data):
+                    if sounding is not None:
+                        sounding.set()
                     now = time.time()
                     heard[0] = max(heard[0], now) + len(data) / 2.0 / (player_rate[0] or 24000)
                     player.play(data)
@@ -3076,14 +3083,23 @@ class SynthDriver(SynthDriver):
                         if n_piece + 1 < len(pieces):
                             # 2.2: the next sentence is diacritized while this one is spoken, so the voice goes on to
                             # it without waiting for its harakat
-                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel, bool(secondary), reading)
-                        for is_ar, chunk in _split_by_voice(new):
-                            emit_run(is_ar, chunk)
-                        if cancel.is_set():
-                            return
-                        if has_text(cur[1]):
-                            say(cur[0], cur[1], False)
-                            cur[1] = list(state.values())
+                            # 3.2: with a Tiny-voca voice, which makes a whole piece before its first sound, only once the
+                            # message's first sound is out: the two shared the processor and the voice started later
+                            after = threading.Event() if primary.startswith("tinyvoca:") and not spoke[0] else None
+                            self._sounding = after
+                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel, bool(secondary), reading, after)
+                        try:
+                            for is_ar, chunk in _split_by_voice(new):
+                                emit_run(is_ar, chunk)
+                            if cancel.is_set():
+                                return
+                            if has_text(cur[1]):
+                                say(cur[0], cur[1], False)
+                                cur[1] = list(state.values())
+                        finally:
+                            if self.__dict__.get("_sounding") is not None:    # nothing waits for a sound that did not come
+                                self._sounding.set()
+                                self._sounding = None
                     continue
                 if isinstance(item, str):
                     try:
