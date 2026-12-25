@@ -1282,17 +1282,8 @@ def _caps_words(text):
     return _CAPS.sub(lambda m: m.group(0).capitalize() if heading or _caps_as_word(m.group(0)) else m.group(0), text)
 
 
-def _en_bilingual(text):
-    """English for a bilingual voice: as for the English voices, plus every number still written in digits spelled in
-    English words, because the bilingual language reads digits in Arabic ("3 files" said ثلاثة files)."""
-    # names written joined up are read as their words (PlanetBlindTech, WhatsApp, YouTube), and a small letter before
-    # capitals is spelled (iOS = i O S): the bilingual language's English dictionary knows the words, not the brands
-    text = _caps_words(text)
-    text = re.sub(r"\b([a-z])([A-Z]{2,})\b", lambda m: m.group(1) + " " + " ".join(m.group(2)), text)
-    text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
-    # 2.2: the bilingual language's English dictionary is the same CMU one as the English voices' (lang/ArabicEnglish/en),
-    # with the homograph keys: "I read it yesterday" / "close the door" are read right with a bilingual voice too
-    t = _en(text, homographs=True)
+def _en_numbers(t):
+    """Every number still written in digits, in English words."""
     try:
         from . import en_prep
 
@@ -1310,7 +1301,35 @@ def _en_bilingual(text):
                    (" " if m.end() < len(t) and t[m.end()].isalpha() else ""), t)
     except Exception:
         log.error("Fasih: English numbers for a bilingual voice failed", exc_info=True)
-    return _en_bilingual_breaks(_en_spell_vowelless(t))
+    return t
+
+
+def _en_tiny(text, french=False):
+    """3.2: English inside a bilingual Tiny-voca voice's sentence, all in words: the voice was given "05:45 PM", "3 files" and
+    "5 GB" and said only their letters. French (the Levantine voices speak it) is left as written, but for its numbers."""
+    if french:
+        from . import tinyvoca_text
+        if tinyvoca_text.is_french(text):
+            return _fr(text)
+    text = _en_spell_vowelless(_en_numbers(_en(text)))
+    text = re.sub(r"(?<![\w'.])([AP])M(?![\w'])", r"\1 M", text)              # AM on its own: not "am"
+    # an A among spelled letters (A M, U S A) or before a number (A four) is the letter's name, not the article; eSpeak says
+    # "eh" as that name ("ay" is its word aye)
+    return re.sub(r"(?<![\w'])(?:A|ay)(?= (?:[A-Z]|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b)|(?<=\b[A-Z] )A(?![\w'])|"
+                  r"(?<![\w'])a(?= dot )", "eh", text)
+
+
+def _en_bilingual(text):
+    """English for a bilingual voice: as for the English voices, plus every number still written in digits spelled in
+    English words, because the bilingual language reads digits in Arabic ("3 files" said ثلاثة files)."""
+    # names written joined up are read as their words (PlanetBlindTech, WhatsApp, YouTube), and a small letter before
+    # capitals is spelled (iOS = i O S): the bilingual language's English dictionary knows the words, not the brands
+    text = _caps_words(text)
+    text = re.sub(r"\b([a-z])([A-Z]{2,})\b", lambda m: m.group(1) + " " + " ".join(m.group(2)), text)
+    text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", text)
+    # 2.2: the bilingual language's English dictionary is the same CMU one as the English voices' (lang/ArabicEnglish/en),
+    # with the homograph keys: "I read it yesterday" / "close the door" are read right with a bilingual voice too
+    return _en_bilingual_breaks(_en_spell_vowelless(_en_numbers(_en(text, homographs=True))))
 
 
 # a word of two or more letters without a vowel (https, ftp, nvm): the bilingual language said nothing for it. Spelled.
@@ -2898,8 +2917,18 @@ class SynthDriver(SynthDriver):
                         number and arabic_pipeline.numbers_voice() == "secondary"
                         or arabic_pipeline.options.get("symbols_voice", "auto") == "secondary" and arabic_pipeline.only_symbol_names(chunk)):
                     # 3.2: a bilingual Tiny-voca voice reads English in the same breath, as it was trained to
+                    fr = reading["dialect"] == "apc"
                     if char_mode and chunk.strip():
                         chunk = " ".join(_letter_in(c, "en") for c in chunk if not c.isspace())
+                    elif not number and arabic_pipeline.numbers_voice() == "primary" and _NUMBER_IN_LATIN.search(chunk):
+                        # "Numbers read by: main voice": in Arabic, as in the text around them
+                        pos, said = 0, []
+                        for m in _NUMBER_IN_LATIN.finditer(chunk):
+                            said += [_en_tiny(chunk[pos:m.start()], fr), arabic_pipeline.process(m.group(0), diacritize=True, is_cancelled=cancel.is_set)]
+                            pos = m.end()
+                        chunk = " ".join(x.strip() for x in said + [_en_tiny(chunk[pos:], fr)] if x.strip()) + " "
+                    else:
+                        chunk = _en_tiny(chunk, fr)
                     emit(primary, chunk)
                     return
                 if not number and not char_mode and v and arabic_pipeline.numbers_voice() == "primary" \

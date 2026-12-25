@@ -93,6 +93,15 @@ check("the bilingual models are known as such", {e["key"] for e in cat if tv.bil
 check("a bilingual voice's text is cut where English begins", tt.bilingual_runs("راجعت الـ meeting مع John Smith 15 اليوم") ==
       [(False, "راجعت الـ "), (True, "meeting"), (False, " مع "), (True, "John Smith 15"), (False, " اليوم")], tt.bilingual_runs("راجعت الـ meeting مع John Smith 15 اليوم"))
 check("French is told from English", tt.is_french("la semaine prochaine") and not tt.is_french("the next meeting"))
+# the Egyptian model tells heavy letters by the vowel: بطاطا was heard as بتاتا
+for w, want in (("بطاطا", "bɑtɑːtɑ"), ("مصر", "mɑsr"), ("صباح", "sɑbɑːħ"), ("كتاب", "kitaːb"), ("للتفعيل", "littafʕiːl"), ("بالمئة", "bilmijja")):
+    check("Egyptian %s: %s" % (w, want), say(w, "arz") == want, say(w, "arz"))
+for w, want in (("متصلة", "muttasˤile"), ("اجتماع", "ʔiʒtimaːʕ"), ("متصفح", "mutasˤaffiħ"), ("سعودي", "suʕuːdi"), ("ربعا", "rubʕ"), ("خمسه", "xamse")):
+    check("Levantine %s: %s" % (w, want), say(w, "apc") == want, say(w, "apc"))
+check("a pronoun on a dialect's own word", say("شلونك", "ars") == "ʃloːnik", say("شلونك", "ars"))
+stress = lambda t, d=None: ["".join(("'" if s else "") + x for x, s in p) for k, p in tt.arabic_pieces(t, d) if k == "word"]
+check("a case ending does not move the stress", stress("ٱلْمُتَحَدِّثَةُ ٱلثَّانِيَةُ") == ["ʔalmutaħ'addiθatu", "θθ'aːnijatu"], stress("ٱلْمُتَحَدِّثَةُ ٱلثَّانِيَةُ"))
+check("Cairo's stress", stress("مدرسة", "arz") == ["madr'asa"], stress("مدرسة", "arz"))
 bad = []
 for w in ("ٱ", "ا", "ء", "ـه", "هُ", "كَ", "ـ", "ةٌ", "ٱلْ", "وَ", "ىً", "اً", "بِهِ", "لَكَ", "ٱللَّهُ", "لِلَّهِ", "ّ", "ًا", "وو", "فَٱ", "ال", "آ", "ي", "وال", "ببب", "ةة", "اااا", "ويوي"):
     for d in tt.DIALECTS:
@@ -172,6 +181,16 @@ else:
     for odd in ("ٱ", "ـــ", "123", "،،،", "ا", "😀", " ", "ب" * 700):
         ok, n = speak(odd, arv, en)
         check("odd text %r ends" % odd[:5], ok)
+    # --- a bilingual voice says the numbers of its English: "05:45 PM" was only "PM" ---
+    bi = next((v for v in mine if v.startswith("tinyvoca:arcs:")), None)
+    for t, want in (("05:45 PM", "five forty-five P M"), ("3 files", "three files"), ("AM", "eh M"), ("riad@gmail.com", "riad at gmail dot com")) if bi else ():
+        calls.clear(); ok, n = speak(t, bi, "Bdl")
+        got = " ".join(" ".join(x for _v, x in calls).split())
+        check("bilingual, %s: %s" % (t, want), ok and got == want, got)
+    if bi:
+        s._set_numbersVoice("primary"); calls.clear(); speak("3 files", bi, "Bdl"); s._set_numbersVoice("auto")
+        got = " ".join(x for _v, x in calls)
+        check("with numbers read by the main voice, in Arabic", "files" in got and re.search("[\u0621-\u064a]", got) and "three" not in got, got)
     # --- a language written in Arabic letters (Persian) is a main voice too, and reads by its own rules ---
     fa = next((v for v in mine if v.startswith("tinyvoca:fa:")), None)
     if fa:

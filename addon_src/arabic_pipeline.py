@@ -400,7 +400,10 @@ def process(text, diacritize=True, is_cancelled=None, mark_numbers=False):
         if name != out and out.strip() == "\u0627" and options.get("lone_alif_tanween"):
             # 2.1: Khaled holds the l of a lone أَلِف so long that it is heard as «اللف»; only «أَلِفٌ» comes out right
             return "\u0623\u064e\u0644\u0650\u0641\u064c"
-        if name != out:
+        if name != out and len(name) > 2 and not re.search("[\u064b-\u0652]", name) and _AR.search(name):
+            # 3.2: an emoji on its own: its name has no harakat of its own, and was read without any
+            out, typed, diacritize = name, name, True
+        elif name != out:
             # a name is said on its own, so in its pausal form (شَدَّة, not شَدَّةٌ)
             return _engine_safe(_step(_mark_wasl, _step(ar_prep.pausal_ending, _alif_fatha(name))))
     if options.get("read_emojis", True):

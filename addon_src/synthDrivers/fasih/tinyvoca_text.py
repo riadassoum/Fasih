@@ -37,7 +37,7 @@ CONS = {
     "پ": "p", "ڤ": "v", "ڨ": "ɡ", "گ": "ɡ", "چ": "tʃ", "ژ": "ʒ", "ک": "k", "ی": "j", "ھ": "h", "ہ": "h",
 }
 _SUN = set("تثدذرزسشصضطظلن")
-_VOWELS = {"a", "i", "u", "aː", "iː", "uː", "e", "eː", "o", "oː"}     # the last four in dialects only
+_VOWELS = {"a", "i", "u", "aː", "iː", "uː", "e", "eː", "o", "oː", "ɑ", "ɑː"}     # the last six in dialects only
 _EMPHATIC = {"sˤ", "dˤ", "tˤ", "ðˤ", "zˤ", "q", "lˤ"}
 _BACK_AFTER = _EMPHATIC | {"x", "ɣ", "r"}
 # words said with a long a that is not written: the letter it follows (counted without marks and proclitics)
@@ -334,6 +334,20 @@ def stress_at(phones):
     return at[-3]
 
 
+def spoken_stress(phones, word):
+    """The stressed vowel of a formal word as it is said: its case ending does not move the stress (المُتَحَدِّثَةُ is stressed on
+    حَدّ, as المُتَحَدِّثَة is)."""
+    end = re.search("[\u064b-\u0650]\u0651?$|\u064b[اى]$", word)
+    if end and len(phones) > 4:
+        cut = 2 if phones[-1] == "n" and phones[-2] in SHORT.values() else 1 if phones[-1] in SHORT.values() else 0
+        stem = phones[:-cut] if cut else phones
+        if word.rstrip("\u064b\u064c\u064d\u064e\u064f\u0650").endswith("ة") and cut:
+            stem = stem[:-1]                              # its t is silent at a pause
+        if cut and sum(p in _VOWELS for p in stem) > 1:
+            return stress_at(stem)
+    return stress_at(phones)
+
+
 _WORD = re.compile("[\u0621-\u064a\u0671\u067e\u0686\u0698\u06a4\u06a8\u06a9\u06af\u06be\u06c1\u06cc"
                    "\u064b-\u0652\u0670\u0640%s%s]+|[،؛؟۔,;:.?!…]" % (TYPED, TYPED_END))
 
@@ -359,6 +373,8 @@ def arabic_pieces(text, dialect=None):
             ph, s = dialect_word(t, dialect, initial, before in _VOWELS)
         else:
             ph, s = arabic_word(t, initial), None
+            if ph:
+                s = spoken_stress(ph, t)
         if not ph:
             continue
         if ph[0] == "lˤ" or "lˤ" in ph:
@@ -414,17 +430,112 @@ def _data():
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "tinyvoca_dialects.json"), encoding="utf-8") as f:
             d = json.load(f)
-        with open(os.path.join(here, "tinyvoca_arz.dat"), "rb") as f:
-            lines = zlib.decompress(f.read()).decode("utf-8").split("\n")
-        words = {}
-        for l in lines:
-            w, _sep, p = l.partition(" ")
-            words.setdefault(w.translate(_SKEL), p)
-        for l in lines:                               # the exact spelling wins over one with another hamza
-            w, _sep, p = l.partition(" ")
-            words[w] = p
-        _DATA.update(words=d["words"], q={k: set(v) for k, v in d["q"].items()}, arz=words)
+        lists = {}
+        for name in ("arz", "msa"):
+            with open(os.path.join(here, "tinyvoca_%s.dat" % name), "rb") as f:
+                lists[name] = _Words(zlib.decompress(f.read()))
+        _DATA.update(words=d["words"], q={k: set(v) for k, v in d["q"].items()}, **lists)
     return _DATA
+
+
+class _Words:
+    """A dictionary of many thousand words kept as one sorted text ("word value" a line) and searched in place: a dict
+    of it would take ten times the memory inside NVDA."""
+
+    def __init__(self, text):
+        import array
+        self.text = text
+        self.at = array.array("I", [0] + [m.end() for m in re.finditer(b"\n", text)])
+
+    def get(self, word):
+        key, lo, hi = word.encode("utf-8") + b" ", 0, len(self.at)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            a = self.at[mid]
+            got = self.text[a:self.text.find(b" ", a) + 1]
+            if got == key:
+                end = self.text.find(b"\n", a)
+                return self.text[a + len(key):end if end >= 0 else len(self.text)].decode("utf-8")
+            if got[:-1] < key[:-1]:
+                lo = mid + 1
+            else:
+                hi = mid
+        return None
+
+
+def _formal_word(bare):
+    """A formal word's harakat, as its letters with their marks, or None: the word itself, or without the article or a one-letter
+    proclitic."""
+    msa = _data()["msa"]
+    for w in (bare, bare.translate(_SKEL)):
+        got = msa.get(w)
+        if got:
+            return _letters(got)
+    if len(bare) > 4 and bare[:2] in ("ال", "لل"):
+        got = _formal_word(bare[2:])
+        if got:
+            return [[bare[0], set() if bare[0] == "ا" else {KASRA}], ["ل", set()]] + got
+    if len(bare) > 3 and bare[0] in "وفبلك":
+        got = _formal_word(bare[1:])
+        if got:
+            return [[bare[0], {KASRA if bare[0] in "بل" else FATHA}]] + got
+    return None
+
+
+def _put(units, marks):
+    """The harakat of a dictionary's word on the letters that have none; False when the user's own say it is another word."""
+    if len(units) != len(marks) or any(m - {SHADDA} and x and not m <= x | {SUKUN} for (_c, m), (_d, x) in zip(units[:-1], marks[:-1])):
+        return False
+    if any(SHADDA in m and SHADDA not in x for (_c, m), (_d, x) in zip(units, marks)):
+        return False
+    for u, (_c, x) in zip(units, marks):
+        if not u[1] - {SHADDA}:
+            u[1] |= x
+    return True
+
+
+_HEAVY = ("sˤ", "dˤ", "tˤ", "zˤ", "ðˤ")
+
+
+def _cairene_colour(sounds):
+    """The Egyptian model has no heavy consonants: what tells طار from تار is the vowel, as it learned it. One heavy letter
+    darkens every a of the word, and a short i or u beside it is said e or o, as beside ح and ع."""
+    heavy = any(p in _HEAVY for p in sounds)
+    out, last = [], len(sounds) - 1
+    for k, p in enumerate(sounds):
+        near = (sounds[k - 1] if k else "", sounds[k + 1] if k < last else "")
+        if heavy and p in ("a", "aː"):
+            p = "ɑ" + p[1:]
+        elif p in ("i", "u") and k < last and any(x in ("ħ", "ʕ") or x in _HEAVY for x in near):
+            p = "e" if p == "i" else "o"
+        out.append(p)
+    return out
+
+
+def _plain(sounds):
+    """The dictionary's sounds without the Egyptian vowel colours."""
+    return [{"ɑ": "a", "ɑː": "aː", "e": "i", "o": "u"}.get(p, p) for p in sounds]
+
+
+def cairene_stress(sounds):
+    """The index of the stressed vowel of an Egyptian word, as it is stressed in Cairo (the author's rule)."""
+    at = [k for k, p in enumerate(sounds) if p in _VOWELS]
+    if not at:
+        return None
+    n, weight = len(at), []
+    for j, k in enumerate(at):
+        coda = (at[j + 1] - k - 2) if j + 1 < n else len(sounds) - k - 1
+        weight.append(1 + sounds[k].endswith("ː") + min(2, max(0, coda)))
+    if n == 1 or weight[-1] >= 3:
+        return at[-1]
+    if weight[-2] >= 2 or n == 2:
+        return at[-2]
+    heavy = max((i for i in range(n - 2) if weight[i] >= 2), default=-1)
+    return at[n - 2 if (n - 3 - heavy) % 2 == 0 else n - 3]
+
+
+# digits said one by one arrive spelled with ه
+_DIGIT_H = {w + "ه": w + "ة" for w in "واحد ثلاث اربع أربع خمس ست سبع ثماني تسع عشر".split()}
 
 
 def _sounds(ipa):
@@ -459,6 +570,11 @@ def _egyptian(bare):
             q, st = _sounds(p)
             first = q[0] if bare[2] in _SUN else "l"
             return ["i", first] + q, st + 2 if st is not None else None
+    if len(bare) > 4 and bare.startswith("لل"):           # للتفعيل: to the ..., one l and the article's
+        got = _egyptian(bare[2:])
+        if got and got[0][0] not in _VOWELS:
+            q, st = got
+            return ["l", "i", q[0] if bare[2] in _SUN else "l"] + q, st + 3 if st is not None else None
     if len(bare) > 3 and bare[0] in "وفبلك":
         got = _egyptian(bare[1:])
         if got:
@@ -619,16 +735,31 @@ def _fill(units, dialect):
             and not (c in "وي" and i) and not (c == "ل" and i and units[i - 1][0] in "اٱ")]
     if not need:
         return
-    got = _egyptian(bare)
-    if got and _voweled(units, got[0]):
-        return
+    for source in ("arz", "msa") if dialect == "arz" else ("msa", "arz"):
+        # Egyptian first for Egyptian; formal words first for the others, whose models learned them so
+        if source == "msa":
+            got = _formal_word(bare)
+            if got and _put(units, got):
+                if units[-1][0] == "ه" and not units[-1][1] and len(units) > 2 and bare not in _ROOT_H and units[-2][0] not in "اوي":
+                    cairo = _egyptian(bare)
+                    if _formal_word(bare[:-1] + "ة") and (not _formal_word(bare[:-1]) or cairo and cairo[0][-1] in ("a", "ɑ")):
+                        units[:] = _letters(bare[:-1] + "ة")
+                        _put(units, _formal_word(bare[:-1] + "ة"))
+                        units[-1][0] = "ة"                       # مدرسه, as many write مدرسة
+                    else:
+                        units[-1][1].add(DAMMA)                  # كتابه: his book
+                return
+        else:
+            got = _egyptian(bare)
+            if got and _voweled(units, _plain(got[0])):
+                return
     _shape(units)
 
 
 def known(dialect):
     """For with_typed: whether a dialect's lists have a word (its skeleton)."""
     lex = _data()["words"][dialect]
-    return lambda key: key in lex or bool(_egyptian(key))
+    return lambda key: key in lex or bool(_egyptian(key)) and (dialect == "arz" or not _formal_word(key))
 
 
 def in_lexicon(dialect):
@@ -657,18 +788,35 @@ def _formal(bare, dialect):
     return any(w in q or w + "ة" in q or _SUFFIX.sub("", w) in q for w in (bare, stem))
 
 
+_PRONOUNS = {
+    "arz": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("ك", ("a", "k")), ("ي", ("i",))],
+    "apc": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("كم", ("k", "u", "m")), ("ك", ("a", "k")), ("ي", ("i",))],
+    "ars": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("كم", ("k", "u", "m")), ("ك", ("i", "k")), ("ي", ("i",))],
+}
 _SHORTENED = {"إلى": ("ʔ", "i", "l", "a"), "إل": ("ʔ", "i", "l", "a"), "عل": ("ʕ", "a", "l", "a"), "حت": ("ħ", "a", "t", "t", "a")}
 
 
 def dialect_word(word, dialect, initial=True, after_vowel=False):
     """One word -> (its sounds in a dialect, the stressed one or None). Harakat the word has are kept; bare letters get the
     dialect's."""
+    out, st = _dialect_word(word, dialect, initial, after_vowel)
+    if dialect == "arz" and out:
+        out = _cairene_colour(out)
+        if st is None:
+            st = cairene_stress(out)
+    return out, st
+
+
+def _dialect_word(word, dialect, initial, after_vowel):
     d = DIALECTS[dialect]
     typed, typed_end = TYPED in word, TYPED_END in word
     word = word.replace(TYPED, "").replace(TYPED_END, "")
     u = _letters(word)
     if not u:
         return [], None
+    if _bare(u) in _DIGIT_H:
+        u[-1] = ["ة", set()]
+        word = "".join(c + "".join(m) for c, m in u)
     given = any(m for _c, m in u)
     bare = _bare(u).translate(_SKEL)
     exact = _bare(u)
@@ -711,12 +859,19 @@ def dialect_word(word, dialect, initial=True, after_vowel=False):
             got = _egyptian(exact)
             if got:
                 out, st = got
+                if al and (out[0] in ("i", "e") or out[0] == "ʔ" and out[1:2] and out[1] in ("i", "e")) and (exact[2:3] not in ("", "ت") or "l" not in out[:3]):
+                    return article(out, st)
                 if out[0] in ("i", "a", "u", "e"):
-                    if al:
-                        return article(out, st)
                     if initial or not after_vowel:
                         out, st = (["ʔ"] + out, st + 1 if st is not None else st) if initial else (out, st)
                 return out, st
+        # شلونك، عندهم: one of the dialect's own words with a pronoun
+        for tail, said in _PRONOUNS[dialect]:
+            stem = bare[:-len(tail)]
+            if len(stem) > 2 and bare.endswith(tail) and stem in lex and stem[-1] not in "اويىةه":
+                rest, _st = _sounds(lex[stem])
+                if rest[-1] not in _VOWELS:
+                    return rest + list(said), None
     _fill(u, dialect)
     # --- the ending: no case, no tanween (but in شكرًا and its like), the pronouns in the dialect's form
     allah = bare in _ROOT_H and "لل" in bare
@@ -754,6 +909,11 @@ def dialect_word(word, dialect, initial=True, after_vowel=False):
                 u[-1] = [last, set()]
         elif short:
             u[-1] = [last, marks - set(SHORT)]
+    if not end and not typed_end and n > 2 and u[-1][0] == "ي" and SHADDA in u[-1][1]:
+        u[-1] = ["ي", set()]                                             # سعودي، نصي: the last i of a dialect is short and single
+        nisba = True
+    else:
+        nisba = False
     marbuta = u[-1][0] == "ة" and not end and not typed_end
     text = "".join(c + "".join(sorted(m)) for c, m in u)
     is_article = re.match("^[اٱ][\u064b-\u0652\u0670]*ل", text) is not None and n > 3
@@ -783,6 +943,8 @@ def dialect_word(word, dialect, initial=True, after_vowel=False):
                 res.append(out[k])
                 k += 1
         out = res
+    if nisba and out[-1] in ("iː", "j"):
+        out = out[:-1] + ["i"] if out[-1] == "iː" else out
     if marbuta and d["e"] and out[-1] == "a" and len(out) > 1:
         c, v = out[-2], out[-3] if len(out) > 2 else ""
         if not (c in ("ʕ", "ħ", "x", "ɣ", "h", "ʔ", "q", "sˤ", "dˤ", "tˤ", "zˤ", "w") or c == "r" and v not in ("i", "iː", "e", "eː")):
@@ -822,7 +984,7 @@ class Symbols:
         self.extra = {unicodedata.normalize("NFD", k): v for k, v in (extra or {}).items()}   # the model's own spellings
         self._memo = {}
         self.geminates = "bː" in self.id
-        self.back = "ɑ" in self.id and "ħ" in self.id
+        self.back = "ɑ" in self.id and "ħ" in self.id and "sˤ" in self.id     # the Egyptian model's are given by dialect_word
         self.longest = max(len(s) for s in self.id)
 
     def __contains__(self, s):
