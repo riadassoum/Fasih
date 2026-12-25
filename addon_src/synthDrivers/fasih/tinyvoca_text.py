@@ -384,6 +384,10 @@ def arabic_pieces(text, dialect=None):
                 ph = ["l" if p == "lˤ" else p for p in ph]
         if s is None:
             s = stress_at(ph)
+        if dialect == "apc" and not initial and ph[0] == "i" and len(ph) > 2 and ph[1] not in _VOWELS and out[-1][0] == "word":
+            # «بنت الجيران»: the vowel that links the two words ends the first one, as these models learned it
+            out[-1] = ("word", out[-1][1] + [("i", 0)])
+            ph, s = ph[1:], s - 1 if s else s
         out.append(("word", [(p, 1 if k == s else 0) for k, p in enumerate(ph)]))
         initial = False
     return out
@@ -431,7 +435,7 @@ def _data():
         with open(os.path.join(here, "tinyvoca_dialects.json"), encoding="utf-8") as f:
             d = json.load(f)
         lists = {}
-        for name in ("arz", "msa"):
+        for name in ("arz", "msa", "apc"):
             with open(os.path.join(here, "tinyvoca_%s.dat" % name), "rb") as f:
                 lists[name] = _Words(zlib.decompress(f.read()))
         _DATA.update(words=d["words"], q={k: set(v) for k, v in d["q"].items()}, **lists)
@@ -488,7 +492,9 @@ def _put(units, marks):
         return False
     if any(SHADDA in m and SHADDA not in x for (_c, m), (_d, x) in zip(units, marks)):
         return False
-    for u, (_c, x) in zip(units, marks):
+    for u, (c, x) in zip(units, marks):
+        if u[0] == "ا" and c in "أإآ":
+            u[0] = c                                      # الاحد: the hamza left out in typing
         if not u[1] - {SHADDA}:
             u[1] |= x
     return True
@@ -585,6 +591,46 @@ def _egyptian(bare):
                 if q[0] == "i":
                     q, st = q[1:], st - 1 if st else st
             return head + q, st + len(head) if st is not None else None
+    return None
+
+
+def _levantine(bare):
+    """An unvowelled word's sounds in the towns of the Levant, from Maknuune's words (CC BY-SA 4.0): the word itself, or with
+    a pronoun, the article or a proclitic taken off."""
+    apc = _data()["apc"]
+    p = apc.get(bare) or apc.get(bare.translate(_SKEL))
+    if p:
+        return _sounds(p)[0]
+    if len(bare) > 4 and bare.startswith("ال"):
+        q = _levantine(bare[2:])
+        return ["a", q[0] if bare[2] in _SUN else "l"] + q if q and q[0] not in _VOWELS else None
+    if len(bare) > 4 and bare.startswith("لل"):
+        q = _levantine(bare[2:])
+        return ["l", "i", q[0] if bare[2] in _SUN else "l"] + q if q and q[0] not in _VOWELS else None
+    if len(bare) > 5 and bare[:3] in ("وال", "بال", "هال", "عال", "فال", "كال"):
+        q = _levantine(bare[3:])
+        head = {"و": ["w", "i"], "ب": ["b", "i"], "ه": ["h", "a"], "ع": ["ʕ", "a"], "ف": ["f", "a"], "ك": ["k", "a"]}[bare[0]]
+        return head + [q[0] if bare[3] in _SUN else "l"] + q if q and q[0] not in _VOWELS else None
+    for tail, said in _PRONOUNS["apc"] + [("ه", ("o",))]:
+        stem = bare[:-len(tail)]
+        if len(stem) < 3 or not bare.endswith(tail):
+            continue
+        q = apc.get(stem)
+        if q:
+            q = _sounds(q)[0]
+            if q[-1] not in _VOWELS:
+                return q + list(said)
+        elif stem.endswith("ت"):                      # سيارتي: her ة is a t before a pronoun
+            q = apc.get(stem[:-1] + "ة")
+            if q:
+                q = _sounds(q)[0][:-1]
+                joined = said[0] in _VOWELS and len(q) > 1 and (q[-2] in _VOWELS)
+                return q + (["t"] if joined else ["i", "t"]) + list(said)
+    if len(bare) > 3 and bare[0] in "وفبل":
+        q = _levantine(bare[1:])
+        if q:
+            return {"و": ["w"], "ف": ["f"], "ب": ["b"], "ل": ["l"]}[bare[0]] + ([] if q[0] in _VOWELS else ["i"] if bare[0] in "بل" else ["a"]) + (
+                q[1:] if q[0] == "ʔ" and bare[1] == "ا" else q)
     return None
 
 
@@ -735,8 +781,8 @@ def _fill(units, dialect):
             and not (c in "وي" and i) and not (c == "ل" and i and units[i - 1][0] in "اٱ")]
     if not need:
         return
-    for source in ("arz", "msa") if dialect == "arz" else ("msa", "arz"):
-        # Egyptian first for Egyptian; formal words first for the others, whose models learned them so
+    for source in {"arz": ("arz", "msa"), "apc": ("apc", "msa", "arz"), "ars": ("msa", "apc", "arz")}[dialect]:
+        # each dialect's own words first; Saudi has no such list: the formal words, which its model learned, then its neighbours'
         if source == "msa":
             got = _formal_word(bare)
             if got and _put(units, got):
@@ -749,6 +795,10 @@ def _fill(units, dialect):
                     else:
                         units[-1][1].add(DAMMA)                  # كتابه: his book
                 return
+        elif source == "apc":
+            got = _levantine(bare)
+            if got and _voweled(units, _plain(got)):
+                return
         else:
             got = _egyptian(bare)
             if got and _voweled(units, _plain(got[0])):
@@ -759,7 +809,8 @@ def _fill(units, dialect):
 def known(dialect):
     """For with_typed: whether a dialect's lists have a word (its skeleton)."""
     lex = _data()["words"][dialect]
-    return lambda key: key in lex or bool(_egyptian(key)) and (dialect == "arz" or not _formal_word(key))
+    return lambda key: key in lex or (dialect == "apc" and bool(_levantine(key))) or bool(
+        _egyptian(key)) and (dialect == "arz" or not _formal_word(key))
 
 
 def in_lexicon(dialect):
@@ -790,7 +841,7 @@ def _formal(bare, dialect):
 
 _PRONOUNS = {
     "arz": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("ك", ("a", "k")), ("ي", ("i",))],
-    "apc": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("كم", ("k", "u", "m")), ("ك", ("a", "k")), ("ي", ("i",))],
+    "apc": [("ها", ("h", "a")), ("هم", ("h", "o", "n")), ("نا", ("n", "a")), ("كم", ("k", "o", "n")), ("كن", ("k", "o", "n")), ("ك", ("a", "k")), ("ي", ("i",))],
     "ars": [("ها", ("h", "a")), ("هم", ("h", "u", "m")), ("نا", ("n", "a")), ("كم", ("k", "u", "m")), ("ك", ("i", "k")), ("ي", ("i",))],
 }
 _SHORTENED = {"إلى": ("ʔ", "i", "l", "a"), "إل": ("ʔ", "i", "l", "a"), "عل": ("ʕ", "a", "l", "a"), "حت": ("ħ", "a", "t", "t", "a")}
@@ -839,7 +890,7 @@ def _dialect_word(word, dialect, initial, after_vowel):
     al = exact.startswith("ال")
     if bare in lex and not typed:
         out, st = _sounds(lex[bare])
-        if al and out[0] in ("a", "e", "ʔ", "i") and "l" in out[1:3]:
+        if al and (out[0] in ("a", "e", "ʔ", "i") and "l" in out[1:3] or out[0] in ("a", "e") and out[1:2] == out[2:3]):
             return article(out, st)
         return out, st
     if not given:
@@ -872,6 +923,10 @@ def _dialect_word(word, dialect, initial, after_vowel):
                 rest, _st = _sounds(lex[stem])
                 if rest[-1] not in _VOWELS:
                     return rest + list(said), None
+        if dialect == "apc":
+            out = _levantine(exact)
+            if out:
+                return article(out, None) if al and out[0] == "a" else (out, None)
     _fill(u, dialect)
     # --- the ending: no case, no tanween (but in شكرًا and its like), the pronouns in the dialect's form
     allah = bare in _ROOT_H and "لل" in bare

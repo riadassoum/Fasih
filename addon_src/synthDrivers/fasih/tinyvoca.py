@@ -37,7 +37,12 @@ PREFIX = "tinyvoca:"
 RATE = 24000
 MANIFEST = "tinyvoca.json"
 CAL_VERSION = 1
-MODEL_SPEED_MAX = 1.4        # the model itself speaks clearly up to about 1.5 times its pace; Sonic does the rest
+MODEL_SPEED_MAX = 1.4        # how much faster the model itself is ever asked to speak; Sonic does the rest
+# The model counts time in steps of 10.7 ms: asked to hurry, it rounds a short haraka down to almost nothing. So it keeps its own
+# pace, and Sonic speeds it up, until the speed is so high that whole sounds would be dropped (letters misheard over 4 voices, the
+# model hurrying / keeping its pace / WSOLA: 7.1% / 3.7% at 1.4 times, 18.6 / 14.6 / 20.7 at 2.3, 49.7 / 56.9 / 63.9 at 3.2)
+MODEL_KEEPS_PACE = 2.4
+MODEL_HURRIES = 3.0
 MODEL_SPEED_MIN = 0.75
 
 # languages for which a text is measured (the others are measured on a line of eSpeak's own reading of English names)
@@ -606,10 +611,18 @@ def payload(ids, stress, voice, speed, pitch_shift, pitch_range=1.0):
     return struct.pack("<i%di%dii3f" % (n, n), n, *ids, *stress, voice, speed, pitch_shift, pitch_range)
 
 
+def model_speed(tempo):
+    """How fast the model speaks when the voice is to be `tempo` times its own pace; Sonic does what is left."""
+    if tempo <= 1.0:
+        return max(MODEL_SPEED_MIN, tempo)
+    part = (tempo - MODEL_KEEPS_PACE) / (MODEL_HURRIES - MODEL_KEEPS_PACE)
+    return 1.0 + (MODEL_SPEED_MAX - 1.0) * max(0.0, min(1.0, part))
+
+
 def say(h, job, cancel=None):
     """Yields a job's sound (with the host's lock held and its process running)."""
     parts = tt.split_long(h.pieces(job["text"]))
-    speed = max(MODEL_SPEED_MIN, min(MODEL_SPEED_MAX, job["tempo"]))
+    speed = model_speed(job["tempo"])
     shift, resample = (math.log(job["pitch"]), 1.0) if not h.entry.get("no_pitch") else (0.0, job["pitch"])
     for k, part in enumerate(parts):
         if cancel is not None and cancel.is_set():
