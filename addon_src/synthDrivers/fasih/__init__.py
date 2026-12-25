@@ -1340,16 +1340,34 @@ class _EitherSet:
 _prepare_lock = threading.Lock()     # one sentence is prepared at a time, also when a stopped one is still finishing
 
 
-def _prepare_piece(piece, cancel, numbers=True):
+def _fit(typed, given, reading):
+    """3.2: what a Tiny-voca voice needs of Fasih's prepared text (Engine.fit); the text as it is if that fails."""
+    try:
+        from . import tinyvoca
+        o = arabic_pipeline.options
+        try:
+            made = []
+            typed = arabic_pipeline.dm.thaw(arabic_pipeline.dm.apply_user_dictionary(typed, made), made)   # its harakat are the user's too
+        except Exception:
+            log.debugWarning("Fasih: pronunciation dictionary", exc_info=True)
+        return tinyvoca.Engine.fit(typed, given, reading, o.get("pausal_ending", True) and not o.get("full_case", False))
+    except Exception:
+        log.error("Fasih: the harakat of a Tiny-voca voice's text", exc_info=True)
+        return given
+
+
+def _prepare_piece(piece, cancel, numbers=True, reading=None):
     try:
         with _prepare_lock:
-            return arabic_pipeline.process(piece, diacritize=True, is_cancelled=cancel.is_set, mark_numbers=numbers)
+            new = arabic_pipeline.process(piece, diacritize=not reading or reading["harakat"] != "own",
+                                          is_cancelled=cancel.is_set, mark_numbers=numbers)
+        return _fit(piece, new, reading) if reading else new
     except Exception:
         log.error("Fasih: text pipeline failed", exc_info=True)
         return piece
 
 
-def _prepare_ahead(piece, cancel, numbers=True):
+def _prepare_ahead(piece, cancel, numbers=True, reading=None):
     """2.2: diacritizes a sentence on a thread of its own while the one before it is spoken. Returns (thread, result);
     the result list stays empty when the work was stopped or failed, and the sentence is then prepared again."""
     out = []
@@ -1357,7 +1375,7 @@ def _prepare_ahead(piece, cancel, numbers=True):
     def work():
         if cancel.is_set():
             return
-        r = _prepare_piece(piece, cancel, numbers)
+        r = _prepare_piece(piece, cancel, numbers, reading)
         if not cancel.is_set():
             out.append(r)
     t = threading.Thread(target=work, name="FasihPrepareAhead", daemon=True)
@@ -2169,6 +2187,18 @@ class SynthDriver(SynthDriver):
             self._neural_seen = (time.time(), lst)
         return lst
 
+    # 3.2: other languages written in Arabic letters: a downloaded voice of one can be the main voice, and reads such text by
+    # its own language's rules, never through the Arabic ones (no diacritizer, no Arabic numbers, dates or dictionary)
+    _ARABIC_LETTERS = {"fa", "prs", "pes", "ur", "ps", "sd", "ug", "ckb", "ks", "pnb", "azb"}
+
+    def _own_rules(self, voice):
+        """The language of a downloaded voice that is written in Arabic letters and is not Arabic, else None."""
+        if not voice or not voice.startswith(_EXT_PREFIXES):
+            return None
+        lang = next((l for v, _n, l in self._neural_voices() if v == voice), "")
+        code = lang.replace("_", "-").split("-")[0].lower()
+        return code if code in self._ARABIC_LETTERS else None
+
     def _is_neural(self, voice):
         """2.2: a downloaded voice that runs outside RHVoice: a neural voice or a Cadence Pulse voice."""
         return bool(voice) and voice.startswith(_EXT_PREFIXES) and any(v[0] == voice for v in self._neural_voices())
@@ -2539,13 +2569,18 @@ class SynthDriver(SynthDriver):
         """The language NVDA's symbol names are wanted in, or None for the one NVDA chose; on Automatic a pair, for the
         symbols in Arabic and in Latin text"""
         v = arabic_pipeline.options.get("symbols_voice", "auto")
+        main = self._own_rules(self.__profile) or "ar"       # 3.2: a Persian main voice says Persian names
         if v == "primary":
-            return "ar"
+            return main
         if v == "auto":
             if arabic_pipeline.options.get("mixed_priority", "auto") == "arabic":
-                return "ar", None                      # «Arabic first»: symbols in Arabic
+                return main, None                      # «Arabic first»: symbols in Arabic
             bilingual = self.__voice_languages.get(self.__profile.split("+")[0], "").upper().endswith("_EN")
-            return "ar", "en" if bilingual else self._secondary_locale()
+            try:
+                r = self._tiny.reading(self.__profile) if self.__profile.startswith("tinyvoca:") else None
+            except Exception:
+                r = None
+            return main, "en" if bilingual or r and r["bilingual"] else self._secondary_locale()
         return self._secondary_locale()
 
     def _secondary_locale(self):
@@ -2671,6 +2706,17 @@ class SynthDriver(SynthDriver):
             # 2.2: a downloaded voice removed while in use (Remove checked): a Fasih voice reads until another is chosen
             ar = self._arabic_voices()
             primary = "Aseel" if "Aseel" in ar else (ar[0] if ar else primary)
+        own = self._own_rules(primary)            # 3.2: a main voice of Persian, Urdu...: its own rules, not Arabic's
+        for engine in (getattr(self, "_phonon", None), getattr(self, "_tiny", None)):
+            if engine is not None:
+                engine.main = primary if own and self._ext(primary) is engine else ""
+        # 3.2: how a Tiny-voca Arabic voice's text is prepared (its dialect, the harakat typed, its own English)
+        reading = None
+        if primary and primary.startswith("tinyvoca:") and not own:
+            try:
+                reading = self._tiny.reading(primary)
+            except Exception:
+                log.error("Fasih: Tiny-voca settings", exc_info=True)
         secondary = self._secondary_profile()
         # a French secondary voice: liaison and abbreviations written for it (fr_prep)
         arabic_pipeline.options["lone_alif_tanween"] = primary.lower().startswith("khaled") and "premium" not in primary.lower()   # 3.1: the engine fixes the premium one
@@ -2732,7 +2778,7 @@ class SynthDriver(SynthDriver):
                 # 3.1: the secondary voice's own speed, on the main one's scale: 50 steps are twice as fast or half as fast
                 v_rate = rate if voice == primary else rate + second_rate
                 if self._is_neural(voice):
-                    secondary = any(v == voice and lang != "ar" for v, _l, lang in self._neural_voices())
+                    secondary = voice != primary and any(v == voice and lang != "ar" for v, _l, lang in self._neural_voices())
                     if self._neural_say(voice, items, final, v_rate, pitch, volume, boost, may_fail=True) is not False:
                         spoke[0] = True
                         return
@@ -2745,6 +2791,10 @@ class SynthDriver(SynthDriver):
                         # instead of NVDA going silent, says so once, and the Fasih menu names the voice at next start
                         failed_voice, voice = voice, self._fallback_arabic_voice()
                         if voice:
+                            if own:             # an Arabic voice stands in: the text goes through the Arabic rules after all
+                                items = [arabic_pipeline.process(x, diacritize=True, is_cancelled=cancel.is_set) if isinstance(x, str) else x for x in items]
+                            if reading:
+                                items = [re.sub("[\ue010\ue011]", "", x) if isinstance(x, str) else x for x in items]
                             items = self._fallback_notice(failed_voice, voice) + list(items)
                     if not voice:
                         self.__player.skip_message(b"", final)
@@ -2811,6 +2861,14 @@ class SynthDriver(SynthDriver):
 
             def emit_latin(chunk, number=False):
                 v = latin[0]
+                if reading and reading["bilingual"] and explicit[0] is None and not (
+                        number and arabic_pipeline.numbers_voice() == "secondary"
+                        or arabic_pipeline.options.get("symbols_voice", "auto") == "secondary" and arabic_pipeline.only_symbol_names(chunk)):
+                    # 3.2: a bilingual Tiny-voca voice reads English in the same breath, as it was trained to
+                    if char_mode and chunk.strip():
+                        chunk = " ".join(_letter_in(c, "en") for c in chunk if not c.isspace())
+                    emit(primary, chunk)
+                    return
                 if not number and not char_mode and v and arabic_pipeline.numbers_voice() == "primary" \
                         and _NUMBER_IN_LATIN.search(chunk):
                     # 3.1: numbers in Latin text, when the main voice is to read them
@@ -2818,7 +2876,7 @@ class SynthDriver(SynthDriver):
                     for m in _NUMBER_IN_LATIN.finditer(chunk):
                         if chunk[pos:m.start()].strip():
                             emit_latin(chunk[pos:m.start()], number=True)
-                        said = arabic_pipeline.process(m.group(0), diacritize=True, is_cancelled=cancel.is_set)
+                        said = m.group(0) if own else arabic_pipeline.process(m.group(0), diacritize=True, is_cancelled=cancel.is_set)
                         emit(primary, said.strip() + " ")
                         pos = m.end()
                     if chunk[pos:].strip():
@@ -2868,7 +2926,7 @@ class SynthDriver(SynthDriver):
                 elif bi:
                     emit(primary, _en_bilingual(chunk))  # its own English lexicon (with the homograph keys); numbers spelled in English
                 elif not v:
-                    emit(primary, arabic_pipeline.latin_to_arabic(chunk))
+                    emit(primary, chunk if own else arabic_pipeline.latin_to_arabic(chunk))
                 elif fr:
                     emit(v, _fr(chunk))
                 elif self.__voice_languages.get(v, "").lower().startswith("en"):
@@ -2877,6 +2935,20 @@ class SynthDriver(SynthDriver):
                     emit(v, _en(chunk, homographs="gb" not in vl, day_first="gb" in vl or vl.startswith("ar")))
                 else:
                     emit(v, _other_prep(self.__voice_languages.get(v, ""), chunk))
+
+            def emit_own(voice, text):
+                """3.2: text as it is written, for a voice whose language has Arabic letters and rules of its own (Persian,
+                Urdu); its Latin words go to the secondary voice."""
+                if not any(c.isalpha() for c in text):
+                    emit(voice, text)
+                    return
+                for is_ar, chunk in _split_by_script(text):
+                    if is_ar:
+                        emit(voice, chunk)
+                    else:
+                        was, latin[0] = latin[0], secondary if latin[0] == voice else latin[0]
+                        emit_latin(chunk)
+                        latin[0] = was
 
             for item in seq:
                 if cancel.is_set():
@@ -2900,6 +2972,12 @@ class SynthDriver(SynthDriver):
                     # 2.1: NVDA sends a name, a role and a position as separate pieces; joined with nothing in
                     # between, "Fasih.nvda-addon" and "1 of 4249" became "addonone of"
                     cur[1][-1] += " "
+                if isinstance(item, str):
+                    # the main voice's own language, or a passage tagged with one an installed voice has (a Persian page)
+                    reader = explicit[0] if explicit[0] and self._own_rules(explicit[0]) else primary if own else None
+                    if reader:
+                        emit_own(reader, item)
+                        continue
                 if isinstance(item, str) and not char_mode and (len(item) > 300 or len(_sentences(item)) > 1):
                     # a long text (say all, a whole page) is prepared and spoken sentence
                     # group by sentence group: speech starts after the first one, and a
@@ -2915,11 +2993,11 @@ class SynthDriver(SynthDriver):
                             new = ahead[1][0] if ahead[1] else None
                             ahead = None
                         if new is None:
-                            new = _prepare_piece(piece, cancel, bool(secondary))
+                            new = _prepare_piece(piece, cancel, bool(secondary), reading)
                         if n_piece + 1 < len(pieces):
                             # 2.2: the next sentence is diacritized while this one is spoken, so the voice goes on to
                             # it without waiting for its harakat
-                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel, bool(secondary))
+                            ahead = _prepare_ahead(pieces[n_piece + 1], cancel, bool(secondary), reading)
                         for is_ar, chunk in _split_by_voice(new):
                             emit_run(is_ar, chunk)
                         if cancel.is_set():
@@ -2932,8 +3010,10 @@ class SynthDriver(SynthDriver):
                     try:
                         # 2.2: a stop reaches the diacritizer for short text too, not only for long text
                         with _prepare_lock:
-                            new = arabic_pipeline.process(item, diacritize=not char_mode, is_cancelled=cancel.is_set,
-                                                          mark_numbers=bool(secondary))
+                            new = arabic_pipeline.process(item, diacritize=not char_mode and not (reading and reading["harakat"] == "own"),
+                                                          is_cancelled=cancel.is_set, mark_numbers=bool(secondary))
+                        if reading and not char_mode:
+                            new = _fit(item, new, reading)
                     except Exception:
                         log.error("Fasih: text pipeline failed", exc_info=True)
                         new = item
@@ -3014,10 +3094,11 @@ class SynthDriver(SynthDriver):
         ar = self._arabic_voices() or self.__profiles
         out = OrderedDict((p, VoiceInfo(p, self._voice_label(p), self.__voice_languages[p])) for p in ar)
         for v, label, lang in self._neural_voices():
-            if lang != "ar":
+            own = self._own_rules(v)         # 3.2: Persian, Urdu: main voices too
+            if lang != "ar" and not own:
                 continue                     # English neural voices are secondary voices
             # 2.2: downloaded neural and Cadence Pulse voices, tagged like compact and premium ones
-            out[v] = VoiceInfo(v, "%s, %s" % (label, self._ext_tag(v)), "ar")
+            out[v] = VoiceInfo(v, "%s, %s" % (label, self._ext_tag(v)), own or "ar")
         return out
 
     def _voice_label(self, p):
@@ -3048,6 +3129,9 @@ class SynthDriver(SynthDriver):
         code = full.split("_")[0]
         if not code or code == "ar":
             return None
+        main = self.__profile or ""
+        if self._own_rules(main) == code:
+            return main                       # 3.2: the main voice's own language (Persian, Urdu)
         sec = self._secondary_profile()
         for v, _l, lang_n in self._neural_secondaries():
             if v == sec and lang_n.lower()[:2] == code:
@@ -3188,7 +3272,7 @@ class SynthDriver(SynthDriver):
 
     def _get_language(self):
         if self.__profile and self.__profile.startswith(_EXT_PREFIXES):
-            return "ar"
+            return self._own_rules(self.__profile) or "ar"
         return self.__voice_languages[self.__profile.split("+")[0]]
 
     def _get_rate(self):
@@ -3226,7 +3310,8 @@ class SynthDriver(SynthDriver):
                 _wanted_set("primary", None)          # a voice that is installed: nothing to bring back
         elif voice and not self._standalone:
             _wanted_set("primary", voice)
-        if self._is_neural(voice) and any(v == voice and lang != "ar" for v, _l, lang in self._neural_voices()):
+        if self._is_neural(voice) and not self._own_rules(voice) and any(
+                v == voice and lang != "ar" for v, _l, lang in self._neural_voices()):
             # an English neural voice reads text in other languages, as the secondary voice; Arabic is never read with it
             log.debugWarning("Fasih: %s is a secondary voice, not Fasih's voice; keeping %s" % (voice, self.__profile))
         elif self._is_neural(voice):

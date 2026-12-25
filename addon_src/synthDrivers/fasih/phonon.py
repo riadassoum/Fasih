@@ -800,6 +800,13 @@ class Engine:
 
     background = False   # 3.0: the Convert text to audio window's engine: its helpers run below normal priority
 
+    main = ""            # 3.2: the main voice when it is not an Arabic one (Persian, Urdu)
+
+    def role(self, key, lang):
+        """Whether a model is the main voice's: Fasih's Arabic voice, or the voice of a language written in Arabic letters
+        when one is the main voice."""
+        return key == parse(self.main)[0] if self.main else lang == "ar"
+
     def host(self, voice, second=False):
         """The voice's model's host; second: another copy of it, which makes the next piece of a long text."""
         if second:
@@ -841,10 +848,10 @@ class Engine:
             if key in self.hosts2:
                 self.hosts2.pop(key).close()
         if h is None:
-            role = lang == "ar"
+            role = self.role(key, lang)
             for other in list(self.hosts):
-                # one model per role in memory: the Arabic voice's and the secondary voice's
-                if (self.hosts[other].lang == "ar") == role:
+                # one model per role in memory: the main voice's and the secondary voice's
+                if self.role(other, self.hosts[other].lang) == role:
                     self.hosts.pop(other).close()
                     if other in self.hosts2:
                         self.hosts2.pop(other).close()

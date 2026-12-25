@@ -3902,18 +3902,90 @@ def _tiny_read(tm, repo):
 		lang = tm.primary_language(langs[0]) if langs else ""
 		if len(langs) > 1 and "ʕ" in symbols and "ħ" in symbols:
 			lang = "ar"
+		names_of = {"arz": "arz", "apc": "apc", "ajp": "apc", "ars": "ars", "acw": "ars"}      # a dialect Fasih has the rules of
+		dialect = next((names_of[x] for x in langs if x in names_of), None) or next((v for k, v in (
+			("egyptian", "arz"), ("levantine", "apc"), ("syrian", "apc"), ("lebanese", "apc"), ("saudi", "ars")) if k in repo.lower()), None)
+		if dialect or lang in ("arb", "ary", "acm", "afb", "aeb", "arq"):
+			lang = "ar"
 		entry = {"key": "x-" + re.sub(r"[^a-z0-9\-]+", "-", repo.lower()), "title": repo.split("/")[1], "language": lang, "author": repo.split("/")[0],
 			"repo": repo, "revision": sha, "file": name, "license": str(card.get("license") or ""), "size": int(files[name]["size"]),
 			"sha256": files[name]["lfs"]["sha256"], "symbols": symbols, "untested": True,
 			"voices": [{"id": re.sub(r"[^\w\-]+", "_", v), "n": i, "style": v, "gender": ""} for i, v in enumerate(names)]}
 		if isinstance(inputs, list) and "pitch_shift" not in inputs:
 			entry["no_pitch"] = True
+		if dialect:
+			entry["dialect"] = dialect
 		return entry if tm.front_end(entry) else None
 	return None
 
 
 def _tiny_url(e):
 	return e.get("url") or _TV_FILE % (e["repo"], e["revision"], requests.utils.quote(e["file"]))
+
+
+class TinySettingsDialog(wx.Dialog):
+	"""Tiny-voca voices > Settings: how the Arabic ones read. Fasih's own settings (rate, pitch, the pause at the end of a
+	sentence, Full case endings, the dictionary) apply to them as to every Fasih voice."""
+
+	SOURCES = ("own", "both", "diacritizer")
+
+	def __init__(self, parent):
+		super().__init__(parent, title=_("Tiny-voca settings"))
+		self.tm = _tiny_module()
+		self.base = self.tm.folder()
+		s = self.tm.settings(self.base)
+		sizer = wx.BoxSizer(wx.VERTICAL)
+
+		def note(text):
+			t = wx.StaticText(self, label=text)
+			t.Wrap(520)
+			sizer.Add(t, flag=wx.LEFT | wx.RIGHT, border=8)
+		self.dialects = wx.CheckBox(self, label=_("&Dialect voices speak their own dialect"))
+		self.dialects.SetValue(s["dialects"])
+		sizer.Add(self.dialects, flag=wx.ALL, border=8)
+		note(_("Checked: the Egyptian, Levantine and Saudi voices read with the sounds, words and endings of their dialect. Not "
+			"checked: they read Modern Standard Arabic, like every other Arabic voice."))
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		row.Add(wx.StaticText(self, label=_("&Harakat in a dialect come from:")), flag=wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, border=6)
+		self.harakat = wx.Choice(self, choices=[_("the dialect's own words"), _("the dialect's own words, then Fasih's diacritizer"),
+			_("Fasih's diacritizer")])
+		self.harakat.SetSelection(self.SOURCES.index(s["harakat"]))
+		row.Add(self.harakat)
+		sizer.Add(row, flag=wx.ALL, border=8)
+		note(_("The harakat you write, and those of your pronunciation dictionary, always come first, in every voice. The second "
+			"choice vowels only the words the dialect's lists do not have."))
+		self.bilingual = wx.CheckBox(self, label=_("&Bilingual voices read English themselves"))
+		self.bilingual.SetValue(s["bilingual"])
+		sizer.Add(self.bilingual, flag=wx.ALL, border=8)
+		note(_("Not checked: the secondary voice reads it, as with the other Arabic voices. The Levantine voices read French too."))
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		row.Add(wx.StaticText(self, label=_("&Liveliness of all Tiny-voca voices:")), flag=wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, border=6)
+		self.lively = wx.Slider(self, value=s["liveliness"], minValue=0, maxValue=200)
+		self.lively.SetName(_("Liveliness"))
+		row.Add(self.lively, proportion=1)
+		sizer.Add(row, flag=wx.EXPAND | wx.ALL, border=8)
+		note(_("How much the voice rises and falls; 100 is the voice as its author made it."))
+		self.measure = wx.Button(self, label=_("&Measure the voices again"))
+		self.measure.SetToolTip(_("Models Fasih was not tested with are matched to its voices in loudness and speed the first time they speak; this does it again."))
+		self.measure.Bind(wx.EVT_BUTTON, self.onMeasure)
+		sizer.Add(self.measure, flag=wx.ALL, border=8)
+		sizer.Add(self.CreateButtonSizer(wx.OK | wx.CANCEL), flag=wx.ALIGN_RIGHT | wx.ALL, border=8)
+		self.Bind(wx.EVT_CHECKBOX, lambda e: self.harakat.Enable(self.dialects.GetValue()), self.dialects)
+		self.harakat.Enable(s["dialects"])
+		self.Bind(wx.EVT_BUTTON, self.onOk, id=wx.ID_OK)
+		self.SetSizerAndFit(sizer)
+		self.CentreOnScreen()
+		self.dialects.SetFocus()
+
+	def onMeasure(self, evt):
+		self.tm.update_manifest(self.base, lambda m: m.__setitem__("cal", {}))
+		ui.message(_("Each Tiny-voca voice Fasih was not tested with will be measured again the next time it speaks."))
+
+	def onOk(self, evt):
+		new = {"dialects": self.dialects.GetValue(), "harakat": self.SOURCES[max(0, self.harakat.GetSelection())],
+			"bilingual": self.bilingual.GetValue(), "liveliness": int(self.lively.GetValue())}
+		self.tm.update_manifest(self.base, lambda m: m.__setitem__("settings", new))
+		self.EndModal(wx.ID_OK)
 
 
 class TinyVoicesDialog(wx.Dialog):
@@ -3930,8 +4002,8 @@ class TinyVoicesDialog(wx.Dialog):
 		intro = wx.StaticText(self, label=_(
 			"Tiny-voca voices are very small neural voices (most are about 21 MB, for one voice or for many) that people publish for free in "
 			"many languages. They are optional and are not part of Fasih: nothing is downloaded until you check a model and press "
-			"Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours; the others are secondary "
-			"voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."))
+			"Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours. Persian and Urdu ones can be "
+			"Fasih's voice too, and read by their own language's rules. The others are secondary voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."))
 		intro.Wrap(560)
 		sizer.Add(intro, flag=wx.ALL, border=8)
 		row = wx.BoxSizer(wx.HORIZONTAL)
@@ -3951,13 +4023,15 @@ class TinyVoicesDialog(wx.Dialog):
 		self.installButton = wx.Button(self, label=_("&Download checked"))
 		self.removeButton = wx.Button(self, label=_("&Remove checked"))
 		self.pageButton = wx.Button(self, label=_("Open its &web page"))
+		self.settingsButton = wx.Button(self, label=_("&Settings..."))
 		close = wx.Button(self, wx.ID_CLOSE, _("&Close"))
-		for b in (self.installButton, self.removeButton, self.pageButton, close):
+		for b in (self.installButton, self.removeButton, self.pageButton, self.settingsButton, close):
 			buttons.Add(b, flag=wx.RIGHT, border=6)
 		sizer.Add(buttons, flag=wx.ALIGN_RIGHT | wx.ALL, border=8)
 		self.Bind(wx.EVT_BUTTON, self.onInstall, self.installButton)
 		self.Bind(wx.EVT_BUTTON, self.onRemove, self.removeButton)
 		self.Bind(wx.EVT_BUTTON, self.onPage, self.pageButton)
+		self.Bind(wx.EVT_BUTTON, self.onSettings, self.settingsButton)
 		self.Bind(wx.EVT_BUTTON, lambda e: self.Close(), close)
 		self.Bind(wx.EVT_CHOICE, lambda e: self.refresh(), self.language)
 		self.Bind(wx.EVT_CHECKLISTBOX, self.onToggle, self.list)
@@ -4092,6 +4166,11 @@ class TinyVoicesDialog(wx.Dialog):
 		self.describe()
 		ui.message(_("checked") if on else _("not checked"))
 
+	def onSettings(self, evt):
+		dlg = TinySettingsDialog(self)
+		dlg.ShowModal()
+		dlg.Destroy()
+
 	def onPage(self, evt):
 		e = self._current()
 		if e:
@@ -4157,7 +4236,9 @@ class TinyVoicesDialog(wx.Dialog):
 			shutil.rmtree(tmp, ignore_errors=True)
 			self.refresh()
 		got = {self.tm.primary_language(e["language"]) for e in chosen}
-		if "ar" in got:
+		if got & {"fa", "ur"}:
+			ui.message(_("The voices are ready. Choose an Arabic, Persian or Urdu one in NVDA's Speech settings, and any other as the secondary voice; their names end in Tiny-voca."))
+		elif "ar" in got:
 			ui.message(_("The voices are ready. Choose an Arabic one in NVDA's Speech settings, and any other as the secondary voice; their names end in Tiny-voca."))
 		else:
 			ui.message(_("The voices are ready. Choose one as the secondary voice in NVDA's Speech settings; their names end in Tiny-voca."))

@@ -391,6 +391,7 @@ static int speak(void) {
 
 /* ---- eSpeak NG: text -> IPA ---- */
 static char *(*esp_to_ph)(const void **, int, int);
+static int (*esp_voice)(const char *);
 static int read_text(char *dst, uint32_t cap) {
     uint32_t n;
     if (!rd(&n, 4) || n >= cap) return 0;
@@ -398,6 +399,14 @@ static int read_text(char *dst, uint32_t cap) {
     dst[n] = 0;
     return 1;
 }
+/* 'V': the language the next texts for eSpeak are in (a bilingual voice reads English, or French) */
+static int language(void) {
+    char name[64];
+    if (!read_text(name, sizeof name)) return 0;
+    if (esp_voice) esp_voice(name);
+    return 1;
+}
+
 static int phonemes(int mode) {
     static char text[MAX_TEXT];
     if (!read_text(text, sizeof text)) return 0;
@@ -485,7 +494,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "tiny_host: eSpeak NG could not be loaded\n");
             esp_to_ph = NULL;
             ready = 2;
-        }
+        } else esp_voice = voice;
     }
     wr_u32(ready);
     fflush(out_f);
@@ -494,6 +503,7 @@ int main(int argc, char **argv) {
         if (c == EOF || c == 'Q') break;
         if (c == 'S') { if (!speak()) break; }
         else if (c == 'P' || c == 'N') { if (!phonemes(c == 'P' ? 0x02 : 0)) break; }
+        else if (c == 'V') { if (!language()) break; }
         else if (c == 'C') continue;          /* a stop that came when nothing was spoken */
         else break;
     }

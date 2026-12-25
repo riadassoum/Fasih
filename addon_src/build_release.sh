@@ -55,7 +55,7 @@ cp "$HERE/neural_host/neural_host.exe" "$D/"
 cp "$HERE/synthDrivers/fasih/phonon.py" "$HERE/synthDrivers/fasih/phonon_reference.json" "$HERE/phonon_host/phonon_host.exe" "$D/"
 # 3.2: Tiny-voca voices are an optional download too (Fasih menu > Tiny-voca voices); what ships is their runner
 # (tiny_host/tiny_host.c), the text rules, and the list of the models Fasih was tested with
-cp "$HERE/synthDrivers/fasih/tinyvoca.py" "$HERE/synthDrivers/fasih/tinyvoca_text.py" "$HERE/synthDrivers/fasih/tinyvoca_catalog.json" "$HERE/synthDrivers/fasih/tinyvoca_zh.json" "$HERE/tiny_host/tiny_host.exe" "$D/"
+cp "$HERE/synthDrivers/fasih/tinyvoca.py" "$HERE/synthDrivers/fasih/tinyvoca_text.py" "$HERE/synthDrivers/fasih/tinyvoca_catalog.json" "$HERE/synthDrivers/fasih/tinyvoca_zh.json" "$HERE/synthDrivers/fasih/tinyvoca_dialects.json" "$HERE/synthDrivers/fasih/tinyvoca_arz.dat" "$HERE/tiny_host/tiny_host.exe" "$D/"
 
 # languages and voices
 cp -r "$REPO/lang/Arabic" "$D/data/languages/"

@@ -2526,8 +2526,8 @@ msgstr "Voix Tin&y-voca..."
 msgid "Download very small neural voices that people publish, in Arabic and many other languages"
 msgstr "Télécharger de très petites voix neuronales publiées par divers auteurs, en arabe et dans beaucoup d'autres langues"
 
-msgid "Tiny-voca voices are very small neural voices (most are about 21 MB, for one voice or for many) that people publish for free in many languages. They are optional and are not part of Fasih: nothing is downloaded until you check a model and press Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours; the others are secondary voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."
-msgstr "Les voix Tiny-voca sont de très petites voix neuronales (environ 21 Mo pour la plupart, pour une seule voix ou pour plusieurs) que des auteurs publient gratuitement dans de nombreuses langues. Elles sont facultatives et ne font pas partie de Fasih : rien n'est téléchargé tant que vous n'avez pas coché un modèle et appuyé sur Télécharger les éléments cochés. Les voix arabes sont des voix Fasih et lisent les diacritiques de Fasih et les vôtres ; les autres sont des voix secondaires. Toutes ont le volume et le débit des voix de Fasih, et suivent son débit, sa hauteur et son volume."
+msgid "Tiny-voca voices are very small neural voices (most are about 21 MB, for one voice or for many) that people publish for free in many languages. They are optional and are not part of Fasih: nothing is downloaded until you check a model and press Download checked. Arabic ones are Fasih voices and read Fasih's diacritics and yours. Persian and Urdu ones can be Fasih's voice too, and read by their own language's rules. The others are secondary voices. All of them are as loud and as fast as Fasih's own voices, and follow its rate, pitch and volume."
+msgstr "Les voix Tiny-voca sont de très petites voix neuronales (environ 21 Mo pour la plupart, pour une seule voix ou pour plusieurs) que des auteurs publient gratuitement dans de nombreuses langues. Elles sont facultatives et ne font pas partie de Fasih : rien n'est téléchargé tant que vous n'avez pas coché un modèle et appuyé sur Télécharger les éléments cochés. Les voix arabes sont des voix Fasih et lisent les diacritiques de Fasih et les vôtres. Les voix persanes et ourdoues peuvent aussi être la voix de Fasih, et lisent selon les règles de leur propre langue. Les autres sont des voix secondaires. Toutes ont le volume et le débit des voix de Fasih, et suivent son débit, sa hauteur et son volume."
 
 msgid "Looking for newly published models..."
 msgstr "Recherche des modèles publiés récemment..."
@@ -2624,3 +2624,54 @@ msgstr "{n} modèle(s) publié(s) récemment ajouté(s) à la fin de la liste ;
 
 msgid "These voices need the engine the Neural voices use (ONNX Runtime by Microsoft, about {size}), so it will be downloaded too. Continue?"
 msgstr "Ces voix ont besoin du moteur des voix neuronales (ONNX Runtime de Microsoft, environ {size}) ; il sera donc téléchargé aussi. Continuer ?"
+
+msgid "The voices are ready. Choose an Arabic, Persian or Urdu one in NVDA's Speech settings, and any other as the secondary voice; their names end in Tiny-voca."
+msgstr "Les voix sont prêtes. Choisissez une voix arabe, persane ou ourdoue dans les paramètres Parole de NVDA, et toute autre comme voix secondaire ; leur nom se termine par « Tiny-voca »."
+
+msgid "Tiny-voca settings"
+msgstr "Paramètres Tiny-voca"
+
+msgid "&Dialect voices speak their own dialect"
+msgstr "Les voix &dialectales parlent leur propre dialecte"
+
+msgid "Checked: the Egyptian, Levantine and Saudi voices read with the sounds, words and endings of their dialect. Not checked: they read Modern Standard Arabic, like every other Arabic voice."
+msgstr "Coché : les voix égyptiennes, levantines et saoudiennes lisent avec les sons, les mots et les terminaisons de leur dialecte. Non coché : elles lisent en arabe standard moderne, comme toutes les autres voix arabes."
+
+msgid "&Harakat in a dialect come from:"
+msgstr "&Harakat d'un dialecte :"
+
+msgid "the dialect's own words"
+msgstr "les mots du dialecte lui-même"
+
+msgid "the dialect's own words, then Fasih's diacritizer"
+msgstr "les mots du dialecte, puis le diacritiseur de Fasih"
+
+msgid "Fasih's diacritizer"
+msgstr "le diacritiseur de Fasih"
+
+msgid "The harakat you write, and those of your pronunciation dictionary, always come first, in every voice. The second choice vowels only the words the dialect's lists do not have."
+msgstr "Les harakat que vous écrivez, et celles de votre dictionnaire de prononciation, passent toujours en premier, dans toutes les voix. Le deuxième choix ne vocalise que les mots absents des listes du dialecte."
+
+msgid "&Bilingual voices read English themselves"
+msgstr "Les voix &bilingues lisent elles-mêmes l'anglais"
+
+msgid "Not checked: the secondary voice reads it, as with the other Arabic voices. The Levantine voices read French too."
+msgstr "Non coché : la voix secondaire le lit, comme avec les autres voix arabes. Les voix levantines lisent aussi le français."
+
+msgid "&Liveliness of all Tiny-voca voices:"
+msgstr "&Vivacité de toutes les voix Tiny-voca :"
+
+msgid "Liveliness"
+msgstr "Vivacité"
+
+msgid "How much the voice rises and falls; 100 is the voice as its author made it."
+msgstr "À quel point la voix monte et descend ; 100 est la voix telle que son auteur l'a faite."
+
+msgid "Models Fasih was not tested with are matched to its voices in loudness and speed the first time they speak; this does it again."
+msgstr "Les modèles avec lesquels Fasih n'a pas été testé sont ajustés à ses voix en volume et en débit la première fois qu'ils parlent ; ceci recommence."
+
+msgid "Each Tiny-voca voice Fasih was not tested with will be measured again the next time it speaks."
+msgstr "Chaque voix Tiny-voca avec laquelle Fasih n'a pas été testé sera mesurée à nouveau la prochaine fois qu'elle parlera."
+
+msgid "bilingual"
+msgstr "bilingue"

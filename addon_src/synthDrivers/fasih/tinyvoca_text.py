@@ -37,8 +37,8 @@ CONS = {
     "پ": "p", "ڤ": "v", "ڨ": "ɡ", "گ": "ɡ", "چ": "tʃ", "ژ": "ʒ", "ک": "k", "ی": "j", "ھ": "h", "ہ": "h",
 }
 _SUN = set("تثدذرزسشصضطظلن")
-_VOWELS = {"a", "i", "u", "aː", "iː", "uː"}
-_EMPHATIC = {"sˤ", "dˤ", "tˤ", "ðˤ", "q", "lˤ"}
+_VOWELS = {"a", "i", "u", "aː", "iː", "uː", "e", "eː", "o", "oː"}     # the last four in dialects only
+_EMPHATIC = {"sˤ", "dˤ", "tˤ", "ðˤ", "zˤ", "q", "lˤ"}
 _BACK_AFTER = _EMPHATIC | {"x", "ɣ", "r"}
 # words said with a long a that is not written: the letter it follows (counted without marks and proclitics)
 _HIDDEN = {
@@ -48,6 +48,113 @@ _HIDDEN = {
     "إلهكم": 1, "إلههم": 1, "إلها": 1, "رحمن": 2, "طه": 0, "إسحق": 2, "إبرهيم": 2, "إسمعيل": 2,
 }
 _SILENT = {"أولئك": 1, "أولئكم": 1, "أولو": 1, "أولي": 1, "أولات": 1, "عمرو": 3, "مائة": 1, "مائتان": 1, "مائتين": 1}
+
+
+TYPED, TYPED_END = "\ue010", "\ue011"        # after a word: the user vowelled it; and its last letter too (for the dialects)
+
+
+# --- every way harakat are written -----------------------------------------------------------------------------------
+_JOINED = {"\ufc5e": "\u0651\u064c", "\ufc5f": "\u0651\u064d", "\ufc60": "\u0651\u064e", "\ufc61": "\u0651\u064f",
+           "\ufc62": "\u0651\u0650", "\ufc63": "\u0651\u0670", "\ufcf2": "\u0651\u064e", "\ufcf3": "\u0651\u064f",
+           "\ufcf4": "\u0651\u0650", "\ufd3c": "\u064b", "\ufd3d": "\u064b"}
+_SAME = str.maketrans({"\u06e1": "\u0652", "\u06df": None, "\u06e0": None, "\u08f0": "\u064b", "\u08f1": "\u064c",
+                       "\u08f2": "\u064d", "\u065e": "\u064e", "\u06e5": "\u0648", "\u06e6": "\u064a", "\u06e7": "\u064a", "ں": "ن",
+                       "ې": "ي", "ۍ": "ي", "ێ": "ي", "ۆ": "و"})
+_H = "\u064b-\u0652\u0670"
+_NOTHING = re.compile("[\u0610-\u061a\u0653\u0658-\u065d\u065f\u06d6-\u06e4\u06e8-\u06ed\u08d3-\u08ef\u08f3-\u08ff\u200b-\u200f"
+                      "\u202a-\u202e\u2060-\u2069\ufeff\u00ad\u034f]")
+
+
+def clean(text):
+    """Arabic with every form of a haraka written the one way the rules read: the Mushaf's sukun and open tanween, signs
+    joined in one character, a hamza put on afterwards, small letters, marks in any order, and nothing invisible inside a
+    word."""
+    if not any(c > "\u0652" for c in text) and "\u0640" not in text and "\u064eآ" not in text:
+        return unicodedata.normalize("NFC", text)
+    text = "".join(_JOINED.get(c) or (unicodedata.normalize("NFKC", c).strip() if "\ufb50" <= c <= "\ufdff" or "\ufe70" <= c <= "\ufefc"
+                                      else c) for c in text)
+    text = unicodedata.normalize("NFC", text)
+    # a hamza sitting on a tatweel or straight on the line: شَيْـًٔا
+    text = re.sub("\u0640([%s]*)[\u0654\u0655]([%s]*)" % (_H, _H), r"ئ\1\2", text)
+    text = re.sub("([اٱوىي])([%s]+)\u0654" % _H, lambda m: {"ا": "أ", "ٱ": "أ", "و": "ؤ"}.get(m[1], "ئ") + m[2], text)
+    text = re.sub("([اٱ])([%s]+)\u0655" % _H, r"إ\2", text)
+    text = re.sub("[\u0654\u0655]", "ء", text)
+    # a long i or u shown by a sign under or over the letter: بِهٖ، لَهٗ
+    text = re.sub("([%s]*)\u0656" % _H, "\u0650ي", text)
+    text = re.sub("([%s]*)\u0657" % _H, "\u064fو", text)
+    text = _NOTHING.sub("", text.translate(_SAME)).replace("\u0640", "")
+    # the Mushaf's الصَّلَوٰة and هُدَىٰ: the small alif is the vowel, its letter is not said; مَآ and جَآءَ are long, with no hamza
+    text = re.sub("\u064e?و\u0670", "\u064eا", text)
+    text = re.sub("ى\u0670", "ى", text)
+    text = re.sub("\u064eآ(?=ء|[^\u0621-\u0652]|$)", "\u064eا", text)
+    return text
+
+
+_AWORD = re.compile("[\u0621-\u063a\u0641-\u064a\u0671][\u0621-\u063a\u0641-\u064a\u0671%s]*" % _H)
+_SKEL = str.maketrans("أإآٱىؤئ", "اااايوي")
+
+
+def skeleton(word):
+    return re.sub("[%s]" % _H, "", word).translate(_SKEL)
+
+
+def _join(units):
+    return "".join(c + (SHADDA if SHADDA in m else "") + "".join(sorted(m - {SHADDA})) for c, m in units)
+
+
+def _merge(typed, given, pause, tell=False):
+    """The word as given by Fasih's text stage, with every haraka the user typed in it."""
+    t, g = _letters(typed), _letters(given)
+    if len(t) != len(g):
+        return given
+    last, end = len(g) - 1, ""
+    for i, ((_c, a), unit) in enumerate(zip(t, g)):
+        if not a:
+            continue
+        b = unit[1]
+        if i == last and pause and a & (set(SHORT) | {"\u064c", "\u064d"}):
+            a = a & {SHADDA}                              # the end of a phrase is said without its case ending, as everywhere
+            if not a:
+                continue
+        if a - {SHADDA}:
+            sun = i and g[i - 1][0] == "ل" and _c in _SUN
+            b = set(a) | ({SHADDA} if sun and SHADDA in b else set())
+        else:
+            b = b | {SHADDA}
+        g[i] = [unit[0], b]
+        if a - {SHADDA} and (i == last or i == last - 1 and g[last][0] in "اى" and "\u064b" in a):
+            end = TYPED_END
+    return _join(g) + (TYPED + end if tell else "")
+
+
+def with_typed(typed, given, pausal=True, plain=None):
+    """Fasih's prepared text with the harakat the user typed put back wherever they were changed or left out. plain: which
+    words that the user did not vowel lose the harakat they were given (a function of the bare word), for the dialects."""
+    import difflib
+    typed = clean(typed)
+    a = [(m.group(), skeleton(m.group())) for m in _AWORD.finditer(typed)]
+    spans = [(m.start(), m.end(), m.group(), skeleton(m.group())) for m in _AWORD.finditer(given)]
+    pairs = {}
+    if any(re.search("[%s]" % _H, w) for w, _k in a):
+        sm = difflib.SequenceMatcher(None, [k for _w, k in a], [x[3] for x in spans], autojunk=False)
+        for i, j, n in sm.get_matching_blocks():
+            for k in range(n):
+                pairs[j + k] = a[i + k][0]
+    elif plain is None:
+        return given
+    tell = plain is not None
+    out, pos = [], 0
+    for j, (st, en, w, key) in enumerate(spans):
+        out.append(given[pos:st])
+        t = pairs.get(j, "")
+        if plain is not None and plain(key):
+            w = re.sub("[%s]" % _H, "", w)
+        if t and re.search("[%s]" % _H, t):
+            rest = given[en:].lstrip(" ")
+            w = _merge(t, w, pausal and (not rest or rest[0] in "،؛؟.,;:?!…\n"), tell)
+        out.append(w)
+        pos = en
+    return "".join(out) + given[pos:]
 
 
 def _letters(word):
@@ -228,13 +335,16 @@ def stress_at(phones):
 
 
 _WORD = re.compile("[\u0621-\u064a\u0671\u067e\u0686\u0698\u06a4\u06a8\u06a9\u06af\u06be\u06c1\u06cc"
-                   "\u064b-\u0652\u0670\u0640]+|[،؛؟۔,;:.?!…]")
+                   "\u064b-\u0652\u0670\u0640%s%s]+|[،؛؟۔,;:.?!…]" % (TYPED, TYPED_END))
 
 
-def arabic_pieces(text):
-    """Fasih's text -> [("mark", ",") or ("word", [(sound, stress)])]."""
+def arabic_pieces(text, dialect=None):
+    """Fasih's text -> [("mark", ",") or ("word", [(sound, stress)])]. dialect: "arz", "apc" or "ars" for a voice that
+    speaks one (DIALECTS); None for Modern Standard Arabic."""
     out, initial = [], True
-    for t in _WORD.findall(unicodedata.normalize("NFC", text).replace("\u0640", "")):
+    for t in _WORD.findall(clean(text)):
+        if dialect not in DIALECTS:
+            t = t.replace(TYPED, "").replace(TYPED_END, "")
         if t in _PAUSES:
             mark = _PAUSES[t]
             if out and out[-1][0] == "mark":
@@ -244,7 +354,11 @@ def arabic_pieces(text):
                 out.append(("mark", mark))
             initial = True
             continue
-        ph = arabic_word(t, initial)
+        if dialect in DIALECTS:
+            before = out[-1][1][-1][0] if out and out[-1][0] == "word" else ""
+            ph, s = dialect_word(t, dialect, initial, before in _VOWELS)
+        else:
+            ph, s = arabic_word(t, initial), None
         if not ph:
             continue
         if ph[0] == "lˤ" or "lˤ" in ph:
@@ -252,10 +366,430 @@ def arabic_pieces(text):
             before = next((w for k, w in reversed(out) if k == "word"), None) if not initial else None
             if before and before[-1][0] in ("i", "iː") and ph[0] == "lˤ":
                 ph = ["l" if p == "lˤ" else p for p in ph]
-        s = stress_at(ph)
+        if s is None:
+            s = stress_at(ph)
         out.append(("word", [(p, 1 if k == s else 0) for k, p in enumerate(ph)]))
         initial = False
     return out
+
+
+# --- dialects ---------------------------------------------------------------------------------------------------------
+# A model trained on a dialect says that dialect's sounds, so its voices read by the dialect's rules, as the models'
+# authors describe them (oddadmix/tiny-voca-neural-egyptian-, -levantine- and -saudi-code-switching): no case endings,
+# the dialect's consonants and long vowels, its endings, and the everyday words whose form differs. The harakat inside a
+# word stay those of Fasih's diacritizer, or the user's.
+#
+# The harakat of a word come from the user, wherever the user typed them. For the rest: the dialect's own words (the
+# authors' lists), then a dictionary of Egyptian as it is spoken (made from the corpus of the Egyptian voice of eSpeak NG
+# in oddadmix/tiny-voca-neural-egyptian-code-switching, GPL 3), whose vowels serve the two other dialects too, then the
+# usual shape of an Arabic word; or, when the user asks for it, Fasih's diacritizer.
+DIALECTS = {
+    # sounds; the everyday ق; the article's vowel, at the start and after a consonant; «كتابه»; whether ة is said e
+    "arz": {"sounds": {"dʒ": "ɡ", "θ": "s", "ð": "z", "ðˤ": "zˤ"}, "q": "ʔ", "al": "ii", "hu": ["u"], "e": False},
+    "apc": {"sounds": {"dʒ": "ʒ", "θ": "s", "ð": "z", "ðˤ": "zˤ"}, "q": "ʔ", "al": "ai", "hu": ["o"], "e": True},
+    "ars": {"sounds": {}, "q": "ɡ", "al": "ai", "hu": ["a", "h"], "e": False},
+}
+# Egyptian: words with the everyday ق that the dictionary may lack (without their proclitics and endings)
+_EVERYDAY_Q = set("""قال قلت قول اقول يقول تقول نقول قالت قالو قلب قلوب قهوة قهو قبل قدام وقت اوقات دقيقة دقيق دقائق دقايق قريب قعد
+قاعد يقعد قام قوم يقوم قلم اقلام سوق اسواق طريق طرق فوق قديم قصير قوي قليل ورق ورقة اوراق رقبة قميص قمر بقي بقى يبقى تبقى لقى لقي
+يلقى شقة سرق يسرق حلق قطع يقطع قطة قفل يقفل قدر يقدر تقدر نقدر اقدر بقرة قرش قشر معلقة ملعقة ضيق عتيق قرد طبق فرق قلق يقلق رقص
+يرقص قرب يقرب حقيبة وقف يوقف يقف واقف ساق يسوق سواق قماش عقل عرق قاس قص قلي ازرق زرقاء دق يدق صدق يصدق ذاق ذوق قمح برق مقص
+احمق غرق يغرق حرق يحرق لصق""".split())
+_AN_KEPT = set("""شكرا عفوا اهلا سهلا مرحبا ابدا طبعا مثلا دائما دايما جدا تقريبا فعلا احيانا غالبا حاليا اصلا حقا فورا اولا ثانيا ثالثا
+اخيرا سابقا لاحقا معا تماما خصوصا عموما قريبا كثيرا قليلا يوميا مباشرة عادة صباحا مساء ليلا نهارا غدا""".split())
+_ROOT_H = set("""وجه فقه شبه كره نبه اتجاه مياه انتباه رفاه شفاه اله تنزيه تشبيه توجيه ترفيه شبيه نزيه فقيه وجوه تافه الله لله
+والله بالله فالله تنبيه""".split())
+_SUFFIX = re.compile("(?:ات|ها|هم|نا|كم|وا|ون|ين|تي|ته|تك|تها|[ةهكيتا])$")
+_PROCLITIC = re.compile("^[وف]?(?:لل|[بكل]?ال|[بلك])?")
+
+_TOKENS = re.compile("dʒ|[bdfhjklmnpqrstvwxzħɡɣʃʒʔʕθð]ˤ?|[aeiouɑ]ː?|ː|ˈ")
+_DATA = {}
+
+
+def _data():
+    if not _DATA:
+        import json
+        import os
+        import zlib
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "tinyvoca_dialects.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        with open(os.path.join(here, "tinyvoca_arz.dat"), "rb") as f:
+            lines = zlib.decompress(f.read()).decode("utf-8").split("\n")
+        words = {}
+        for l in lines:
+            w, _sep, p = l.partition(" ")
+            words.setdefault(w.translate(_SKEL), p)
+        for l in lines:                               # the exact spelling wins over one with another hamza
+            w, _sep, p = l.partition(" ")
+            words[w] = p
+        _DATA.update(words=d["words"], q={k: set(v) for k, v in d["q"].items()}, arz=words)
+    return _DATA
+
+
+def _sounds(ipa):
+    """(sounds, index of the stressed one or None) of a dictionary's word."""
+    out, stress, mark = [], None, False
+    for x in _TOKENS.findall(ipa):
+        if x == "ˈ":
+            mark = True
+        elif x == "ː":
+            if out:
+                out.append(out[-1])                   # a doubled consonant
+        else:
+            out.append(x)
+            if mark and x[0] in "aeiouɑ":
+                stress, mark = len(out) - 1, False
+    return out, stress
+
+
+_CLITIC = {"و": ["w", "i"], "ف": ["f", "a"], "ب": ["b", "i"], "ل": ["l", "i"], "ك": ["k", "a"], "ه": ["h", "a"], "ح": ["ħ", "a"]}
+
+
+def _egyptian(bare):
+    """An unvowelled word's Egyptian sounds from the dictionary (with a proclitic or the article taken off if need be), or
+    None: (sounds, stress)."""
+    arz = _data()["arz"]
+    p = arz.get(bare) or arz.get(bare.translate(_SKEL))
+    if p:
+        return _sounds(p)
+    if len(bare) > 4 and bare.startswith("ال"):
+        p = arz.get(bare[2:]) or arz.get(bare[2:].translate(_SKEL))
+        if p:
+            q, st = _sounds(p)
+            first = q[0] if bare[2] in _SUN else "l"
+            return ["i", first] + q, st + 2 if st is not None else None
+    if len(bare) > 3 and bare[0] in "وفبلك":
+        got = _egyptian(bare[1:])
+        if got:
+            q, st = got
+            head = list(_CLITIC[bare[0]])
+            if q[0] in _VOWELS:
+                head = head[:1] + (["i"] if q[0] == "i" else [])
+                if q[0] == "i":
+                    q, st = q[1:], st - 1 if st else st
+            return head + q, st + len(head) if st is not None else None
+    return None
+
+
+_SAID = {"ق": "qʔ", "ج": "ɡʒ", "ث": "θst", "ذ": "ðzd", "ظ": "zd", "ض": "dz", "ط": "t", "ص": "sz", "س": "sz", "ء": "ʔj", "أ": "ʔ", "إ": "ʔ",
+         "ؤ": "ʔw", "ئ": "ʔj", "ة": "t", "ز": "zs", "ت": "t", "د": "dt"}
+
+
+def _voweled(units, sounds):
+    """The harakat a word's letters have in these sounds, put on the letters that have none; False when the two do not
+    match."""
+    k, got = 0, []
+    n = len(sounds)
+    for i, (c, _m) in enumerate(units):
+        m = set()
+        if i == 1 and c in "اٱ" and units[0][0] in "وفبلك" and len(units) > 3 and units[2][0] == "ل":
+            pass                                          # the article after a proclitic
+        elif c in "اٱى" and i:
+            if k < n and sounds[k][0] in "aɑ":
+                k += 1
+            elif got and FATHA in got[-1]:
+                pass
+            elif not (i == len(units) - 1):
+                return False
+        elif c in "اٱ":
+            if k < n and sounds[k] == "ʔ":
+                k += 1
+            if k < n and sounds[k] in ("a", "i", "u"):
+                m.add({"a": FATHA, "i": KASRA, "u": DAMMA}[sounds[k]])
+                k += 1
+        elif c in "وي" and k < n and sounds[k] in ({"و": ("uː", "oː", "o"), "ي": ("iː", "eː", "i", "e")}[c]) and got:
+            wide = sounds[k][0] in "oe" and len(sounds[k]) > 1
+            got[-1].add(FATHA if wide else DAMMA if c == "و" else KASRA)
+            if wide:
+                m.add(SUKUN)
+            k += 1
+        elif c == "آ":
+            if sounds[k:k + 2] != ["ʔ", "aː"]:
+                return False
+            k += 2
+        elif c == "ة":
+            if k < n and sounds[k] == "a":
+                got[-1].add(FATHA)
+                k += 1
+            elif got and FATHA not in got[-1]:
+                got[-1].add(FATHA)
+        elif c == "ه" and i == len(units) - 1 and k < n and sounds[k] in ("u", "a", "o"):
+            m.add(DAMMA)
+            k += 1
+        else:
+            want = _SAID.get(c) or CONS.get(c, "")[:1]
+            if c == "ل" and i in (1, 2) and units[i - 1][0] in "اٱ" and k + 1 < n and sounds[k] == sounds[k + 1]:
+                got.append(m)
+                k += 1                                    # the article before a sun letter
+                continue
+            if k >= n or sounds[k][0] not in want:
+                return False
+            k += 1
+            if k < n and sounds[k] == sounds[k - 1]:
+                m.add(SHADDA)
+                k += 1
+            elif SHADDA in _m:
+                return False                              # the user's word is another one
+            nxt = units[i + 1][0] if i + 1 < len(units) else ""
+            if nxt and nxt in "اى" and k < n and sounds[k][0] in "aɑ":
+                m.add(FATHA)
+            elif k < n and sounds[k] in ("a", "i", "u", "e", "o", "ɑ") and not (nxt in "اىة" and nxt and sounds[k] == "a") and not (
+                    nxt == "ه" and i + 2 == len(units) and k == n - 1):
+                if nxt and nxt in "وي" and k + 1 <= n and (k + 1 == n or sounds[k + 1][0] not in "wj") and sounds[k] in ("u", "o", "i", "e"):
+                    pass
+                else:
+                    m.add({"a": FATHA, "ɑ": FATHA, "i": KASRA, "e": KASRA, "u": DAMMA, "o": DAMMA}[sounds[k]])
+                    k += 1
+            elif nxt and nxt not in "اىةوي":
+                m.add(SUKUN)
+            elif nxt and k < n and sounds[k][0] not in "aeiouɑ":
+                m.add(SUKUN)
+        got.append(m)
+    if k == n - 1 and sounds[k] == "n" and sounds[k - 1] == "a" and units[-1][0] == "ا" and len(got) > 1:
+        got[-2] = (got[-2] - {FATHA}) | {"\u064b"}         # شكرا: shukran
+        k += 1
+    if k < n:
+        return False
+    for u, m in zip(units, got):
+        if not u[1]:
+            u[1] |= m
+        elif u[1] == {SHADDA}:
+            u[1] |= m - {SUKUN}
+    return True
+
+
+def _shape(units):
+    """The likely harakat of a word no list knows, from the usual shapes of Arabic words, on the letters that have none."""
+    n, i = len(units), 0
+    if n > 4 and units[0][0] in "وفبلك" and units[1][0] in "اٱ" and units[2][0] == "ل":
+        units[0][1] |= set() if units[0][1] else {KASRA if units[0][0] in "بل" else FATHA}
+        i = 3
+    elif n > 4 and units[0][0] in "اٱ" and units[1][0] == "ل":
+        i = 2
+    elif n > 4 and units[0][0] in "وف":
+        units[0][1] |= set() if units[0][1] else {FATHA}
+        i = 1
+    first = i
+
+    def long_at(j):
+        if j <= first or j >= n or units[j][1]:
+            return False
+        c = units[j][0]
+        return c in "اى" or c in "وي" and (j == n - 1 or units[j + 1][0] not in "اىةوي")
+
+    if n - first > 4 and units[first][0] == "م" and units[first + 1][0] == "ت" and not any(units[j][1] for j in (first, first + 1)) and (
+            not long_at(first + 2)):
+        units[first][1].add(DAMMA)                   # متصفح، متقدم
+        units[first + 1][1].add(FATHA)
+        if n - first == 5 and not units[n - 2][1] and not long_at(n - 2):
+            units[n - 2][1] |= {SHADDA, KASRA}
+    before = None                                    # what comes before the letter: None, "short" (an open syllable) or "long"
+    while i < n:
+        c, m = units[i]
+        if long_at(i) or c == "آ":
+            before = "long"
+            i += 1
+            continue
+        if m & (set(SHORT) | set(TANWEEN) | {DAGGER}):
+            before = "short"
+        elif SUKUN in m:
+            before = None
+        elif i == n - 1 or c == "ة":
+            pass
+        else:
+            nxt = units[i + 1][0]
+            if long_at(i + 1) or nxt in "ةآ":
+                m |= {FATHA} if nxt in "اىةآ" else {DAMMA} if nxt == "و" else {KASRA}
+                before = "short"
+            elif before == "short" and i + 2 < n and SHADDA not in m and SHADDA not in units[i + 1][1] and (long_at(i + 2) or units[i + 2][0] == "ة" or i + 3 < n):
+                m.add(SUKUN)
+                before = None
+            else:
+                m.add(KASRA if before == "long" else DAMMA if i == first and c == "م" and n - first > 4 and not any(
+                    long_at(j) and units[j][0] == "و" for j in range(n)) else KASRA if c == "إ" else FATHA)
+                before = "short"
+        i += 1
+
+
+def _fill(units, dialect):
+    """Harakat for the letters the user left bare."""
+    bare = _bare(units)
+    need = [i for i, (c, m) in enumerate(units[:-1]) if not m - {SHADDA} and c not in "اٱىآة" and units[i + 1][0] not in "اىآ"
+            and not (c in "وي" and i) and not (c == "ل" and i and units[i - 1][0] in "اٱ")]
+    if not need:
+        return
+    got = _egyptian(bare)
+    if got and _voweled(units, got[0]):
+        return
+    _shape(units)
+
+
+def known(dialect):
+    """For with_typed: whether a dialect's lists have a word (its skeleton)."""
+    lex = _data()["words"][dialect]
+    return lambda key: key in lex or bool(_egyptian(key))
+
+
+def in_lexicon(dialect):
+    lex = _data()["words"][dialect]
+    return lambda key: key in lex
+
+
+def _everyday(bare):
+    """Whether a word's ق is one of the everyday ones (Egyptian)."""
+    stem = _PROCLITIC.sub("", bare)
+    for w in (bare, stem):
+        for _k in range(3):
+            if w in _EVERYDAY_Q or w + "ة" in _EVERYDAY_Q:
+                return True
+            shorter = _SUFFIX.sub("", w)
+            if shorter == w or len(shorter) < 2:
+                break
+            w = shorter
+    return False
+
+
+def _formal(bare, dialect):
+    """Whether a word keeps its q in Levantine and Saudi, as the models' authors list them."""
+    q = _data()["q"].get(dialect, ())
+    stem = _PROCLITIC.sub("", bare)
+    return any(w in q or w + "ة" in q or _SUFFIX.sub("", w) in q for w in (bare, stem))
+
+
+_SHORTENED = {"إلى": ("ʔ", "i", "l", "a"), "إل": ("ʔ", "i", "l", "a"), "عل": ("ʕ", "a", "l", "a"), "حت": ("ħ", "a", "t", "t", "a")}
+
+
+def dialect_word(word, dialect, initial=True, after_vowel=False):
+    """One word -> (its sounds in a dialect, the stressed one or None). Harakat the word has are kept; bare letters get the
+    dialect's."""
+    d = DIALECTS[dialect]
+    typed, typed_end = TYPED in word, TYPED_END in word
+    word = word.replace(TYPED, "").replace(TYPED_END, "")
+    u = _letters(word)
+    if not u:
+        return [], None
+    given = any(m for _c, m in u)
+    bare = _bare(u).translate(_SKEL)
+    exact = _bare(u)
+    lex = _data()["words"][dialect]
+
+    def article(out, st):
+        """The article inside a phrase: its vowel only after a consonant."""
+        if out[0] == "ʔ" and len(out) > 2 and out[1] in ("a", "i", "e"):
+            out, st = out[1:], st - 1 if st else st
+        if initial:
+            return ["ʔ"] + out, st + 1 if st is not None else st
+        if after_vowel:
+            return out[1:], st - 1 if st else st
+        return ["i"] + out[1:], st
+
+    if exact in _SHORTENED or exact == "الى":                        # the pipeline writes إلى as إِلَ before the article
+        return list(_SHORTENED.get(exact, ("ʔ", "i", "l", "a"))), None
+    if exact == "ال":                                                 # «الـ» before a Latin word
+        return (["ʔ", d["al"][0], "l"] if initial else ["l"] if after_vowel else ["i", "l"]), None
+    al = exact.startswith("ال")
+    if bare in lex and not typed:
+        out, st = _sounds(lex[bare])
+        if al and out[0] in ("a", "e", "ʔ", "i") and "l" in out[1:3]:
+            return article(out, st)
+        return out, st
+    if not given:
+        if len(bare) > 3 and bare[0] in "وفبلك" and bare[1:] in lex and not bare[1:].startswith("ال"):
+            rest, _st = _sounds(lex[bare[1:]])
+            head = {"و": ["w", "a"], "ف": ["f", "a"], "ك": ["k", "a"], "ب": ["b", "i"], "ل": ["l", "i"]}[bare[0]]
+            if rest[0] == "ʔ" and rest[1:2] and rest[1] in ("i", "e"):
+                rest = rest[1:]
+            return (head[:1] if rest[0] in _VOWELS else head) + rest, None
+        if len(bare) > 5 and bare.startswith("عال"):               # عالبيت: on the
+            rest, st = dialect_word(word[1:], dialect, False, True)
+            return ["ʕ", "a"] + rest, None
+        if len(bare) > 4 and al and bare[2:] in lex and dialect != "arz":
+            rest, _st = _sounds(lex[bare[2:]])
+            return article(["a", rest[0] if bare[2] in _SUN else "l"] + rest, None)
+        if dialect == "arz":
+            got = _egyptian(exact)
+            if got:
+                out, st = got
+                if out[0] in ("i", "a", "u", "e"):
+                    if al:
+                        return article(out, st)
+                    if initial or not after_vowel:
+                        out, st = (["ʔ"] + out, st + 1 if st is not None else st) if initial else (out, st)
+                return out, st
+    _fill(u, dialect)
+    # --- the ending: no case, no tanween (but in شكرًا and its like), the pronouns in the dialect's form
+    allah = bare in _ROOT_H and "لل" in bare
+    n, end = len(u), []
+    if not typed and n > 4 and u[-2][0] + u[-1][0] in ("ها", "هم", "كم", "هن", "كن", "نا") and u[-3][0] not in "اوي" and _vowel(u[-3][1]) and (
+            SHADDA not in u[-3][1]) and bare not in _ROOT_H and u[-3][1] & {DAMMA, KASRA, FATHA} and u[-2][0] != "ن":
+        u[-3] = [u[-3][0], (u[-3][1] - set(SHORT)) | {SUKUN}]            # كتابُها: no case vowel before the pronoun
+    if n > 1 and not allah and not typed_end:                            # an ending the user typed is said
+        last, marks = u[-1]
+        short = _vowel(marks)
+        tan = any(t in m for t in TANWEEN for _c, m in u[-2:])
+        if tan and bare in _AN_KEPT:
+            pass
+        elif tan and last in "اى" and any(t in u[-2][1] | marks for t in TANWEEN):
+            u = u[:-1] if last == "ا" else u
+            u[-1] = [u[-1][0], u[-1][1] - set(TANWEEN)]
+            if last == "ى":
+                u[-2] = [u[-2][0], (u[-2][1] - set(TANWEEN)) | {FATHA}]
+        elif tan:
+            u[-1] = [last, marks - set(TANWEEN)]
+        elif last == "ه" and short and bare not in _ROOT_H and n > 2:
+            if u[-2][0] in "اوي" and _vowel(u[-2][1]) is None:
+                u[-1] = [last, set()]                                    # فيه، عليه، أبوه: h after a long vowel
+            else:
+                u = u[:-1]
+                u[-1] = [u[-1][0], u[-1][1] - set(SHORT)]
+                end = list(d["hu"])
+        elif last == "ك" and short in ("a", "i") and n > 2 and bare not in ("ذلك", "كذلك", "لذلك", "بذلك") and u[-2][0] not in "اوي":
+            before = _vowel(u[-2][1])
+            if before in ("a", "u") or before is None and SUKUN in u[-2][1] or short == "i":
+                u = u[:-1]
+                u[-1] = [u[-1][0], u[-1][1] - set(SHORT)]
+                end = [("i" if short == "i" else "a"), "k"]
+            else:
+                u[-1] = [last, set()]
+        elif short:
+            u[-1] = [last, marks - set(SHORT)]
+    marbuta = u[-1][0] == "ة" and not end and not typed_end
+    text = "".join(c + "".join(sorted(m)) for c, m in u)
+    is_article = re.match("^[اٱ][\u064b-\u0652\u0670]*ل", text) is not None and n > 3
+    out = arabic_word(text, True if is_article or initial else False)
+    if not out:
+        return end, None
+    if is_article and not allah:
+        out[1] = d["al"][0 if initial else 1]
+        if not initial:
+            out = out[2:] if after_vowel else out[1:]
+    elif not initial and u[0][0] in "اٱ" and not after_vowel and out[0] not in _VOWELS and len(out) > 1 and out[1] not in _VOWELS:
+        out = ["i"] + out                                                # استقبل after a consonant
+    # --- the sounds
+    if "q" in out and (_everyday(bare) if dialect == "arz" else not _formal(bare, dialect)):
+        out = [d["q"] if p == "q" else p for p in out]
+    out = [d["sounds"].get(p, p) for p in out]
+    if bare not in ("او", "اي", "كي", "لكي", "لو"):
+        # بيت، يوم: a long e and a long o; not in the double w and y of أوّل and سيّد, nor before a vowel
+        k, res = 0, []
+        while k < len(out):
+            nxt = out[k + 1] if k + 1 < len(out) else ""
+            after = out[k + 2] if k + 2 < len(out) else ""
+            if out[k] == "a" and nxt in ("j", "w") and after not in _VOWELS and after != nxt and (after or not end):
+                res.append("eː" if nxt == "j" else "oː")
+                k += 2
+            else:
+                res.append(out[k])
+                k += 1
+        out = res
+    if marbuta and d["e"] and out[-1] == "a" and len(out) > 1:
+        c, v = out[-2], out[-3] if len(out) > 2 else ""
+        if not (c in ("ʕ", "ħ", "x", "ɣ", "h", "ʔ", "q", "sˤ", "dˤ", "tˤ", "zˤ", "w") or c == "r" and v not in ("i", "iː", "e", "eː")):
+            out[-1] = "e"
+    if dialect == "arz" and not end and not marbuta and not typed_end and out[-1] in ("aː", "iː", "uː") and sum(p in _VOWELS for p in out) > 1:
+        out[-1] = out[-1][0]                                             # إلى، هذا، كتابي: a last long vowel is said short
+    return out + end, None
 
 
 # --- any language: a sound the model has no symbol for is said with the nearest it has ---------------------------------
@@ -469,6 +1003,32 @@ _ZH_TONE = {"55": 1, "35": 2, "214": 3, "51": 4, "11": 5}
 _ZH_INITIAL = re.compile("^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])?(.*)$")
 
 
+_LATIN_RUN = re.compile("([A-Za-z\u00c0-\u024f][A-Za-z0-9\u00c0-\u024f'’.&+/\\-]*(?:[ \u00a0]+[A-Za-z0-9\u00c0-\u024f][A-Za-z0-9\u00c0-\u024f'’.&+/\\-]*)*)")
+_FRENCH = re.compile("[àâçéèêëîïôûùœæ]|\\b(?:[ldnsjmtc]|qu)['’]|\\b(?:le|la|les|des|du|un|une|et|est|pour|dans|avec|sur|au|aux|merci|bonjour|"
+                     "beaucoup|je|tu|nous|vous)\\b", re.I)
+_SUN_LATIN = {"t", "d", "s", "z", "n", "l", "ɹ", "r", "ʁ", "ʃ", "ʒ", "θ", "ð"}
+
+
+def bilingual_runs(text):
+    """[(whether Latin, text)] for an Arabic voice that also speaks English."""
+    return [(k % 2 == 1, t) for k, t in enumerate(_LATIN_RUN.split(text)) if t.strip()]
+
+
+def is_french(text):
+    return bool(_FRENCH.search(text))
+
+
+def join_article(pieces, words):
+    """«الـ meeting»: the Arabic article written before a Latin word is one word with it (it-team, il-meeting)."""
+    if words and pieces and pieces[-1][0] == "word" and words[0]:
+        w = [p for p, _s in pieces[-1][1]]
+        if w == ["l"] or len(w) >= 2 and w[-1] == "l" and w[-2] in ("a", "i", "e") and len(w) <= 5 and (len(w) == 2 or w[-3] in ("ʔ", "w", "b", "f", "k", "l", "ʕ")):
+            first = words[0][0][0]
+            pieces.pop()
+            words[0] = [(p, 0) for p in w[:-1]] + [(first if first in _SUN_LATIN else "l", 0)] + words[0]
+    return words
+
+
 def latin_runs(text):
     """[(whether Latin, text)]: a Chinese sentence cut where Latin words begin and end."""
     out = []
@@ -582,7 +1142,7 @@ def tokens(pieces, sy, arabic=False, end="."):
                 ids.append(sy.id[mark])
                 st.append(0)
             continue
-        w = [(unicodedata.normalize("NFD", x), s) for x, s in v] if kind == "symbols" else _realize(v, sy) if arabic else [
+        w = [(unicodedata.normalize("NFD", x), s) for x, s in v] if kind == "symbols" else _realize(v, sy) if arabic and kind == "word" else [
             (x, s if j == 0 else 0) for p, s in v for j, x in enumerate(sy.say(p))]
         if not w:
             continue

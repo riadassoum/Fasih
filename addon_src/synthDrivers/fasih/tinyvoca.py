@@ -145,6 +145,43 @@ def models(base, m=None):
             if isinstance(e, dict) and e.get("symbols") and e.get("voices") and os.path.isfile(model_path(base, k))}
 
 
+# Tiny-voca voices > Settings
+SETTINGS = {"dialects": True,        # Egyptian, Levantine and Saudi voices read by their dialect's rules
+            "harakat": "own",        # what vowels their words: the dialect's lists ("own"), then the diacritizer ("both"), or it alone
+            "bilingual": True,       # a bilingual Arabic voice reads English itself
+            "liveliness": 100}       # per cent: how much the voice rises and falls
+
+
+def settings(base, m=None):
+    got = (m if m is not None else read_manifest(base)).get("settings")
+    out = dict(SETTINGS)
+    for k, v in (got if isinstance(got, dict) else {}).items():
+        if k in out and type(v) is type(out[k]):
+            out[k] = v
+    if out["harakat"] not in ("own", "both", "diacritizer"):
+        out["harakat"] = "own"
+    out["liveliness"] = max(0, min(200, out["liveliness"]))
+    return out
+
+
+def bilingual(entry):
+    """An Arabic model that has the sounds of English beside its own."""
+    sy = entry.get("symbols") or []
+    return front_end(entry) == "ar" and all(x in sy for x in ("ɹ", "æ", "ɪ", "p"))
+
+
+def dialect(entry):
+    """The Arabic dialect a model speaks ("arz", "apc", "ars"), whose own rules its voices read by; None for Modern Standard."""
+    d = entry.get("dialect")
+    if d is None:                                    # a model installed before its dialect was written in the list
+        d = next((e.get("dialect") for e in catalogue() if e["key"] == entry.get("key")), None)
+    return d if d in tt.DIALECTS else None
+
+
+# the digits of Persian, Urdu and Arabic, as eSpeak reads them in every language
+_DIGITS = {ord(c): str(k % 10) for k, c in enumerate("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩")}
+
+
 def primary_language(code):
     return str(code or "").lower().replace("_", "-").split("-")[0]
 
@@ -209,7 +246,8 @@ def voice_label(entry, v):
     """"Arabic 2.1, news, man" """
     who = _tr({"M": lambda _: _("man"), "F": lambda _: _("woman")}, v.get("gender"))
     style = _tr(STYLES, v.get("style", ""), v.get("style", ""))
-    return ", ".join(x for x in (v.get("name") or title(entry), style, who) if x)
+    both = _tr({1: lambda _: _("bilingual")}, 1, "bilingual") if entry.get("title") and "Bilingual" not in entry["title"] and bilingual(entry) else ""
+    return ", ".join(x for x in (v.get("name") or title(entry), style, who, both) if x)
 
 
 def title(entry):
@@ -316,6 +354,9 @@ class Host(phonon.Host):
         self.fe = front_end(entry)
         self.sy = tt.Symbols(entry["symbols"]).language(self.lang)
         self.numbers = {v["id"]: int(v["n"]) for v in entry["voices"]}
+        self.dialect, self.options = dialect(entry), dict(SETTINGS)
+        self.bilingual = bilingual(entry)
+        self.latin = None
 
     def _start(self):
         flags = 0x08000000 if os.name == "nt" else 0          # CREATE_NO_WINDOW
@@ -328,10 +369,13 @@ class Host(phonon.Host):
         threads = 1 if self.background else min(cores, max(2, min(4, cores // 2)))
         cmd = [os.path.normpath(self.exe), os.path.normpath(self.lib), os.path.normpath(self.model_dir), str(threads),
                "1" if self.background else "0"]
-        if self.fe in ("espeak", "zh"):
+        self.latin = None
+        if self.fe in ("espeak", "zh") or self.bilingual:
             e = espeak(self.base)
             if e:
-                cmd += [os.path.normpath(e[0]), os.path.normpath(e[1]), ESPEAK.get(self.entry.get("language"), self.entry.get("language"))]
+                cmd += [os.path.normpath(e[0]), os.path.normpath(e[1]), "en-us" if self.bilingual else
+                        ESPEAK.get(self.entry.get("language"), self.entry.get("language"))]
+                self.latin = "en-us"
         try:
             p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, creationflags=flags, bufsize=0)
         finally:
@@ -349,7 +393,9 @@ class Host(phonon.Host):
         except (OSError, EOFError, struct.error):
             phonon._stop(p)
             raise RuntimeError("the Tiny-voca voice could not be loaded: %s" % (self._errors() or "tiny_host gave no answer"))
-        if status != 1:
+        if status == 2 and self.bilingual:
+            self.latin = None                        # no eSpeak: its Arabic still speaks
+        elif status != 1:
             phonon._stop(p)
             raise RuntimeError("the Tiny-voca voice could not be loaded: %s" % (self._errors() or "no reason given"))
         self.proc = p
@@ -372,14 +418,32 @@ class Host(phonon.Host):
             self.proc = None
             raise RuntimeError("the Tiny-voca voice stopped")
 
+    def _latin(self, text):
+        """English (or French, for a voice that has it) in an Arabic bilingual voice: its words' sounds."""
+        lang = "fr" if "œ̃" in self.sy.id and tt.is_french(text) and espeak_reads(self.base, "fr") else "en-us"
+        if lang != self.latin:
+            data = lang.encode("ascii")
+            self.proc.stdin.write(b"V" + struct.pack("<I", len(data)) + data)
+            self.latin = lang
+        return tt.ipa_words(self._sounds(b"P", text))
+
     def pieces(self, text):
         """A text's words and marks, in sounds (with the lock held: other languages are read by eSpeak in the host)."""
         if self.fe == "ar":
-            return tt.arabic_pieces(text)
+            d = self.dialect if self.options["dialects"] else None
+            if not (self.bilingual and self.latin):
+                return tt.arabic_pieces(text, d)
+            out = []
+            for latin, bit in tt.bilingual_runs(text):
+                if latin:
+                    out += [("latin", w) for w in tt.join_article(out, self._latin(bit))]
+                else:
+                    out += tt.arabic_pieces(bit, d)
+            return out
         if self.fe == "uz":
             return tt.uzbek_pieces(text)
         out = []
-        for clause, mark in tt.clauses(text):
+        for clause, mark in tt.clauses(text.translate(_DIGITS)):
             if self.fe == "zh":
                 # Latin words by the English sounds a Chinese model has beside its own, the rest by its pinyin
                 for latin, bit in tt.latin_runs(clause):
@@ -434,16 +498,17 @@ class Engine(phonon.Engine):
             self.hosts.pop(key).close()
             h = None
         if h is None:
-            role = primary_language(e.get("language")) == "ar"
+            role = self.role(key, primary_language(e.get("language")))
             for other in list(self.hosts):
-                # one model per role in memory: the Arabic voice's and the secondary voice's
-                if (self.hosts[other].lang == "ar") == role:
+                # one model per role in memory: the main voice's and the secondary voice's
+                if self.role(other, self.hosts[other].lang) == role:
                     self.hosts.pop(other).close()
             exe = host_exe(self.module_dir)
             if not exe:
                 raise RuntimeError("tiny_host is missing")
             h = self.hosts[key] = Host(exe, snap["lib"], self.base, dict(e, key=key))
             h.background = self.background
+        h.options = settings(self.base, snap["m"])
         return h
 
     def calibration(self, voice):
@@ -466,6 +531,30 @@ class Engine(phonon.Engine):
             except Exception:
                 pass
 
+    def role(self, key, lang):
+        return key == parse(self.main)[0] if self.main else lang == "ar"
+
+    def reading(self, voice):
+        """How the driver is to prepare Arabic text for this voice, or None when it is not an Arabic one:
+        {"dialect", "harakat": "own", "both" or "diacritizer", "bilingual"}."""
+        snap = self._state()
+        e = snap["models"].get(parse(voice)[0])
+        if e is None or front_end(e) != "ar":
+            return None
+        o = settings(self.base, snap["m"])
+        d = dialect(e) if o["dialects"] else None
+        return {"dialect": d, "harakat": o["harakat"] if d else "diacritizer", "bilingual": o["bilingual"] and bilingual(e)}
+
+    @staticmethod
+    def fit(typed, given, reading, pausal=True):
+        """Fasih's prepared text made ready for the voice: every haraka the user typed is there, and in a dialect, the words
+        its own lists have lose the diacritizer's."""
+        d = reading["dialect"]
+        plain = None
+        if d:
+            plain = tt.known(d) if reading["harakat"] != "diacritizer" else tt.in_lexicon(d)
+        return tt.with_typed(typed, given, pausal, plain)
+
     def _job(self, h, voice, text, rate, pitch, volume, boost, ends):
         text = text.strip()
         if not text:
@@ -473,7 +562,8 @@ class Engine(phonon.Engine):
         cal = self.calibration(voice)
         tempo, pm, gain, maxp = self.params(rate, pitch, volume, boost, cal)
         return {"voice": parse(voice)[1], "text": text, "tempo": tempo, "pitch": pm, "gain": gain,
-                "eq": tuple(cal.get("eq", (0.0, 0.0, 0.0))), "pause": maxp, "ends": bool(ends)}
+                "eq": tuple(cal.get("eq", (0.0, 0.0, 0.0))), "pause": maxp, "ends": bool(ends),
+                "dialect": bool(h.dialect and h.options["dialects"]), "range": h.options["liveliness"] / 100.0}
 
     def _run(self, h, job, cancel, ahead=None):
         key = None
@@ -511,9 +601,9 @@ class Engine(phonon.Engine):
         return text
 
 
-def payload(ids, stress, voice, speed, pitch_shift):
+def payload(ids, stress, voice, speed, pitch_shift, pitch_range=1.0):
     n = len(ids)
-    return struct.pack("<i%di%dii3f" % (n, n), n, *ids, *stress, voice, speed, pitch_shift, 1.0)
+    return struct.pack("<i%di%dii3f" % (n, n), n, *ids, *stress, voice, speed, pitch_shift, pitch_range)
 
 
 def say(h, job, cancel=None):
@@ -527,7 +617,7 @@ def say(h, job, cancel=None):
         ids, stress = tt.tokens(part, h.sy, h.fe == "ar", "." if job["ends"] and k == len(parts) - 1 else ",")
         if not ids or len(ids) > 512:
             continue
-        for block in h.speak(payload(ids, stress, h.numbers.get(job["voice"], 0), speed, shift), job["tempo"] / speed, resample,
+        for block in h.speak(payload(ids, stress, h.numbers.get(job["voice"], 0), speed, shift, job.get("range", 1.0)), job["tempo"] / speed, resample,
                              job["gain"], job["eq"], job["pause"], cancel):
             yield block
 

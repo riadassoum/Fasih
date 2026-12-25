@@ -25,6 +25,9 @@ def _names(module, locale):
         return None
 
 
+_SCRIPT = {"ar", "fa", "ur", "ps", "sd", "ug", "ckb"}         # 3.2: languages whose names of symbols are in Arabic letters
+
+
 def _is_arabic(text):
     return bool(text) and any("\u0600" <= c <= "\u06ff" and c.isalpha() for c in text)
 
@@ -49,10 +52,10 @@ def translated(module, identifier, name, locale):
     proc = _names(module, locale)
     symbols = proc.computedSymbols if proc is not None else {}
     # «،» is just a comma to another language ("arabic comma" in NVDA's English list)
-    keys = [identifier] if locale == "ar" else [identifier.translate(_LATIN_MARK), identifier]
+    keys = [identifier] if locale in _SCRIPT else [identifier.translate(_LATIN_MARK), identifier]
     for key in keys:
         new = getattr(symbols.get(key), "replacement", None)
-        if new and "\\" not in new and _is_arabic(new) == (locale == "ar"):
+        if new and "\\" not in new and _is_arabic(new) == (locale in _SCRIPT):
             return new                                  # NVDA falls back to English where a language has no name
     return (_fasih_name(identifier) if locale == "ar" and not _is_arabic(name) else None) or name
 
@@ -127,7 +130,8 @@ def install(locale_of):
                     locale = locale[0] if where == "ar" else locale[1] if where == "latin" else None
                     # a name already in that script stays (but for the English ones that fill the gaps of NVDA's Arabic
                     # list, such as @), and so does one the user wrote in NVDA's own dialog
-                    fits = _is_arabic(name) == (where == "ar") and not (where == "latin" and str(getattr(self, "locale", "")).startswith("ar"))
+                    fits = _is_arabic(name) == (where == "ar") and not (
+                        where == "latin" and str(getattr(self, "locale", "")).split("_")[0] in _SCRIPT)
                     if not locale or fits or _by_user(self, key):
                         return out
                 if name and name in out:
