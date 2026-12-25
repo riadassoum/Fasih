@@ -46,7 +46,7 @@ Fasih gives the reason in one sentence: the internet could not be reached, there
 
 ## How do I remove Fasih?
 
-In NVDA's Add-on Store, among the installed add-ons. Fasih asks whether to remove the voices you downloaded and its settings and dictionary as well; the default answer, No, keeps them. If Fasih in other programs is on, it is removed from Windows' voices with administrator permission.
+In NVDA's Add-on Store, among the installed add-ons. The voices you downloaded, your settings and your dictionary stay, so that they are there if you reinstall it. To remove everything, first remove the voices in Fasih > Download voices, and turn off Fasih's voices in other programs if they are on, letting Fasih remove them from Windows; then remove Fasih, and delete the `Fasih-config` folder in NVDA's settings folder.
 
 ## How do I report a problem?
 

@@ -37,7 +37,7 @@
 - `trainer/`: the voice trainer on Windows.
 - `audio/` and `sonic/`: the MP3 and Opus encoder for Convert text to audio, and the sonic library.
 - `globalPlugins/fasihVoices.py`: the Fasih menu in NVDA's Tools: downloading and installing voices (rebuilding the unit table of premium voices at install), voice networks, the pronunciation dictionary, diacritizing text, converting text to audio, the windows of the optional voices, and checking for updates.
-- `install.py`: what happens at install and removal.
+- `installTasks.py`: what happens at install and removal.
 - `eq/` and `ms/`: the tone filters and modulation filters of each voice.
 - `samples/`: samples of the older voices. They no longer ship with the add-on: Listen plays the sample from the releases page (`sampleUrl` in `voices.json`).
 - `locale/`: the translations of the interface (Arabic and French).

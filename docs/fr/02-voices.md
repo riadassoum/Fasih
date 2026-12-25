@@ -10,7 +10,7 @@ Toutes les voix arabes ont la même vitesse et le même volume, et j'ai rapproch
 
 ## Voix premium
 
-Dix-sept voix arabes : Ahmed, Amani, Aseel, Bassam, Haytham, Jamal, Jameel, Jameela, Jana, Khaled, Leen, Murad, Rawan, Riad, Saleh, Samar et Zayd. Trois d'entre elles sont bilingues et lisent elles-mêmes l'arabe et l'anglais : Ahmed, Bassam et Riad. Deux voix anglaises : Arthur (britannique) et Amy (américaine). Trois voix françaises : Elise, Nadine et Gilles. Toutes se téléchargent depuis Télécharger des voix.
+Dix-huit voix arabes : Ahmed, Amani, Aseel, Bassam, Haytham, Jamal, Jameel, Jameela, Jana, Khaled, Leen, Murad, Rawan, Riad, Saleh, Samar, Tameem et Zayd. Trois d'entre elles sont bilingues et lisent elles-mêmes l'arabe et l'anglais : Ahmed, Bassam et Riad. Deux voix anglaises : Arthur (britannique) et Amy (américaine). Trois voix françaises : Elise, Nadine et Gilles. Toutes se téléchargent depuis Télécharger des voix.
 
 Chacune est construite à partir des mêmes enregistrements que la voix compacte de même nom, sauf celles-ci :
 
@@ -50,6 +50,7 @@ Jamal Premium (version 2.0.1) convient le mieux aux textes classiques et religie
 - **Bassam** : la première voix bilingue de Fasih, une voix d'homme qui lit elle-même l'arabe et l'anglais avec la même voix, en passant de l'un à l'autre dans une même phrase sans seconde voix, entraînée sur environ 13,7 heures de parole arabe et anglaise générées pour Fasih par Gemini de Google lisant le script bilingue de Fasih. Elle a aussi une voix premium.
 - **Ahmed** : une voix d'homme bilingue comme Bassam, synthétisée avec SILMA TTS à partir d'un enregistrement de référence de M. Ahmed Al-Sharif, qui a autorisé l'utilisation de sa voix dans Fasih, et entraînée sur environ 14,5 heures du script bilingue de Fasih. Elle a aussi une voix premium. Usage personnel et non commercial.
 - **Saleh** : une voix d'homme, entraînée sur environ 3,8 heures d'arabe standard moderne lues par Hayder dans l'Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha et Mohammed Baraq, CC BY 4.0). Elle a aussi une voix premium.
+- **Tameem** : une voix d'homme calme, celle d'un narrateur, entraînée sur environ 10,4 heures d'arabe standard moderne tirées du jeu de données tiny-voca-ar-v2-r3 d'abdullah (Apache-2.0), dites par une voix conçue avec VoxCPM2. Elle a aussi une voix premium.
 
 ### Les voix qui ne sont pas arabes
 

@@ -6,13 +6,20 @@
 
 - **Tiny-voca voices**: a new window in the Fasih menu downloads very small neural voices that people publish for free on Hugging Face: 39 models with 139 voices, in Arabic and 19 other languages, most of them about 21 MB. Arabic ones appear among Fasih's voices and read with Fasih's diacritizer, your harakat, your pronunciation dictionary and its numbers; the others are secondary voices. All are as loud and as fast as Fasih's own voices and follow its rate, pitch and volume. Models published later show up in the window by themselves, marked as not tested. Nothing is downloaded until you ask for it. Tiny-voca is by n4ze3m, and each model by the author the window names.
 
-## 3.1.3
-
 ### Arabic
 
 - **Questions with أهذا and its sisters**: أهذا، أهذه، أذلك، أهؤلاء، أهكذا and the like lost their long "aa", and some were given a wrong haraka («أهذه مدرستك؟» was read أَهَذُه). They are now read as they should be.
 - **More words with a long "aa" that isn't written**: رحمن without its article, ههنا, هأنذا, يس, ثلثمائة, and the old spellings إسحق, إبرهيم, إسمعيل and سليمن.
 - **Abbreviations**: ج.م.ع is «جمهورية مصر العربية» and no longer an Egyptian pound; the news agencies أ.ش.أ and أ.ف.ب are spelled out and no longer begin with «أستاذ»; «سنة 11 هـ» is a Hijri year; ص. ب. and ق. م. are understood with a space between their letters; س.ت. before a number is a trade register; كلم is kilometres; and «7 م.» no longer becomes an engineer. The list of Arabic abbreviations in Musharraf Omer's TQSM (github.com/mush42/tqsm) helped find these.
+
+### Updates
+
+- **Restarting after an update**: after Fasih updated itself, NVDA never asked whether to restart, so the new version only came into use when you restarted NVDA yourself. It asks now.
+- **Everything you missed**: Fasih always updates straight to the latest version, however old yours is, and the update window now shows what changed in every version since the one you have.
+
+### Fixes
+
+- **Removing Fasih**: its voices no longer stay in the voice list of other programs after Fasih is removed. The question about also removing your downloaded voices and settings never appeared, because NVDA cannot ask at that moment; the help page now says how to remove everything.
 
 ## 3.1.2
 

@@ -63,8 +63,55 @@ exec(src[src.index("def _safe_id("):src.index("def _size(n):")], ns2)
 check("ids of the published catalogue are kept", all(ns2["_safe_id"](x) == x for x in ("nour", "gilles-premium", "rawan-premium", "german")))
 check("a path in an id is made harmless", "/" not in ns2["_safe_id"]("../../x") and ".." not in ns2["_safe_id"]("../../x") and "\\" not in ns2["_safe_id"]("a\\b"))
 check("every add-on name built from a catalogue id is sanitised", len(re.findall(r'%s" % _safe_id\(', src)) == 2 and "_safe_id(lang[\"id\"])" in src)
-INSTALL = open(os.path.join(REPO, "addon_src", "install.py"), encoding="utf-8").read()
-check("uninstall removes language packs too", '"RHVoice-language-fasih-"' in INSTALL[INSTALL.index("def onUninstall"):])
+# 3.2: NVDA runs a file named installTasks.py and no other (Fasih's was install.py, so it never ran), and runs its
+# onUninstall during an update too, before it can speak or show a window
+import threading, time
+TASKS = os.path.join(REPO, "addon_src", "installTasks.py")
+check("the install tasks have the name NVDA looks for", os.path.isfile(TASKS) and 'installTasks.py" "$B/"' in
+      open(os.path.join(REPO, "addon_src", "build_release.sh"), encoding="utf-8").read())
+INSTALL = open(TASKS, encoding="utf-8").read()
+check("removing Fasih asks nothing", not re.search("messageBox|run_elevated", INSTALL))
+t2 = tempfile.mkdtemp(); here = os.path.join(t2, "fasih"); os.makedirs(os.path.join(here, "sapi"))
+open(os.path.join(here, "sapi", "fasih_sapi_setup.py"), "w").write("def remove_user_part():\n    open(%r, 'w').close()\n" % os.path.join(t2, "gone"))
+tasks = {"__file__": os.path.join(here, "installTasks.py")}; exec(INSTALL, tasks)
+os.makedirs(here + ".pendingInstall"); tasks["onUninstall"]()
+check("an update leaves Fasih in other programs alone", not os.path.exists(os.path.join(t2, "gone")))
+os.rmdir(here + ".pendingInstall"); tasks["onUninstall"]()
+check("a removal takes its voices out of the other programs' list", os.path.exists(os.path.join(t2, "gone")))
+shutil.rmtree(t2)
+
+
+def in_worker():
+    got = []
+    w = threading.Thread(target=lambda: got.append(tasks["_old_updater_waits"]())); w.start(); w.join(); return got[0]
+
+
+def _install_addon_file(f): return f()
+def handleRemoteAddonInstall(f): return f()
+
+
+check("the updater of Fasih before 3.2 is recognised, whose restart question is then asked for it", _install_addon_file(in_worker) is True)
+check("NVDA's own installation is not (it asks itself)", in_worker() is False and
+      _install_addon_file(lambda: handleRemoteAddonInstall(in_worker)) is False)
+check("the updater goes through NVDA's installer, which offers the restart", "addonGui.handleRemoteAddonInstall(path)" in src)
+
+# 3.2: straight to the latest version from any older one, with the news of every version in between
+class R:
+    def raise_for_status(self): pass
+    def json(self):
+        rel = lambda v, body, pre=False: {"tag_name": v, "body": body, "prerelease": pre, "assets": [{"name": "F.nvda-addon", "browser_download_url": "u" + v, "size": 1, "digest": "sha256:" + "a" * 64}]}
+        return [rel("v3.1.2", "## What's new in Version 3.1.2\n\nc"), rel("v3.2", "## What's new in Version 3.2\n\nd"), {"tag_name": "voices"},
+                rel("v3.3-beta1", "x", True), rel("v2.2", "a"), rel("v3.0", "b")]
+
+
+ns3 = {"re": re, "requests": type("Q", (), {"get": staticmethod(lambda *a, **k: R())}), "RELEASES_API": "", "TIMEOUT": 1, "RELEASES_PAGE": ""}
+exec(piece("def _vkey(v):", "def _is_prerelease_version"), ns3); exec(piece("def _latest_release(", "def _pack_updates"), ns3)
+best = ns3["_latest_release"](False)
+check("from any version the latest release is the one offered", best["version"] == "3.2" and best["url"] == "uv3.2")
+news = ns3["_notes_since"](best, "2.2")
+check("from 2.2 the news of 3.0, 3.1.2 and 3.2 are shown, newest first", [news.index(x) for x in ("3.2\n", "3.1.2\n", "## 3.0\n\nb")] ==
+      sorted(news.index(x) for x in ("3.2\n", "3.1.2\n", "## 3.0\n\nb")) and news.count("Version 3.2") == 1 and "\n\na" not in news, news)
+check("from the version before, its own news alone", ns3["_notes_since"](best, "3.1.2") == best["notes"])
 
 print("\n%d failure(s)" % fails)
 if __name__ == "__main__":     # 2.23: pytest can import the file without it exiting

@@ -41,7 +41,7 @@ Fasih checks by itself once a day when NVDA starts. You can turn that off with "
 
 ## Removing Fasih
 
-In NVDA's Add-on Store, among the installed add-ons, choose Fasih, then Remove. Fasih asks once whether to remove the voices you downloaded and its settings and dictionary as well; No keeps them, so that they are there if you reinstall it. If Fasih's voices were turned on in other programs, Windows asks for administrator permission to remove them from its voices. Fasih's settings and pronunciation dictionary are kept in `%APPDATA%\nvda\Fasih-config`.
+In NVDA's Add-on Store, among the installed add-ons, choose Fasih, then Remove. The voices you downloaded, your settings and your dictionary stay, so that they are there if you reinstall it. To remove everything, first remove the voices in Fasih > Download voices, and turn off Fasih's voices in other programs if they are on, letting Fasih remove them from Windows; then remove Fasih, and delete the folder `%APPDATA%\nvda\Fasih-config`.
 
 ## Fasih on other systems
 

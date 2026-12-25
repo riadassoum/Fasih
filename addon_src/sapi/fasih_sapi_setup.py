@@ -12,7 +12,7 @@
 #     2.2: also a copy of the speech host, of the Fasih driver and of its Python in %ProgramData%\Fasih\SAPI\host, which
 #     only administrators may change, and HKLM\Software\Fasih\SAPI (Python, Host) pointing at it: a program that speaks
 #     with Fasih (possibly one running as administrator) runs only that copy, never files a user could have replaced. The
-#     copy follows the add-on: installing or updating Fasih refreshes it (install.py), removing Fasih removes it;
+#     copy follows the add-on: installing or updating Fasih refreshes it (Fasih asks after the restart), removing Fasih removes it;
 #   without them: HKCU\Software\Fasih\SAPI (where NVDA's configuration is, Enabled, and Tokens: the voices). The list is rewritten each time NVDA starts, so voices installed or removed later appear in other
 #     programs without any question.
 #   Python: the trainer's own if it is there, otherwise python.org's embeddable Python (11 MB, checked against its
@@ -257,7 +257,7 @@ def refresh():
 		return None
 	if not machine_current():
 		# the DLLs or the host copy are from another version: only an administrator may replace them, so the voices
-		# are hidden until then (install.py normally did it when Fasih was updated)
+		# are hidden until then (Fasih asks, after the restart)
 		write_settings(False)
 		return "update"
 	write_settings(True)

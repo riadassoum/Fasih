@@ -10,7 +10,7 @@ All the Arabic voices have the same pace and the same loudness, and I brought vo
 
 ## Premium voices
 
-Seventeen Arabic voices: Ahmed, Amani, Aseel, Bassam, Haytham, Jamal, Jameel, Jameela, Jana, Khaled, Leen, Murad, Rawan, Riad, Saleh, Samar and Zayd. Three of them are bilingual and read Arabic and English themselves: Ahmed, Bassam and Riad. Two English voices: Arthur (British) and Amy (American). Three French voices: Elise, Nadine and Gilles. All are downloaded from Download voices.
+Eighteen Arabic voices: Ahmed, Amani, Aseel, Bassam, Haytham, Jamal, Jameel, Jameela, Jana, Khaled, Leen, Murad, Rawan, Riad, Saleh, Samar, Tameem and Zayd. Three of them are bilingual and read Arabic and English themselves: Ahmed, Bassam and Riad. Two English voices: Arthur (British) and Amy (American). Three French voices: Elise, Nadine and Gilles. All are downloaded from Download voices.
 
 Each is built from the same recordings as the compact voice of its name, except these:
 
@@ -50,6 +50,7 @@ Jamal Premium (version 2.0.1) is best for classical and religious texts; for eve
 - **Bassam**: Fasih's first bilingual voice, a male voice that reads Arabic and English himself in the same voice, moving between them within a sentence with no second voice, trained on about 13.7 hours of Arabic and English speech generated for Fasih by Google's Gemini reading Fasih's bilingual script. He also has a premium voice.
 - **Ahmed**: a bilingual male voice like Bassam, synthesized with SILMA TTS from a reference recording of Mr. Ahmed Al-Sharif, who gave permission to use his voice in Fasih, and trained on about 14.5 hours of Fasih's bilingual script. He also has a premium voice. For personal, non-commercial use.
 - **Saleh**: a male voice, trained on about 3.8 hours of Modern Standard Arabic read by Hayder in the Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha and Mohammed Baraq, CC BY 4.0). He also has a premium voice.
+- **Tameem**: a calm male narrator's voice, trained on about 10.4 hours of Modern Standard Arabic from abdullah's tiny-voca-ar-v2-r3 dataset (Apache-2.0), spoken by a voice designed with VoxCPM2. He also has a premium voice.
 
 ### Voices that are not Arabic
 

@@ -57,5 +57,7 @@
  "Riad Premium": "Une voix premium bilingue, arabe et anglais en une seule voix, à partir de la voix de Riad Assoum lui-même synthétisée avec SilmaTTS : 7 681 enregistrements, environ 10,5 heures du script bilingue de Fasih. Entraînée par Riad Assoum avec l'outil d'entraînement de Fasih.",
  "Saleh Premium": "Une voix premium faite de la parole enregistrée de Saleh : environ 3,8 heures d'arabe standard moderne tirées de l'Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha et Mohammed Baraq, CC BY 4.0), lues par Hayder.",
  "Samar Premium": "Une voix premium faite de la parole enregistrée de Samar : environ 7,7 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajeed Almarzoqi avec une voix entraînée sur le modèle Drama3 de Fish Audio.",
- "Zayd Premium": "Une voix premium faite de parole réelle enregistrée : les enregistrements de Zayd que PlanetBlindTech a partagés pour Fasih, environ 12,5 heures."
+ "Zayd Premium": "Une voix premium faite de parole réelle enregistrée : les enregistrements de Zayd que PlanetBlindTech a partagés pour Fasih, environ 12,5 heures.",
+ "Tameem": "Une voix d'homme calme, celle d'un narrateur, entraînée sur environ 10,4 heures d'arabe standard moderne tirées du jeu de données tiny-voca-ar-v2-r3 d'abdullah (Apache-2.0), dites par une voix conçue avec VoxCPM2.",
+ "Tameem Premium": "Une voix premium faite de la même parole que Tameem : un narrateur calme, environ 10,4 heures d'arabe standard moderne tirées du jeu de données tiny-voca-ar-v2-r3 d'abdullah (Apache-2.0), dites par une voix conçue avec VoxCPM2."
 }

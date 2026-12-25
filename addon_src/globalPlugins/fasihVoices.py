@@ -1182,8 +1182,7 @@ def install_voice_file(path, parent=None):
 	if "manifest.ini" in names and not any(n.startswith("variants/") for n in names):
 		# an NVDA add-on (an RHVoice voice from RHVoice's site, say): NVDA installs it itself
 		z.close()
-		from gui import addonGui
-		addonGui.installAddon(parent, path)
+		_nvda_install(path)
 		return True
 	info_name = next((n for n in names if n.endswith("voice.info") and n.count("/") <= 2), None)
 	if not info_name:
@@ -3000,7 +2999,7 @@ def _latest_release(include_betas):
 	"""The newest Fasih release (or None): version, changelog, add-on asset (url, size, sha256)."""
 	r = requests.get(RELEASES_API, timeout=TIMEOUT, headers={"Accept": "application/vnd.github+json"})
 	r.raise_for_status()
-	best = None
+	best, found = None, []
 	for rel in r.json():
 		if rel.get("draft"):
 			continue
@@ -3013,13 +3012,31 @@ def _latest_release(include_betas):
 		asset = next((a for a in rel.get("assets", []) if a.get("name", "").endswith(".nvda-addon")), None)
 		if not asset:
 			continue
+		found.append((key, ver.lstrip("vV"), (rel.get("body") or "").strip()))
 		if best is None or key > best["key"]:
 			digest = asset.get("digest") or ""
 			best = {"key": key, "version": ver.lstrip("vV"), "notes": rel.get("body") or "",
 			        "url": asset.get("browser_download_url"), "size": asset.get("size") or 0,
 			        "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else "",
 			        "page": rel.get("html_url") or RELEASES_PAGE, "name": rel.get("name") or ver}
+	if best:
+		best["history"] = sorted(found, reverse=True)
 	return best
+
+
+def _notes_since(rel, current):
+	"""What is new for this user: the latest version is installed at once, however old the one they have, so the changes
+	of every version in between are shown too, newest first."""
+	now = _vkey(current)
+	missed = [(v, body) for k, v, body in rel.get("history", []) if body and now and now < k <= rel["key"]]
+	if len(missed) < 2:
+		return rel["notes"]
+	out = []
+	for v, body in missed:
+		if not re.match(r"#.*(?<![\d.])" + re.escape(v) + r"(?![\d.]*\d)", body):     # its own heading does not name it
+			body = "## %s\n\n%s" % (v, body)
+		out.append(body)
+	return "\n\n".join(out)
 
 
 def _pack_updates():
@@ -3059,7 +3076,7 @@ class UpdateDialog(wx.Dialog):
 			head += " " + _("Updates are also available for these voices: {names}.").format(names=", ".join(n for n, _o, _v in packs))
 		main.Add(wx.StaticText(self, label=head), 0, wx.ALL, 8)
 		main.Add(wx.StaticText(self, label=_("&What's new:")), 0, wx.LEFT, 8)
-		notes = wx.TextCtrl(self, value=rel["notes"] or _("(no notes for this release)"), style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, size=(600, 260))
+		notes = wx.TextCtrl(self, value=_notes_since(rel, current) or _("(no notes for this release)"), style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, size=(600, 260))
 		main.Add(notes, 1, wx.EXPAND | wx.ALL, 8)
 		row = wx.BoxSizer(wx.HORIZONTAL)
 		for label, code in ((_("&Download and install"), "install"), (_("&Skip this version"), "skip"), (_("Remind me &later"), "later")):
@@ -3181,17 +3198,25 @@ class _UpdateRefused(Exception):
 	pass
 
 
+def _nvda_install(path):
+	"""NVDA installs an add-on file as when Windows opens one: its questions, then the offer to restart. 3.2:
+	addonGui.installAddon, called before, leaves that offer to its caller, so none was ever made."""
+	from gui import addonGui
+	if hasattr(addonGui, "handleRemoteAddonInstall"):
+		addonGui.handleRemoteAddonInstall(path)
+	elif addonGui.installAddon(gui.mainFrame, path):
+		wx.CallAfter(promptUserForRestart)
+
+
 def _install_addon_file(path):
-	"""Hand the add-on to NVDA's installer (with its usual restart prompt); fall back to a
-	direct install with our own prompt, then to opening the file."""
+	"""Hand the add-on to NVDA's installer; fall back to a direct install with our own restart prompt, then to
+	opening the file."""
 	import os
 	try:
-		from gui import addonGui
-		if hasattr(addonGui, "installAddon"):
-			addonGui.installAddon(gui.mainFrame, path)
-			return
+		_nvda_install(path)
+		return
 	except Exception:
-		log.debugWarning("Fasih: addonGui.installAddon failed", exc_info=True)
+		log.debugWarning("Fasih: NVDA's add-on installer failed", exc_info=True)
 	try:
 		addonHandler.installAddonBundle(addonHandler.AddonBundle(path))
 		promptUserForRestart()

@@ -41,7 +41,7 @@ Fasih cherche de lui-même une fois par jour au démarrage de NVDA. Vous pouvez 
 
 ## Supprimer Fasih
 
-Dans l'Add-on Store de NVDA, parmi les extensions installées, choisissez Fasih, puis Supprimer. Fasih demande une seule fois s'il faut supprimer aussi les voix que vous avez téléchargées ainsi que ses paramètres et son dictionnaire ; Non les conserve, pour que vous les retrouviez si vous le réinstallez. Si les voix de Fasih étaient activées dans d'autres programmes, Windows demande l'autorisation d'un administrateur pour les retirer de ses voix. Les paramètres de Fasih et son dictionnaire de prononciation sont conservés dans `%APPDATA%\nvda\Fasih-config`.
+Dans l'Add-on Store de NVDA, parmi les extensions installées, choisissez Fasih, puis Supprimer. Les voix que vous avez téléchargées, vos paramètres et votre dictionnaire restent en place, pour que vous les retrouviez si vous le réinstallez. Pour tout supprimer, supprimez d'abord les voix dans Fasih > Télécharger des voix, et désactivez les voix de Fasih dans d'autres programmes si elles sont activées, en laissant Fasih les retirer de Windows ; supprimez ensuite Fasih, puis le dossier `%APPDATA%\nvda\Fasih-config`.
 
 ## Fasih sur d'autres systèmes
 

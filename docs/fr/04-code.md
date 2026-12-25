@@ -37,7 +37,7 @@
 - `trainer/` : l'outil d'entraînement de voix sous Windows.
 - `audio/` et `sonic/` : l'encodeur MP3 et Opus de Convertir un texte en audio, et la bibliothèque sonic.
 - `globalPlugins/fasihVoices.py` : le menu Fasih dans les Outils de NVDA : téléchargement et installation des voix (avec la reconstruction de la table d'unités des voix premium à l'installation), réseaux des voix, dictionnaire de prononciation, diacritisation d'un texte, conversion d'un texte en audio, fenêtres des voix facultatives, et recherche de mises à jour.
-- `install.py` : ce qui se passe à l'installation et à la suppression.
+- `installTasks.py` : ce qui se passe à l'installation et à la suppression.
 - `eq/` et `ms/` : les filtres de timbre et les filtres de modulation de chaque voix.
 - `samples/` : les exemples des voix les plus anciennes. Ils ne sont plus fournis avec l'extension : Écouter joue l'exemple depuis la page des versions (`sampleUrl` dans `voices.json`).
 - `locale/` : les traductions de l'interface (arabe et français).

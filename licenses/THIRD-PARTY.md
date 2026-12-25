@@ -11,6 +11,7 @@ Fasih itself is under the GNU General Public License, version 3 or later (LICENS
 - **Bdl**, the English voice, and its recordings (the CMU ARCTIC "bdl" speaker, Carnegie Mellon University): the CMU licence published with CMU ARCTIC and Festvox (festvox.org).
 - **Nadine** and **Nadine Premium** (voice packs), from Nadine Eckert-Boulet's LibriVox readings (public domain), in the French data of the Blizzard Challenge 2023 prepared by GIPSA-lab (zenodo.org/records/7560290 and 13918615): CC BY 4.0.
 - **Saleh** and **Saleh Premium** (voice packs), from the Modern Standard Arabic part of the Iraqi Dialect TTS Corpus (Hayder Kharrufa, Adam Taha and Mohammed Baraq, read by Hayder; DOI 10.5281/zenodo.11170567): CC BY 4.0.
+- **Tameem** and **Tameem Premium** (voice packs), from narrator 7001 of abdullah's tiny-voca-ar-v2-r3 dataset (huggingface.co/datasets/abdullah/tiny-voca-ar-v2-r3), only its rows marked Apache-2.0; the voice was designed with VoxCPM2 (OpenBMB, Apache-2.0).
 - **Elise**, the French voice (and the voice pack Elise Premium), trained on the SIWIS French Speech Synthesis Database (Pierre-Edouard Honnet, Alexandros Lazaridis, Philip N. Garner and Junichi Yamagishi, Idiap Research Institute and the University of Edinburgh): Creative Commons Attribution 4.0 (CC BY 4.0).
 
 ## Diacritizers and Arabic text

@@ -573,6 +573,22 @@
    "description_fr": "Une voix de conteuse, entraînée sur la lecture LibriVox des Mille et Une Nuits par Aida Boumaza (domaine public)."
   },
   {
+   "id": "tameem",
+   "name": "Tameem",
+   "name_ar": "تميم",
+   "gender": "male",
+   "description": "A calm male narrator's voice, trained on about 10.4 hours of Modern Standard Arabic from abdullah's tiny-voca-ar-v2-r3 dataset (Apache-2.0), spoken by a voice designed with VoxCPM2.",
+   "quality": "compact",
+   "version": "1.0",
+   "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Tameem.zip",
+   "dataMd5": "On0nXx7J8x3mp8il+aelZw==",
+   "dataSha256": "a436a183e1eca0257614d59c318a94456c4ee806b8802327dd5029f5f444b7a1",
+   "size": 22447827,
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Tameem.wav",
+   "description_ar": "صوت راوٍ رجالي هادئ، مدرَّب على نحو 10.4 ساعات من العربية الفصحى من مجموعة بيانات tiny-voca-ar-v2-r3 لصاحبها abdullah (رخصة Apache-2.0)، بصوت صُمِّم بنموذج VoxCPM2.",
+   "description_fr": "Une voix d'homme calme, celle d'un narrateur, entraînée sur environ 10,4 heures d'arabe standard moderne tirées du jeu de données tiny-voca-ar-v2-r3 d'abdullah (Apache-2.0), dites par une voix conçue avec VoxCPM2."
+  },
+  {
    "author": "Riad Assoum",
    "dataMd5": "nvojb5Yxf6AzOGfdijFxnQ==",
    "dataSha256": "0e3cad45cce843419801528865b5d5e3a97f3430c7f1c6d15a195cf87c4732c7",
@@ -950,6 +966,22 @@
    "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Samar-Premium.wav",
    "description_ar": "صوت ممتاز من الكلام المسجَّل نفسه لسمر: نحو 7.7 ساعات من نص فصيح المرقّم للتسجيل، ولّدها عبد المجيد المرزوقي بصوت دُرّب على نموذج Drama3 من Fish Audio.",
    "description_fr": "Une voix premium faite de la parole enregistrée de Samar : environ 7,7 heures du script d'enregistrement numéroté de Fasih, générées par Abdulmajeed Almarzoqi avec une voix entraînée sur le modèle Drama3 de Fish Audio."
+  },
+  {
+   "id": "tameem-premium",
+   "name": "Tameem Premium",
+   "name_ar": "تميم الممتاز",
+   "gender": "male",
+   "description": "A premium voice from the same speech as Tameem: a calm narrator, about 10.4 hours of Modern Standard Arabic from abdullah's tiny-voca-ar-v2-r3 dataset (Apache-2.0), spoken by a voice designed with VoxCPM2.",
+   "quality": "premium",
+   "version": "1.0",
+   "dataUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-voice-Tameem-Premium.zip",
+   "dataMd5": "L63xVqvPeRbOhT9C7AWYQQ==",
+   "dataSha256": "3b4900bc710993ee359f180398b66df53d3b326c855e7f73f60ec54da1a0fefd",
+   "size": 157774633,
+   "sampleUrl": "https://github.com/riadassoum/Fasih/releases/download/voices/Fasih-sample-Tameem-Premium.wav",
+   "description_ar": "صوت ممتاز من الكلام نفسه لتميم: راوٍ هادئ، نحو 10.4 ساعات من العربية الفصحى من مجموعة بيانات tiny-voca-ar-v2-r3 لصاحبها abdullah (رخصة Apache-2.0)، بصوت صُمِّم بنموذج VoxCPM2.",
+   "description_fr": "Une voix premium faite de la même parole que Tameem : un narrateur calme, environ 10,4 heures d'arabe standard moderne tirées du jeu de données tiny-voca-ar-v2-r3 d'abdullah (Apache-2.0), dites par une voix conçue avec VoxCPM2."
   },
   {
    "id": "zayd-premium",
