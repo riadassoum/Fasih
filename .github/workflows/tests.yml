@@ -57,6 +57,7 @@ jobs:
       - name: Updates, the administrator step, the voice catalogue, spoken progress, voice pack patches
         run: |
           python tests/test_updates.py
+          python tests/test_export.py
           python tests/test_sapi_elevated.py
           python tests/test_catalogue.py
           python tests/test_spoken_progress.py

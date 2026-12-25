@@ -70,7 +70,7 @@ Choose the voice, the voice for other languages, the rate (with rate boost), pit
 
 ## Downloading and saving voices
 
-The Download voices window is explained in [Installing](01-install.md). Space checks or unchecks a voice, and Install, Remove and Save to a folder then act on all the checked voices, or on the current one if none is checked. "Save to a folder" keeps the voices as voice packs (zip) or as ready add-ons (nvda-addon) that install by opening them, and a voice you have installed is exported from your computer instead of downloaded again. "Install a voice from a file" in the Fasih menu installs a voice pack from the trainer or from anyone, official or not, as well as RHVoice voice add-ons and zipped voice folders.
+The Download voices window is explained in [Installing](01-install.md). Space checks or unchecks a voice, and Install, Remove and Save to a folder then act on all the checked voices, or on the current one if none is checked. "Save to a folder" keeps the voices as voice packs (zip) or as ready add-ons (nvda-addon) that install by opening them, and a voice you have installed is exported from your computer instead of downloaded again. "Install a voice from a file" in the Fasih menu installs a voice pack from the trainer or from anyone, official or not, as well as RHVoice voice add-ons and zipped voice folders. "Export voices" saves any Fasih voice on your computer, trained ones included, as a pack or an add-on where you choose.
 
 ## Voice networks (premium voices)
 

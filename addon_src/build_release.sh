@@ -52,6 +52,7 @@ cp "$HERE"/synthDrivers/fasih/audio_out.py "$HERE"/synthDrivers/fasih/convert.py
 cp "$HERE/neural_host/neural_host.exe" "$D/"
 # 2.23: Phonon voices are an optional download too (Fasih menu > Phonon voices); only their runner ships
 # (phonon_host/phonon_host.c), with the measures of Fasih's own voices that each Phonon voice is matched to
+cp "$HERE/synthDrivers/fasih/rhvoice_loudness.json" "$D/"      # 3.2: RHVoice's own voices as loud as Fasih's
 cp "$HERE/synthDrivers/fasih/phonon.py" "$HERE/synthDrivers/fasih/phonon_reference.json" "$HERE/phonon_host/phonon_host.exe" "$D/"
 # 3.2: Tiny-voca voices are an optional download too (Fasih menu > Tiny-voca voices); what ships is their runner
 # (tiny_host/tiny_host.c), the text rules, and the list of the models Fasih was tested with

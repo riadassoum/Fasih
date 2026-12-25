@@ -46,7 +46,7 @@ def _get_native():
 class Output:
     def __init__(self, gain_db=6.0, keep=TRIM_KEEP):
         self.keep = keep           # samples kept before the first sound
-        self.makeup = 10 ** (gain_db / 20.0)
+        self._base = self.makeup = 10 ** (gain_db / 20.0)
         self._n = _get_native()
         self._st = ctypes.create_string_buffer(self._n.fa_limit_size()) if self._n else None
         self.trim_next = False     # set when an utterance starts: drop its leading silence
@@ -65,6 +65,10 @@ class Output:
                 return array.array("h", keep) + a[i:]
         self._trim_tail = (self._trim_tail + list(a[-KEEP:]))[-KEEP:]
         return array.array("h")
+
+    def set_gain(self, gain):
+        """3.2: the voice's own gain on top of the make-up gain; takes effect at the next reset (a new message)."""
+        self.makeup = self._base * gain
 
     def reset(self):
         if self._n:

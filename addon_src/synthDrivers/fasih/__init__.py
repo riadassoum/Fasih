@@ -683,13 +683,15 @@ class AudioPlayer:
         if player is not None:
             player.idle()
 
-    def on_new_message(self):
+    def on_new_message(self, gain=1.0):
+        # 3.2: gain: what brings one of RHVoice's own voices to the loudness of Fasih's (1.0 for every other voice)
         self.__pending = []
         self.__lead = True
         self.__held = []
         self.__prev_data = None
         self.__first = True
         if self._pf() is not None:
+            self._pf().set_gain(gain)
             self._pf().reset()
 
     def on_done(self):
@@ -842,6 +844,36 @@ def _fallback_ssml(ssml):
     return re.sub(r">([^<]*)<", lambda m: ">" + _KEEP_IN_FALLBACK.sub(" ", m.group(1)) + "<", ssml)
 
 
+# 3.2: RHVoice's own voices (Download voices > English, Russian and so on) are about 4 dB louder than Fasih's, each by its
+# own amount, so switching from Samar to Jenny jumped in volume. Each is brought to the level of Fasih's voices.
+_rhvoice_gains = {}          # the installed ones: name -> gain, filled when the engine starts
+
+
+def _find_rhvoice_gains(paths):
+    """paths: (add-on name, folder) pairs of the voices installed outside Fasih's own data folder."""
+    found, own = {}, set()
+    try:
+        with open(os.path.join(module_dir, "rhvoice_loudness.json"), encoding="utf-8") as f:
+            table = json.load(f)
+        for name, p in paths:
+            voice = _info_value(os.path.join(p, "voice.info"), "name")
+            if not voice:
+                continue
+            if _is_fasih_voice(name):
+                own.add(voice)
+            else:
+                found[voice] = 10.0 ** (table["voices"].get(voice, table["default"]) / 20.0)
+        own.update(os.listdir(os.path.join(data_dir, "voices")))
+    except Exception:
+        log.error("Fasih: cannot match the loudness of RHVoice's voices", exc_info=True)
+    _rhvoice_gains.clear()
+    _rhvoice_gains.update((v, g) for v, g in found.items() if v not in own)
+
+
+def _voice_gain(profile):
+    return _rhvoice_gains.get(profile.split("+")[0], 1.0) if _rhvoice_gains else 1.0
+
+
 def _refusal_cue():
     try:
         import tones
@@ -941,8 +973,8 @@ class SpeakText:
             log.warning("Fasih: the engine refused a message; read without its symbols")
         self.__player.final = final
         self.__player.raw = False
-        self.__player.on_new_message()
         vp = self.__synth_params.voice_profile
+        self.__player.on_new_message(_voice_gain(vp.decode("utf-8", "replace") if vp else ""))
         _busy[:] = ["engine", vp.decode("utf-8", "replace") if vp else None, len(self.__text or b""), _busy[3] or time.time()]
         try:
             ok = self.__lib.RHVoice_speak(msg)
@@ -1999,6 +2031,7 @@ class SynthDriver(SynthDriver):
             if data_addon_name_pattern.match(addon.name)
             for name in ["data", "langdata", "lang2data"]
             if os.path.isdir(os.path.join(addon.path, name))]
+        _find_rhvoice_gains(paths)
         return [p.encode("utf-8") for p in _without_shadowed_languages(paths)]
 
     _live = 0          # 2.23: Fasih instances open (NVDA's, and Convert text to audio's)

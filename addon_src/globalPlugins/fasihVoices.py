@@ -779,6 +779,216 @@ def _package(bundle, folder, dest, as_addon):
 	return out
 
 
+def _own_voices():
+	"""3.2: every Fasih voice on this computer, compact or premium, wherever it came from (with Fasih, downloaded, from a
+	file or trained here): [{"voice": what its pack says about it, "data": folder, "variants": folder}], by name."""
+	found = []
+
+	def add(vid, data, variants, manifest=None, folder=None):
+		try:
+			with open(os.path.join(data, "voice.info"), encoding="utf-8") as f:
+				info = _voice_info(f.read())
+		except (OSError, UnicodeDecodeError):
+			return                     # not a voice (a language pack), or a damaged one
+		get = lambda key: str((manifest or {}).get(key) or "")
+		premium = os.path.isfile(os.path.join(data, "units.bin"))
+		voice = {"id": vid, "name": info.get("name") or vid, "gender": info.get("gender", "male"),
+			"quality": "premium" if premium else "compact", "version": get("version") or "1.0", "author": get("author") or "Riad Assoum",
+			"description": get("description"), "language": info.get("language", "Arabic")}
+		try:                          # a voice installed from a file keeps what its maker wrote
+			with open(os.path.join(folder or "", "fasih-voice.json"), encoding="utf-8") as f:
+				voice.update((k, v) for k, v in json.load(f).items() if v and k != "id")
+		except (OSError, ValueError, AttributeError):
+			pass
+		found.append({"voice": voice, "data": data, "variants": variants})
+
+	for addon in addonHandler.getRunningAddons():
+		if addon.name == "fasih":
+			root = os.path.join(addon.path, "synthDrivers", "fasih", "data")
+			try:
+				names = sorted(os.listdir(os.path.join(root, "variants")))        # not Bdl, which is RHVoice's
+			except OSError:
+				names = []
+			for n in names:
+				add(_safe_id(n.lower()), os.path.join(root, "voices", n), os.path.join(root, "variants", n))
+		elif addon.name.lower().startswith("rhvoice-voice-fasih-"):
+			add(addon.name[len("RHVoice-voice-fasih-"):], os.path.join(addon.path, "data"), os.path.join(addon.path, "variants"),
+				addon.manifest, addon.path)
+	return sorted(found, key=lambda v: str(v["voice"]["name"]).casefold())
+
+
+def _export_name(voice, as_addon):
+	if as_addon:
+		return "RHVoice-voice-fasih-%s-%s.nvda-addon" % (_safe_id(voice["id"]), re.sub(r"[^\w.-]+", "-", str(voice["version"])))
+	return "Fasih-voice-%s.zip" % (re.sub(r"[^\w.-]+", "-", voice["name"]).strip("-") or _safe_id(voice["id"]))
+
+
+def _export_voice(entry, out, as_addon, cancelled=lambda: False):
+	"""Writes one of _own_voices() to the file `out`, as a voice pack or a ready add-on. False when cancelled. The file
+	appears only once it is whole."""
+	voice, members = entry["voice"], []
+	unsafe = _pack_members().unsafe_member
+	compact = os.path.isfile(os.path.join(entry["variants"], "base.data"))
+	for top in ("data", "variants"):
+		for root, dirs, files in os.walk(entry[top]):
+			for f in sorted(files):
+				full = os.path.join(root, f)
+				name = top + "/" + os.path.relpath(full, entry[top]).replace("\\", "/")
+				# what Fasih writes itself when NVDA starts stays out: voice.data (made from variants/) and the settings it was made with
+				if compact and (name.startswith("data/24000/voice.data") or name == "variants/quality.txt"):
+					continue
+				if f.endswith((".pyc", ".tmp", ".new", ".unpruned")) or unsafe(name):
+					continue
+				members.append((full, name))
+	tmp = out + ".part"
+	try:
+		with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+			if as_addon:
+				buf = BytesIO()
+				FasihVoiceBundle(voice)._conf.write(outfile=buf)
+				z.writestr(addonHandler.MANIFEST_FILENAME, buf.getvalue())
+			z.writestr("fasih-voice.json", json.dumps(voice, ensure_ascii=False, indent=1))
+			for full, name in members:
+				info = zipfile.ZipInfo.from_file(full, name, strict_timestamps=False)
+				info.compress_type = zipfile.ZIP_STORED if name.endswith("audio.opa") else zipfile.ZIP_DEFLATED
+				with open(full, "rb") as src, z.open(info, "w") as dst:
+					while True:
+						if cancelled():
+							return False
+						block = src.read(1024 * 1024)
+						if not block:
+							break
+						dst.write(block)
+		os.replace(tmp, out)
+		return True
+	finally:
+		try:
+			os.remove(tmp)
+		except OSError:
+			pass
+
+
+class ExportVoicesDialog(wx.Dialog):
+	"""3.2: any Fasih voice on this computer saved as a voice pack or an add-on, where the user chooses, whether or not the
+	voice can be downloaded."""
+
+	def __init__(self, parent):
+		super().__init__(parent, title=_("Export voices"))
+		self.voices = _own_voices()
+		self.worker, self._cancel = None, threading.Event()
+		s = wx.BoxSizer(wx.VERTICAL)
+		s.Add(wx.StaticText(self, label=_("&Voices (Space checks one; with none checked, the current one is exported):")), flag=wx.LEFT | wx.TOP, border=8)
+		self.list = wx.CheckListBox(self, size=(520, 220), choices=[self._label(v["voice"]) for v in self.voices])
+		if self.voices:
+			self.list.SetSelection(0)
+		self.list.Bind(wx.EVT_CHECKLISTBOX, self.onCheck)
+		s.Add(self.list, 1, wx.EXPAND | wx.ALL, 8)
+		self.format = wx.RadioBox(self, label=_("Export as"), majorDimension=1, style=wx.RA_SPECIFY_COLS, choices=[
+			_("Voice pack (.zip): Tools > Fasih > Install a voice from a file installs it"),
+			_("Ready add-on (.nvda-addon): installs by opening it, like any NVDA add-on")])
+		s.Add(self.format, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, 8)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		self.exportButton = wx.Button(self, label=_("&Export..."))
+		self.exportButton.Bind(wx.EVT_BUTTON, self.onExport)
+		self.exportButton.Enable(bool(self.voices))
+		self.exportButton.SetDefault()
+		self.closeButton = wx.Button(self, wx.ID_CANCEL, label=_("Close"))
+		self.closeButton.Bind(wx.EVT_BUTTON, self.onClose)
+		row.Add(self.exportButton, 0, wx.ALL, 8)
+		row.Add(self.closeButton, 0, wx.ALL, 8)
+		s.Add(row, 0, wx.ALIGN_CENTER)
+		self.Bind(wx.EVT_CLOSE, self.onClose)
+		self.SetSizerAndFit(s)
+		self.CentreOnScreen()
+		self.list.SetFocus()
+
+	@staticmethod
+	def _label(voice):
+		name = _localized(voice, "name")
+		return name if "premium" in str(voice["name"]).casefold() else _("{name}, {quality}").format(name=name,
+			quality=_("premium") if voice["quality"] == "premium" else _("compact"))
+
+	def onCheck(self, evt):
+		i = evt.GetInt()
+		self.list.SetSelection(i)
+		ui.message(_("checked") if self.list.IsChecked(i) else _("not checked"))
+
+	def onExport(self, evt):
+		if self.worker is not None:
+			return
+		chosen = [v for i, v in enumerate(self.voices) if self.list.IsChecked(i)]
+		if not chosen and self.list.GetSelection() >= 0:
+			chosen = [self.voices[self.list.GetSelection()]]
+		if not chosen:
+			return
+		as_addon = self.format.GetSelection() == 1
+		if len(chosen) == 1:
+			ext = ".nvda-addon" if as_addon else ".zip"
+			with wx.FileDialog(self, _("Where to save the voice"), defaultFile=_export_name(chosen[0]["voice"], as_addon),
+					wildcard=(_("NVDA add-ons") if as_addon else _("Voice packs")) + " (*%s)|*%s" % (ext, ext),
+					style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as d:
+				if d.ShowModal() != wx.ID_OK:
+					return
+				path = d.GetPath()
+			if not path.lower().endswith(ext):
+				path += ext
+				if os.path.exists(path) and not self._replace([path]):
+					return
+			jobs = [(chosen[0], path)]
+		else:
+			with wx.DirDialog(self, _("Folder to save the voices in")) as d:
+				if d.ShowModal() != wx.ID_OK:
+					return
+				jobs = [(v, os.path.join(d.GetPath(), _export_name(v["voice"], as_addon))) for v in chosen]
+			there = [p for _v, p in jobs if os.path.exists(p)]
+			if there and not self._replace(there):
+				return
+		self._cancel.clear()
+		self.exportButton.Disable()
+		self.closeButton.SetLabel(_("Cancel"))
+		ui.message(_("Exporting..."))
+		self.worker = threading.Thread(target=self._run, args=(jobs, as_addon), daemon=True)
+		self.worker.start()
+
+	def _replace(self, paths):
+		return messageBox(_("Already there:\n{files}\n\nReplace?").format(files="\n".join(os.path.basename(p) for p in paths)),
+			_("Export voices"), wx.YES_NO | wx.ICON_QUESTION, self) == wx.YES
+
+	def _run(self, jobs, as_addon):
+		saved, failed = [], []
+		for n, (entry, path) in enumerate(jobs, 1):
+			if self._cancel.is_set():
+				break
+			if len(jobs) > 1:
+				wx.CallAfter(ui.message, "%s (%d/%d)" % (_localized(entry["voice"], "name"), n, len(jobs)))
+			try:
+				if _export_voice(entry, path, as_addon, self._cancel.is_set):
+					saved.append(path)
+			except Exception as e:
+				log.error("Fasih: exporting a voice failed", exc_info=True)
+				failed.append(_("{voice} could not be saved: {error}").format(voice=_localized(entry["voice"], "name"), error=e))
+		wx.CallAfter(self._done, saved, failed)
+
+	def _done(self, saved, failed):
+		self.worker = None
+		if self._cancel.is_set():
+			ui.message(_("Export cancelled"))
+		self.exportButton.Enable()
+		self.closeButton.SetLabel(_("Close"))
+		if failed:
+			messageBox("\n".join(failed), _("Error"), wx.OK | wx.ICON_ERROR, self)
+		if saved:
+			messageBox(_("Saved in {folder}:\n{files}").format(folder=os.path.dirname(saved[0]), files="\n".join(os.path.basename(f) for f in saved)),
+				_("Voices saved"), wx.OK | wx.ICON_INFORMATION, self)
+		self.list.SetFocus()
+
+	def onClose(self, evt):
+		if self.worker is not None:
+			self._cancel.set()         # the window stays open until the half-written file is gone
+			return
+		self.Destroy()
+
+
 class VoicesDialog(wx.Dialog):
 	"""Languages and voices of the RHVoice catalogue, with Install and Remove."""
 
@@ -1179,7 +1389,8 @@ def install_voice_file(path, parent=None):
 		messageBox(_("This file is not a voice: it is not a zip file."), title, wx.OK | wx.ICON_ERROR, parent)
 		return False
 	names = z.namelist()
-	if "manifest.ini" in names and not any(n.startswith("variants/") for n in names):
+	# 3.2: a compact Fasih voice exported as an add-on has variants/ too, and was refused here as damaged
+	if "manifest.ini" in names and (path.lower().endswith(".nvda-addon") or not any(n.startswith("variants/") for n in names)):
 		# an NVDA add-on (an RHVoice voice from RHVoice's site, say): NVDA installs it itself
 		z.close()
 		_nvda_install(path)
@@ -4485,6 +4696,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onTrainer, item)
 		item = self.menu.Append(wx.ID_ANY, _("&Install a voice from a file..."), _("Install a voice pack (.zip), official or not"))
 		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onInstallFile, item)
+		item = self.menu.Append(wx.ID_ANY, _("E&xport voices..."), _("Save any of your Fasih voices as a voice pack (.zip) or an add-on, to keep or to share"))
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self.onExportVoices, item)
 		self.sapiItem = self.menu.AppendCheckItem(wx.ID_ANY, _("Fasih voices in &other programs (SAPI5)"),
 			_("Lets JAWS, book readers and other programs that use Windows voices speak with Fasih"))
 		try:
@@ -4691,6 +4904,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			                   style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as d:
 				if d.ShowModal() == wx.ID_OK:
 					install_voice_file(d.GetPath(), gui.mainFrame)
+		finally:
+			gui.mainFrame.postPopup()
+
+	def onExportVoices(self, evt=None):
+		gui.mainFrame.prePopup()
+		try:
+			ExportVoicesDialog(gui.mainFrame).Show()
+		except Exception:
+			log.error("Fasih: export voices", exc_info=True)
 		finally:
 			gui.mainFrame.postPopup()
 

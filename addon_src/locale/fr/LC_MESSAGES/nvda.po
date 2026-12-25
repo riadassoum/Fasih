@@ -2675,3 +2675,48 @@ msgstr "Chaque voix Tiny-voca avec laquelle Fasih n'a pas été testé sera mesu
 
 msgid "bilingual"
 msgstr "bilingue"
+
+msgid "Export voices"
+msgstr "Exporter des voix"
+
+msgid "&Voices (Space checks one; with none checked, the current one is exported):"
+msgstr "&Voix (Espace en coche une ; si aucune n'est cochée, la voix courante est exportée) :"
+
+msgid "Export as"
+msgstr "Exporter comme"
+
+msgid "Voice pack (.zip): Tools > Fasih > Install a voice from a file installs it"
+msgstr "Paquet de voix (.zip) : Outils > Fasih > Installer une voix depuis un fichier l'installe"
+
+msgid "Ready add-on (.nvda-addon): installs by opening it, like any NVDA add-on"
+msgstr "Extension prête (.nvda-addon) : s'installe en l'ouvrant, comme toute extension NVDA"
+
+msgid "&Export..."
+msgstr "&Exporter..."
+
+msgid "{name}, {quality}"
+msgstr "{name}, {quality}"
+
+msgid "Where to save the voice"
+msgstr "Où enregistrer la voix"
+
+msgid "NVDA add-ons"
+msgstr "Extensions NVDA"
+
+msgid "Exporting..."
+msgstr "Exportation..."
+
+msgid "Already there:\n{files}\n\nReplace?"
+msgstr "Déjà présent :\n{files}\n\nRemplacer ?"
+
+msgid "Export cancelled"
+msgstr "Exportation annulée"
+
+msgid "E&xport voices..."
+msgstr "E&xporter des voix..."
+
+msgid "Save any of your Fasih voices as a voice pack (.zip) or an add-on, to keep or to share"
+msgstr "Enregistrer n'importe laquelle de vos voix Fasih comme paquet de voix (.zip) ou comme extension, pour la garder ou la partager"
+
+msgid "Cancel"
+msgstr "Annuler"
